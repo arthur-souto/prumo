@@ -16,6 +16,14 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 
 ## Como usar
 
+Na interface, abra a história no quadro ou no backlog. A seção **Evidências** fica logo acima dos comentários:
+
+- **Enviar:** clique em *Adicionar imagens*, arraste arquivos para a área tracejada ou cole um print com Ctrl+V (Cmd+V no Mac). Colar dentro de um campo de texto não envia nada, para não atrapalhar quem está escrevendo. Dá para enviar várias imagens de uma vez.
+- **Ver:** as miniaturas abrem a imagem ampliada, com autor, data e tamanho. As setas (na tela ou no teclado) passam para a anterior e a próxima, e *Abrir original* abre a imagem numa aba.
+- **Remover:** na imagem ampliada, o ícone de lixeira aparece só para quem enviou.
+
+As imagens chegam ao navegador pelo front (`/api/workspaces/{id}/evidences/{evidenceId}/content`), que repassa o token da sessão ao backend. O token nunca fica exposto à página.
+
 Pela API (todas as rotas exigem o token de acesso):
 
 | Ação | Rota |
@@ -82,6 +90,8 @@ PRUMO_STORAGE_MAX_FILE_SIZE=25MB
 Rodando com `./mvnw spring-boot:run`, os arquivos vão para `data/evidencias/` na raiz do projeto. Essa pasta está no `.gitignore`.
 
 Os arquivos são organizados por ano e mês (`2026/11/<uuid>.png`). O nome é gerado pelo servidor; o nome original do arquivo enviado nunca é usado.
+
+> O front (Next.js) também limita o corpo das requisições que passam por ele. O padrão é `11mb`, que cobre o limite de 10 MB do backend. Se aumentar `PRUMO_STORAGE_MAX_FILE_SIZE`, aumente junto `MAX_UPLOAD_BODY_SIZE` no `frontend/.env.local` (por exemplo `26mb` para 25 MB).
 
 > Se você puser um proxy reverso na frente do backend, ajuste o limite de corpo dele para pelo menos o tamanho máximo + 1 MB. No nginx: `client_max_body_size 11m;` para o padrão de 10 MB. Sem isso, o proxy recusa o envio antes de ele chegar ao Prumo, com um 413 que não vem da API.
 

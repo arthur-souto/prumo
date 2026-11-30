@@ -47,6 +47,8 @@ const KNOWN_ERRORS = [
   "conflict",
   "unprocessable",
   "invalid",
+  "tooLarge",
+  "unsupportedType",
   "generic",
 ] as const;
 

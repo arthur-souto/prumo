@@ -34,6 +34,7 @@ import { sendJson } from "@/lib/client";
 import { formatDate } from "@/lib/workspace-types";
 import { ActivityFeed } from "./ActivityFeed";
 import { Comments } from "./Comments";
+import { Evidences } from "./Evidences";
 import { Subtasks } from "./Subtasks";
 import styles from "./StoryDrawer.module.css";
 
@@ -407,6 +408,7 @@ export function StoryDrawer({
                 </ul>
               )}
             </section>
+            <Evidences workspaceId={workspaceId} storyKey={story.key} />
             <Comments workspaceId={workspaceId} scope={`stories/${story.key}`} />
             <ActivityFeed
               workspaceId={workspaceId}
