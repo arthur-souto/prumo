@@ -46,8 +46,52 @@ services:
     depends_on:
       prumo-database:
         condition: service_healthy
+      # Só quando o perfil s3 também está ativo; sem ele o backend sobe sem esperar o bucket.
+      prumo-rustfs-init:
+        condition: service_completed_successfully
+        required: false
+
+  # Bucket S3 local, opcional: docker compose --profile s3 up -d
+  # RustFS fala a API do S3; serve para desenvolver e testar o driver "s3" sem conta em nuvem (docs/storage-de-evidencias.md).
+  prumo-rustfs:
+    profiles: ["s3"]
+    image: rustfs/rustfs:1.0.6
+    container_name: prumo-rustfs-container
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-prumo-dev}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-prumo-dev-secret}
+      RUSTFS_VOLUMES: /data
+    ports:
+      # 9000 = API S3 (o navegador baixa as evidências daqui pelas URLs assinadas); 9001 = console web.
+      - "${RUSTFS_BIND:-127.0.0.1}:${RUSTFS_PORT:-9000}:9000"
+      - "${RUSTFS_BIND:-127.0.0.1}:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - prumo-rustfs-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Cria o bucket uma vez e termina; rodar de novo não faz nada se ele já existe.
+  prumo-rustfs-init:
+    profiles: ["s3"]
+    image: rustfs/rustfs:1.0.6
+    container_name: prumo-rustfs-init-container
+    entrypoint: ["sh", "-c"]
+    command:
+      - rc alias set local http://prumo-rustfs:9000 "$$RUSTFS_ACCESS_KEY" "$$RUSTFS_SECRET_KEY" && rc bucket create --ignore-existing "local/$$BUCKET"
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-prumo-dev}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-prumo-dev-secret}
+      BUCKET: ${PRUMO_STORAGE_S3_BUCKET:-prumo-evidencias}
+    depends_on:
+      prumo-rustfs:
+        condition: service_healthy
 
 volumes:
   prumo-db-data:
   # Apagado por "docker compose down -v"; faça backup junto com o banco (docs/evidencias.md).
   prumo-evidencias:
+  # Os objetos do bucket local; também apagado por "docker compose down -v".
+  prumo-rustfs-data:
