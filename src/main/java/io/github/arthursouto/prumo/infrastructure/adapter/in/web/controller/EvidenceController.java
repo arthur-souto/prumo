@@ -3,16 +3,19 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 import io.github.arthursouto.prumo.application.port.in.DeleteEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceContentUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceUseCase;
+import io.github.arthursouto.prumo.application.port.in.LinkEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.UploadEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.DeleteEvidenceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.GetEvidenceContentQuery;
 import io.github.arthursouto.prumo.application.port.in.command.GetEvidenceQuery;
+import io.github.arthursouto.prumo.application.port.in.command.LinkEvidenceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ListEvidencesQuery;
 import io.github.arthursouto.prumo.application.port.in.command.UploadEvidenceCommand;
 import io.github.arthursouto.prumo.application.port.in.result.EvidenceContent;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.api.EvidenceApi;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.EvidenceResponse;
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.LinkEvidenceRequest;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -40,17 +43,20 @@ public class EvidenceController implements EvidenceApi {
     private final GetEvidenceUseCase getEvidence;
     private final UploadEvidenceUseCase uploadEvidence;
     private final GetEvidenceContentUseCase getEvidenceContent;
+    private final LinkEvidenceUseCase linkEvidence;
     private final DeleteEvidenceUseCase deleteEvidence;
 
     public EvidenceController(ListEvidencesUseCase listEvidences,
                               GetEvidenceUseCase getEvidence,
                               UploadEvidenceUseCase uploadEvidence,
                               GetEvidenceContentUseCase getEvidenceContent,
+                              LinkEvidenceUseCase linkEvidence,
                               DeleteEvidenceUseCase deleteEvidence) {
         this.listEvidences = listEvidences;
         this.getEvidence = getEvidence;
         this.uploadEvidence = uploadEvidence;
         this.getEvidenceContent = getEvidenceContent;
+        this.linkEvidence = linkEvidence;
         this.deleteEvidence = deleteEvidence;
     }
 
@@ -64,12 +70,12 @@ public class EvidenceController implements EvidenceApi {
     }
 
     @Override
-    public ResponseEntity<EvidenceResponse> upload(Authentication authentication, UUID workspaceId, String key, MultipartFile file) {
+    public ResponseEntity<EvidenceResponse> upload(Authentication authentication, UUID workspaceId, String key, MultipartFile file, UUID criterionId) {
         UUID userId = userId(authentication);
         EvidenceResponse created;
 
         try {
-            created = EvidenceResponse.from(uploadEvidence.execute(new UploadEvidenceCommand(userId, workspaceId, key, file.getInputStream())), userId);
+            created = EvidenceResponse.from(uploadEvidence.execute(new UploadEvidenceCommand(userId, workspaceId, key, criterionId, file.getInputStream())), userId);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -105,6 +111,20 @@ public class EvidenceController implements EvidenceApi {
         UUID userId = userId(authentication);
 
         return EvidenceResponse.from(getEvidence.execute(new GetEvidenceQuery(userId, workspaceId, evidenceId)), userId);
+    }
+
+    @Override
+    public EvidenceResponse link(Authentication authentication, UUID workspaceId, UUID evidenceId, LinkEvidenceRequest request) {
+        UUID userId = userId(authentication);
+
+        return EvidenceResponse.from(linkEvidence.execute(new LinkEvidenceCommand(userId, workspaceId, evidenceId, request.criterionId())), userId);
+    }
+
+    @Override
+    public EvidenceResponse unlink(Authentication authentication, UUID workspaceId, UUID evidenceId) {
+        UUID userId = userId(authentication);
+
+        return EvidenceResponse.from(linkEvidence.execute(new LinkEvidenceCommand(userId, workspaceId, evidenceId, null)), userId);
     }
 
     @Override

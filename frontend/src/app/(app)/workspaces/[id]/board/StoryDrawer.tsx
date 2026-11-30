@@ -408,7 +408,7 @@ export function StoryDrawer({
                 </ul>
               )}
             </section>
-            <Evidences workspaceId={workspaceId} storyKey={story.key} />
+            <Evidences workspaceId={workspaceId} storyKey={story.key} criteria={story.acceptanceCriteria} version={story.updatedAt} />
             <Comments workspaceId={workspaceId} scope={`stories/${story.key}`} />
             <ActivityFeed
               workspaceId={workspaceId}

@@ -223,7 +223,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository)).execute(new UpdateStoryCommand(
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(new UpdateStoryCommand(
                 userId,
                 workspace.getId(),
                 "PRU-1",
@@ -308,7 +308,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository)).execute(editing("New", StoryPriority.HIGH));
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(editing("New", StoryPriority.HIGH));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
         verify(activityRepository).save(saved.capture());
@@ -324,7 +324,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository)).execute(
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(
                 new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, StoryPriority.LOW, after, List.of(), List.of()));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
@@ -378,7 +378,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository)).execute(editing("Same", StoryPriority.LOW));
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(editing("Same", StoryPriority.LOW));
 
         verify(activityRepository, never()).save(any());
     }
