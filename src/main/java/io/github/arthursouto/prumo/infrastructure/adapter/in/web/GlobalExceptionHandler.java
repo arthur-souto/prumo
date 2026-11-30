@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web;
 
+import io.github.arthursouto.prumo.application.exceptions.EvidenceRejectedException;
+import io.github.arthursouto.prumo.application.exceptions.EvidenceRejection;
 import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidAuthorizationCodeException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidRefreshTokenException;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.ArrayList;
@@ -60,6 +63,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
             case NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
             case MISSING_TOKEN, INVALID_TOKEN, PERMISSION_DENIED -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setProperty("code", exception.getReason().name());
+
+        return problem;
+    }
+
+    @ExceptionHandler(EvidenceRejectedException.class)
+    public ProblemDetail handleEvidenceRejected(EvidenceRejectedException exception) {
+        HttpStatus status = switch (exception.getReason()) {
+            case TOO_LARGE -> HttpStatus.CONTENT_TOO_LARGE;
+            case UNSUPPORTED_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
         problem.setProperty("code", exception.getReason().name());
@@ -126,6 +141,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
             if (exception instanceof HandlerMethodValidationException validationException) {
                 problem.setProperty("errors", parameterErrors(validationException));
+            }
+            if (exception instanceof MaxUploadSizeExceededException) {
+                problem.setProperty("code", EvidenceRejection.TOO_LARGE.name());
             }
         }
 

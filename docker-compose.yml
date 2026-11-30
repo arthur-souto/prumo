@@ -16,5 +16,38 @@ services:
       timeout: 3s
       retries: 10
 
+  # Backend em container, opcional: docker compose --profile app up -d --build
+  # Lê o mesmo .env da raiz e as chaves JWT de ./keys. O front continua com npm run dev (veja o README).
+  prumo-backend:
+    profiles: ["app"]
+    build: .
+    container_name: prumo-backend-container
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATASOURCE_URL: jdbc:postgresql://prumo-database:5432/${POSTGRES_DB:-prumo_db}?sslmode=disable
+      DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: 8080
+      PRUMO_STORAGE_DRIVER: ${PRUMO_STORAGE_DRIVER:-local}
+      PRUMO_STORAGE_ROOT: /data/evidencias
+      PRUMO_STORAGE_MAX_FILE_SIZE: ${PRUMO_STORAGE_MAX_FILE_SIZE:-10MB}
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      # Volume nomeado: o Docker cuida da pasta e ela já nasce com o dono certo (UID 10001).
+      - prumo-evidencias:/data/evidencias
+      # Alternativa: bind mount numa pasta do host, mais fácil de inspecionar e copiar.
+      # Crie a pasta e dê permissão ao UID 10001 antes: mkdir -p data/evidencias && sudo chown 10001:10001 data/evidencias
+      # - ./data/evidencias:/data/evidencias
+      - ./keys:/app/keys:ro
+    depends_on:
+      prumo-database:
+        condition: service_healthy
+
 volumes:
   prumo-db-data:
+  # Apagado por "docker compose down -v"; faça backup junto com o banco (docs/evidencias.md).
+  prumo-evidencias:

@@ -26,6 +26,7 @@ import io.github.arthursouto.prumo.application.port.in.EditCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ExchangeOAuthCodeUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetBoardUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetCurrentUserUseCase;
+import io.github.arthursouto.prumo.application.port.in.GetEvidenceContentUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetGithubConnectionUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetSprintMetricsUseCase;
@@ -70,6 +71,7 @@ import io.github.arthursouto.prumo.application.port.in.UpdateSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateWorkspaceUseCase;
+import io.github.arthursouto.prumo.application.port.in.UploadEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.out.AccessTokenIssuerPort;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeCodecPort;
@@ -77,9 +79,11 @@ import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeReposit
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
+import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
 import io.github.arthursouto.prumo.application.port.out.PasswordHasherPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenRepositoryPort;
@@ -120,9 +124,11 @@ import io.github.arthursouto.prumo.application.usecase.DisconnectRepositoryServi
 import io.github.arthursouto.prumo.application.usecase.EditCommentService;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAccess;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAuthors;
+import io.github.arthursouto.prumo.application.usecase.EvidenceKeys;
 import io.github.arthursouto.prumo.application.usecase.ExchangeOAuthCodeService;
 import io.github.arthursouto.prumo.application.usecase.GetBoardService;
 import io.github.arthursouto.prumo.application.usecase.GetCurrentUserService;
+import io.github.arthursouto.prumo.application.usecase.GetEvidenceContentService;
 import io.github.arthursouto.prumo.application.usecase.GetEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.GetGithubConnectionService;
 import io.github.arthursouto.prumo.application.usecase.GetSprintMetricsService;
@@ -176,6 +182,7 @@ import io.github.arthursouto.prumo.application.usecase.UpdateSprintService;
 import io.github.arthursouto.prumo.application.usecase.UpdateStoryService;
 import io.github.arthursouto.prumo.application.usecase.UpdateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.UpdateWorkspaceService;
+import io.github.arthursouto.prumo.application.usecase.UploadEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.WorkspaceAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -458,8 +465,11 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteStoryUseCase deleteStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository) {
-        return new DeleteStoryService(stories, storyRepository);
+    DeleteStoryUseCase deleteStoryUseCase(StoryLookup stories,
+                                          StoryRepositoryPort storyRepository,
+                                          EvidenceRepositoryPort evidenceRepository,
+                                          EvidenceStoragePort storage) {
+        return new DeleteStoryService(stories, storyRepository, evidenceRepository, storage);
     }
 
     @Bean
@@ -720,8 +730,29 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository) {
-        return new DeleteEvidenceService(evidences, evidenceRepository);
+    DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage) {
+        return new DeleteEvidenceService(evidences, evidenceRepository, storage);
+    }
+
+    @Bean
+    EvidenceKeys evidenceKeys(Clock clock) {
+        return new EvidenceKeys(clock);
+    }
+
+    @Bean
+    UploadEvidenceUseCase uploadEvidenceUseCase(StoryLookup stories,
+                                                EvidenceRepositoryPort evidenceRepository,
+                                                EvidenceStoragePort storage,
+                                                MediaTypeDetectorPort detector,
+                                                EvidenceKeys keys,
+                                                EvidenceAuthors authors,
+                                                StorageProperties properties) {
+        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, keys, authors, properties.maxFileSize().toBytes());
+    }
+
+    @Bean
+    GetEvidenceContentUseCase getEvidenceContentUseCase(EvidenceAccess evidences, EvidenceStoragePort storage, StorageProperties properties) {
+        return new GetEvidenceContentService(evidences, storage, properties.signedUrlTtl());
     }
 
     @Bean

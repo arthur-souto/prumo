@@ -11,6 +11,8 @@ import io.github.arthursouto.prumo.application.port.in.command.SetChecklistItemD
 import io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.query.SortDirection;
@@ -39,6 +41,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -263,7 +266,7 @@ class StoryServicesTest {
         asMember();
         UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a");
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
-        DeleteStoryService service = new DeleteStoryService(lookup, storyRepository);
+        DeleteStoryService service = new DeleteStoryService(lookup, storyRepository, mock(EvidenceRepositoryPort.class), mock(EvidenceStoragePort.class));
 
         service.execute(new DeleteStoryCommand(userId, workspace.getId(), "pru-1"));
 

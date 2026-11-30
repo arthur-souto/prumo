@@ -229,6 +229,13 @@ Como usar pela interface:
 
 A migration `V11` converte os dados existentes: cada item do checklist de subtarefas vira uma subtarefa (`DONE` se estava marcado, senão `TO_DO`) com chave nova, sem colidir com as existentes; história que tinha branch ganha a subtarefa "Implementação inicial" com a branch e os PRs dessa branch (status conforme os PRs: mergeado `DONE`, aberto `IN_REVIEW`, senão `IN_PROGRESS`); os PRs de outras branches continuam na história. Nada fica órfão. O Flyway Community não tem `undo`, então o script de reversão manual está em `src/main/resources/db/undo/U11__create_story_subtasks.sql` (rode-o e remova a linha `11` de `flyway_schema_history`). A migração é coberta por `StorySubtaskMigrationIT`.
 
+### Evidências
+
+Imagens (prints) anexadas a uma história como prova do trabalho, opcionalmente ligadas a um critério de aceite. Aceita PNG, JPEG e WebP de até 10 MB; o tipo é conferido pelo conteúdo do arquivo. Os arquivos ficam num storage plugável, que por padrão é o disco local (`data/evidencias/`, ou o volume `/data/evidencias` no Docker), e só são servidos por um endpoint autenticado.
+
+- Uso, limites, configuração, Docker, backup e segurança: [docs/evidencias.md](docs/evidencias.md)
+- Arquitetura do storage e como adicionar um driver (S3, R2, MinIO...): [docs/storage-de-evidencias.md](docs/storage-de-evidencias.md)
+
 ### Front end (Next.js)
 
 O front fica em `frontend/` e funciona como BFF: os tokens ficam em cookies `httpOnly` e nunca chegam ao JavaScript do navegador. Todo o design vem de `frontend/src/styles/token.css`.
@@ -279,6 +286,14 @@ docker compose up -d
 ```shell
 ./mvnw spring-boot:run
 ```
+
+Ou suba o backend em Docker junto com o banco (o front continua com `npm run dev`):
+
+```shell
+docker compose --profile app up -d --build
+```
+
+A imagem roda com um usuário sem privilégios e guarda as evidências no volume `prumo-evidencias`. **`docker compose down -v` apaga o banco e as evidências.** Detalhes, bind mount e backup em [docs/evidencias.md](docs/evidencias.md#docker).
 
 Para compilar e testar:
 
