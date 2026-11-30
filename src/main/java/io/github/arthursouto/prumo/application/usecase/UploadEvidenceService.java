@@ -66,6 +66,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     public EvidenceView execute(UploadEvidenceCommand command) {
         try (InputStream content = command.content()) {
             UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.storyKey());
+            EvidenceCriteria.require(story, command.criterionId());
             byte[] head = content.readNBytes(HEAD_SIZE);
             String contentType = detector.detect(head)
                     .filter(ACCEPTED_TYPES::containsKey)
@@ -78,7 +79,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
 
             storage.put(key, file, contentType);
 
-            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), null, key, contentType, file.count(),
+            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, contentType, file.count(),
                     HexFormat.of().formatHex(digest.digest()), command.userId());
 
             try {

@@ -7,6 +7,7 @@ import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.Ev
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +45,16 @@ public class EvidencePersistenceAdapter implements EvidenceRepositoryPort {
         return repository.findByStoryIdOrderByCreatedAtAsc(storyId).stream()
                 .map(EvidencePersistenceAdapter::toDomain)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public void unlinkCriteriaNotIn(UUID storyId, Collection<UUID> criterionIds) {
+        if (criterionIds.isEmpty()) {
+            repository.unlinkAllCriteria(storyId);
+        } else {
+            repository.unlinkCriteriaNotIn(storyId, criterionIds);
+        }
     }
 
     private static EvidenceEntity toEntity(Evidence evidence) {

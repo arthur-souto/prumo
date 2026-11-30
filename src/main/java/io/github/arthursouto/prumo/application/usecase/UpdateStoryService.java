@@ -2,8 +2,10 @@ package io.github.arthursouto.prumo.application.usecase;
 
 import io.github.arthursouto.prumo.application.port.in.UpdateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand;
+import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
+import io.github.arthursouto.prumo.domain.model.story.ChecklistItem;
 import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 
@@ -16,11 +18,13 @@ public class UpdateStoryService implements UpdateStoryUseCase {
     private final StoryLookup stories;
     private final StoryRepositoryPort storyRepository;
     private final ActivityLog activity;
+    private final EvidenceRepositoryPort evidenceRepository;
 
-    public UpdateStoryService(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity) {
+    public UpdateStoryService(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository) {
         this.stories = stories;
         this.storyRepository = storyRepository;
         this.activity = activity;
+        this.evidenceRepository = evidenceRepository;
     }
 
     @Override
@@ -43,6 +47,10 @@ public class UpdateStoryService implements UpdateStoryUseCase {
         if (!changed.isEmpty()) {
             activity.record(saved.getWorkspaceId(), saved.getId(), Actor.user(command.userId()), ActivityType.STORY_UPDATED,
                     null, String.join(",", changed));
+        }
+
+        if (changed.contains("criteria")) {
+            evidenceRepository.unlinkCriteriaNotIn(saved.getId(), saved.getAcceptanceCriteria().stream().map(ChecklistItem::id).toList());
         }
 
         if (!Objects.equals(before.points(), saved.getStoryPoints())) {

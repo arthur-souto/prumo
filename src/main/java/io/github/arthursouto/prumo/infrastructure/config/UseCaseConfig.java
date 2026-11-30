@@ -42,6 +42,7 @@ import io.github.arthursouto.prumo.application.port.in.LinkStoryRepositoryUseCas
 import io.github.arthursouto.prumo.application.port.in.ListAccessibleRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListCommentsUseCase;
+import io.github.arthursouto.prumo.application.port.in.LinkEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListConnectedRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSprintsUseCase;
@@ -145,6 +146,7 @@ import io.github.arthursouto.prumo.application.usecase.LinkStoryRepositoryServic
 import io.github.arthursouto.prumo.application.usecase.ListAccessibleRepositoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListCommentsService;
+import io.github.arthursouto.prumo.application.usecase.LinkEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.ListConnectedRepositoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.ListSprintsService;
@@ -460,8 +462,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    UpdateStoryUseCase updateStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity) {
-        return new UpdateStoryService(stories, storyRepository, activity);
+    UpdateStoryUseCase updateStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository) {
+        return new UpdateStoryService(stories, storyRepository, activity, evidenceRepository);
     }
 
     @Bean
@@ -732,6 +734,14 @@ public class UseCaseConfig {
     @Bean
     DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage) {
         return new DeleteEvidenceService(evidences, evidenceRepository, storage);
+    }
+
+    @Bean
+    LinkEvidenceUseCase linkEvidenceUseCase(EvidenceAccess evidences,
+                                            StoryRepositoryPort storyRepository,
+                                            EvidenceRepositoryPort evidenceRepository,
+                                            EvidenceAuthors authors) {
+        return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors);
     }
 
     @Bean

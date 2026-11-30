@@ -1,6 +1,7 @@
 package io.github.arthursouto.prumo.domain.model.evidence;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -13,7 +14,7 @@ public final class Evidence {
     private final UUID id;
     private final UUID workspaceId;
     private final UUID storyId;
-    private final UUID criterionId;
+    private UUID criterionId;
     private final String storageKey;
     private final String contentType;
     private final long size;
@@ -65,6 +66,16 @@ public final class Evidence {
                                    UUID authorId,
                                    Instant createdAt) {
         return new Evidence(id, workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt);
+    }
+
+    /** Ties the evidence to one of its story's acceptance criteria, or unties it with null. Returns true when it changed. */
+    public boolean linkTo(UUID criterionId) {
+        if (Objects.equals(this.criterionId, criterionId)) {
+            return false;
+        }
+
+        this.criterionId = criterionId;
+        return true;
     }
 
     public boolean isUploadedBy(UUID userId) {

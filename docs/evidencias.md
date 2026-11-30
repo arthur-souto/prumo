@@ -20,6 +20,7 @@ Na interface, abra a história no quadro ou no backlog. A seção **Evidências*
 
 - **Enviar:** clique em *Adicionar imagens*, arraste arquivos para a área tracejada ou cole um print com Ctrl+V (Cmd+V no Mac). Colar dentro de um campo de texto não envia nada, para não atrapalhar quem está escrevendo. Dá para enviar várias imagens de uma vez.
 - **Ver:** as miniaturas abrem a imagem ampliada, com autor, data e tamanho. As setas (na tela ou no teclado) passam para a anterior e a próxima, e *Abrir original* abre a imagem numa aba.
+- **Ligar a um critério de aceite:** na imagem ampliada, escolha o critério em *Comprova o critério de aceite*. A miniatura passa a mostrar o texto do critério. *Nenhum* desfaz o vínculo. Só aparecem os critérios já salvos na história.
 - **Remover:** na imagem ampliada, o ícone de lixeira aparece só para quem enviou.
 
 As imagens chegam ao navegador pelo front (`/api/workspaces/{id}/evidences/{evidenceId}/content`), que repassa o token da sessão ao backend. O token nunca fica exposto à página.
@@ -32,6 +33,8 @@ Pela API (todas as rotas exigem o token de acesso):
 | Listar as evidências da história | `GET /api/v1/workspaces/{id}/stories/{key}/evidences` |
 | Consultar uma evidência | `GET /api/v1/workspaces/{id}/evidences/{evidenceId}` |
 | Baixar a imagem | `GET /api/v1/workspaces/{id}/evidences/{evidenceId}/content` |
+| Ligar a um critério de aceite | `PUT /api/v1/workspaces/{id}/evidences/{evidenceId}/criterion` com `{"criterionId": "..."}` |
+| Desfazer o vínculo | `DELETE /api/v1/workspaces/{id}/evidences/{evidenceId}/criterion` |
 | Remover | `DELETE /api/v1/workspaces/{id}/evidences/{evidenceId}` |
 
 Exemplo com `curl`:
@@ -42,13 +45,22 @@ curl -H "Authorization: Bearer $TOKEN" \
   http://localhost:8080/api/v1/workspaces/$WORKSPACE/stories/PRU-1/evidences
 ```
 
+No envio, o parâmetro opcional `criterionId` (`...?criterionId=<id>`) já liga a imagem a um critério.
+
 Quem pode o quê:
 
 - **Ver, enviar e baixar:** qualquer membro do workspace, a mesma regra da história.
+- **Ligar e desligar de um critério:** qualquer membro, como acontece ao marcar um critério como feito.
 - **Remover:** só quem enviou. Os outros membros recebem 403.
 - Quem não é membro recebe 404, sem descobrir que o workspace ou a evidência existem.
 
 Excluir a história apaga as evidências dela, os registros e os arquivos.
+
+### Vínculo com critérios de aceite
+
+- Uma evidência fica ligada a **no máximo um** critério, ou a nenhum (vale para a história toda).
+- O critério precisa ser **da mesma história** da evidência. Um critério de outra história, ou que não existe, dá 404.
+- **Quando um critério é removido da história**, as evidências ligadas a ele não são apagadas: elas continuam na história, sem vínculo. Editar o texto do critério ou marcá-lo como feito mantém o vínculo.
 
 ## Limites
 

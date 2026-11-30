@@ -1,17 +1,18 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, ImagePlus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, ImagePlus, ListChecks, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Modal } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { errorMessage, useI18n } from "@/i18n/client";
 import { sendJson, uploadFile } from "@/lib/client";
-import type { Evidence } from "@/lib/board-types";
+import type { ChecklistItem, Evidence } from "@/lib/board-types";
 import styles from "./evidences.module.css";
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
@@ -19,6 +20,10 @@ const ACCEPT = "image/png,image/jpeg,image/webp";
 type EvidencesProps = {
   workspaceId: string;
   storyKey: string;
+  /** The story's saved acceptance criteria, the ones an evidence can be tied to. */
+  criteria: ChecklistItem[];
+  /** Changes when the story is saved; removing a criterion unties its evidences, so the list is loaded again. */
+  version: string;
 };
 
 /** True when the paste or drop happened in a field the user types in, where an image would not be expected. */
@@ -30,7 +35,7 @@ function imagesIn(files: FileList | null | undefined) {
   return Array.from(files ?? []);
 }
 
-export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
+export function Evidences({ workspaceId, storyKey, criteria, version }: EvidencesProps) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const base = `/api/workspaces/${workspaceId}`;
@@ -43,6 +48,8 @@ export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
   const [broken, setBroken] = useState<Set<string>>(new Set());
   const [toDelete, setToDelete] = useState<Evidence | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const linkable = criteria.filter((item): item is ChecklistItem & { id: string } => item.id !== null);
 
   const load = useCallback(async () => {
     const result = await sendJson<Evidence[]>(`${base}/stories/${storyKey}/evidences`, "GET");
@@ -55,6 +62,13 @@ export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
     setViewing(null);
     void load();
   }, [load]);
+
+  const loaded = useRef(version);
+  useEffect(() => {
+    if (loaded.current === version) return;
+    loaded.current = version;
+    void load();
+  }, [load, version]);
 
   const upload = useCallback(
     async (files: File[]) => {
@@ -137,6 +151,26 @@ export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
     toast({ tone: "success", title: t("evidences.deleted") });
   }
 
+  async function link(evidence: Evidence, criterionId: string) {
+    setLinking(true);
+    const result = criterionId
+      ? await sendJson<Evidence>(`${base}/evidences/${evidence.id}/criterion`, "PUT", { criterionId })
+      : await sendJson<Evidence>(`${base}/evidences/${evidence.id}/criterion`, "DELETE");
+    setLinking(false);
+
+    if (!result.ok || !result.data) {
+      toast({ tone: "danger", title: errorMessage(t, result.code, result.reason) });
+      return;
+    }
+
+    setEvidences((current) => (current ?? []).map((item) => (item.id === evidence.id ? (result.data as Evidence) : item)));
+    toast({ tone: "success", title: criterionId ? t("evidences.linked") : t("evidences.unlinked") });
+  }
+
+  function criterionText(evidence: Evidence) {
+    return linkable.find((item) => item.id === evidence.criterionId)?.text ?? null;
+  }
+
   function markBroken(id: string) {
     setBroken((current) => new Set(current).add(id));
   }
@@ -212,13 +246,25 @@ export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
           <ul className={styles.grid}>
             {list.map((evidence, index) => (
               <li key={evidence.id}>
-                <button type="button" className={styles.tile} aria-label={t("evidences.open", { index: index + 1 })} onClick={() => setViewing(index)}>
+                <button
+                  type="button"
+                  className={styles.tile}
+                  aria-label={t("evidences.open", { index: index + 1 })}
+                  title={criterionText(evidence) ?? undefined}
+                  onClick={() => setViewing(index)}
+                >
                   {broken.has(evidence.id) ? (
                     <ImageOff size={20} aria-hidden="true" />
                   ) : (
                     <img className={styles.thumbnail} src={contentUrl(evidence)} alt="" loading="lazy" onError={() => markBroken(evidence.id)} />
                   )}
                 </button>
+                {criterionText(evidence) ? (
+                  <span className={styles.criterion}>
+                    <ListChecks size={12} aria-hidden="true" />
+                    <span className={styles.criterionText}>{criterionText(evidence)}</span>
+                  </span>
+                ) : null}
               </li>
             ))}
             {Array.from({ length: pending }, (_, index) => (
@@ -285,6 +331,22 @@ export function Evidences({ workspaceId, storyKey }: EvidencesProps) {
                 ) : null}
               </span>
             </div>
+            <label className={styles.linkField}>
+              <span>{t("evidences.criterion")}</span>
+              <Select
+                value={current.criterionId && linkable.some((item) => item.id === current.criterionId) ? current.criterionId : ""}
+                disabled={linking}
+                onChange={(event) => void link(current, event.target.value)}
+              >
+                <option value="">{t("evidences.noCriterion")}</option>
+                {linkable.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.text}
+                  </option>
+                ))}
+              </Select>
+              {linkable.length === 0 ? <span className={styles.hint}>{t("evidences.noCriteriaYet")}</span> : null}
+            </label>
             <div className={styles.metaActions}>
               <Button type="button" size="sm" appearance="subtle" onClick={() => setViewing(null)}>
                 {t("common.close")}
