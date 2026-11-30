@@ -1,0 +1,338 @@
+package io.github.arthursouto.prumo.infrastructure.adapter.in.web.evidence;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Evidences from the HTTP request down to PostgreSQL and the local disk driver, through the real security chain:
+ * upload, type and size checks, who can reach what, the download headers and the criterion rules.
+ */
+@Testcontainers
+@SpringBootTest
+@AutoConfigureMockMvc
+class EvidenceIT {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+
+    private static final String PASSWORD = "s3cret-pass";
+    private static final Path STORAGE = temporaryFolder("prumo-evidencias");
+    private static final byte[] PNG = png();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        Path keys = writeKeyPair();
+        registry.add("app.security.jwt.private-key", () -> "file:" + keys.resolve("private.pem"));
+        registry.add("app.security.jwt.public-key", () -> "file:" + keys.resolve("public.pem"));
+        registry.add("spring.security.oauth2.client.registration.github.client-id", () -> "test-client");
+        registry.add("spring.security.oauth2.client.registration.github.client-secret", () -> "test-secret");
+        registry.add("app.github.polling.enabled", () -> "false");
+        registry.add("app.sprints.snapshots.enabled", () -> "false");
+        registry.add("app.storage.driver", () -> "local");
+        registry.add("app.storage.root", STORAGE::toString);
+        registry.add("app.storage.max-file-size", () -> "1KB");
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    private record Account(UUID id, String token) {
+    }
+
+    private record Story(UUID workspaceId, String key, List<UUID> criteria) {
+    }
+
+    private static Path temporaryFolder(String prefix) {
+        try {
+            Path folder = Files.createTempDirectory(prefix);
+            folder.toFile().deleteOnExit();
+            return folder;
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static byte[] png() {
+        byte[] bytes = new byte[200];
+        byte[] magic = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+        System.arraycopy(magic, 0, bytes, 0, magic.length);
+        return bytes;
+    }
+
+    private static Path writeKeyPair() {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            KeyPair pair = generator.generateKeyPair();
+            Path dir = temporaryFolder("prumo-jwt");
+            Files.writeString(dir.resolve("private.pem"), pem("PRIVATE KEY", pair.getPrivate().getEncoded()));
+            Files.writeString(dir.resolve("public.pem"), pem("PUBLIC KEY", pair.getPublic().getEncoded()));
+            return dir;
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static String pem(String type, byte[] der) {
+        return "-----BEGIN " + type + "-----\n"
+                + Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(der)
+                + "\n-----END " + type + "-----\n";
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    private Account account() throws Exception {
+        String email = UUID.randomUUID() + "@test.dev";
+        JsonNode user = body(mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"U\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        JsonNode tokens = body(mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn());
+
+        return new Account(UUID.fromString(user.get("id").asString()), tokens.get("access_token").asString());
+    }
+
+    private static <T extends AbstractMockHttpServletRequestBuilder<?>> T as(Account account, T request) {
+        request.header(HttpHeaders.AUTHORIZATION, "Bearer " + account.token());
+        return request;
+    }
+
+    private Story storyOf(Account owner, String... criteria) throws Exception {
+        JsonNode workspace = body(mockMvc.perform(as(owner, post("/api/v1/workspaces")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Team\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        UUID workspaceId = UUID.fromString(workspace.get("id").asString());
+        StringBuilder items = new StringBuilder();
+        for (String text : criteria) {
+            items.append(items.isEmpty() ? "" : ",").append("{\"text\":\"").append(text).append("\",\"done\":false}");
+        }
+        JsonNode story = body(mockMvc.perform(as(owner, post("/api/v1/workspaces/" + workspaceId + "/stories")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Login\",\"acceptanceCriteria\":[" + items + "]}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        List<UUID> ids = story.get("acceptanceCriteria").valueStream().map(item -> UUID.fromString(item.get("id").asString())).toList();
+        return new Story(workspaceId, story.get("key").asString(), ids);
+    }
+
+    private void join(UUID workspaceId, Account account) {
+        jdbc.update("INSERT INTO workspace_members (id, workspace_id, user_id, role, created_at) VALUES (?, ?, ?, 'MEMBER', now())",
+                UUID.randomUUID(), workspaceId, account.id());
+    }
+
+    private MockMultipartHttpServletRequestBuilder upload(Story story, String declaredType, byte[] bytes) {
+        MockMultipartHttpServletRequestBuilder request = multipart("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key() + "/evidences");
+        request.file(new MockMultipartFile("file", "print.png", declaredType, bytes));
+        return request;
+    }
+
+    private JsonNode uploaded(Account account, Story story) throws Exception {
+        return body(mockMvc.perform(as(account, upload(story, "image/png", PNG))).andExpect(status().isCreated()).andReturn());
+    }
+
+    private String evidenceUrl(Story story, JsonNode evidence) {
+        return "/api/v1/workspaces/" + story.workspaceId() + "/evidences/" + evidence.get("id").asString();
+    }
+
+    private String storageKeyOf(JsonNode evidence) {
+        return jdbc.queryForObject("SELECT storage_key FROM story_evidences WHERE id = ?", String.class, UUID.fromString(evidence.get("id").asString()));
+    }
+
+    @Test
+    void aValidImageIsStoredOnDiskUnderAServerKeyAndDownloadedWithSafeHeaders() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+
+        JsonNode evidence = uploaded(owner, story);
+
+        String key = storageKeyOf(evidence);
+        assertThat(key).matches("\\d{4}/\\d{2}/[0-9a-f-]{36}\\.png").doesNotContain("print");
+        assertThat(STORAGE.resolve(key)).hasBinaryContent(PNG);
+        assertThat(evidence.get("sha256").asString()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(PNG)));
+        assertThat(evidence.get("size").asLong()).isEqualTo(PNG.length);
+
+        mockMvc.perform(as(owner, get(evidenceUrl(story, evidence) + "/content")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/png"))
+                .andExpect(header().longValue("Content-Length", PNG.length))
+                .andExpect(header().string("Cache-Control", containsString("private")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().bytes(PNG));
+    }
+
+    @Test
+    void contentThatIsNotAnAcceptedImageIsRefusedEvenWithAnImageContentType() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+
+        mockMvc.perform(as(owner, upload(story, "text/plain", "just text".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_TYPE"));
+        mockMvc.perform(as(owner, upload(story, "image/png", "<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isUnsupportedMediaType());
+        mockMvc.perform(as(owner, upload(story, "image/png", "GIF89a......".getBytes(StandardCharsets.US_ASCII))))
+                .andExpect(status().isUnsupportedMediaType());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM story_evidences WHERE workspace_id = ?", Integer.class, story.workspaceId())).isZero();
+    }
+
+    @Test
+    void aFileOverTheLimitIsRefusedAndNothingIsLeftOnDisk() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        byte[] big = new byte[2048];
+        System.arraycopy(PNG, 0, big, 0, 16);
+        long filesBefore = filesOnDisk();
+
+        mockMvc.perform(as(owner, upload(story, "image/png", big)))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.code").value("TOO_LARGE"));
+
+        assertThat(filesOnDisk()).isEqualTo(filesBefore);
+    }
+
+    @Test
+    void withoutATokenNothingIsReachable() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        JsonNode evidence = uploaded(owner, story);
+
+        mockMvc.perform(upload(story, "image/png", PNG)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(evidenceUrl(story, evidence) + "/content")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void someoneOutsideTheWorkspaceGets404AndAMemberWhoDidNotUploadIt403OnRemoval() throws Exception {
+        Account owner = account();
+        Account stranger = account();
+        Account member = account();
+        Story story = storyOf(owner);
+        join(story.workspaceId(), member);
+        JsonNode evidence = uploaded(owner, story);
+        String url = evidenceUrl(story, evidence);
+
+        mockMvc.perform(as(stranger, get("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key() + "/evidences")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(as(stranger, upload(story, "image/png", PNG))).andExpect(status().isNotFound());
+        mockMvc.perform(as(stranger, get(url + "/content"))).andExpect(status().isNotFound());
+        mockMvc.perform(as(stranger, delete(url))).andExpect(status().isNotFound());
+
+        mockMvc.perform(as(member, get(url + "/content"))).andExpect(status().isOk());
+        mockMvc.perform(as(member, delete(url))).andExpect(status().isForbidden());
+
+        String key = storageKeyOf(evidence);
+        mockMvc.perform(as(owner, delete(url))).andExpect(status().isNoContent());
+        assertThat(STORAGE.resolve(key)).doesNotExist();
+        mockMvc.perform(as(owner, get(url + "/content"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anEvidenceIsTiedOnlyToCriteriaOfItsStoryAndLosesTheTieWhenTheCriterionGoes() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner, "Shows an error", "Remembers the email");
+        Story other = storyOf(owner, "Elsewhere");
+        JsonNode evidence = uploaded(owner, story);
+        String url = evidenceUrl(story, evidence);
+
+        mockMvc.perform(as(owner, put(url + "/criterion")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"criterionId\":\"" + other.criteria().get(0) + "\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(as(owner, put(url + "/criterion")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"criterionId\":\"" + story.criteria().get(0) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.criterionId").value(story.criteria().get(0).toString()));
+
+        mockMvc.perform(as(owner, put("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key())).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Login\",\"acceptanceCriteria\":[{\"id\":\"" + story.criteria().get(1) + "\",\"text\":\"Remembers the email\",\"done\":true}]}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(as(owner, get(url)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.criterionId").doesNotExist());
+
+        JsonNode history = body(mockMvc.perform(as(owner, get("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key() + "/activity")))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(history.valueStream().map(entry -> entry.get("type").asString()).toList())
+                .contains("EVIDENCE_ADDED", "EVIDENCE_LINKED");
+    }
+
+    @Test
+    void deletingTheStoryRemovesItsFilesFromDisk() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        String first = storageKeyOf(uploaded(owner, story));
+        String second = storageKeyOf(uploaded(owner, story));
+
+        mockMvc.perform(as(owner, delete("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key())))
+                .andExpect(status().isNoContent());
+
+        assertThat(STORAGE.resolve(first)).doesNotExist();
+        assertThat(STORAGE.resolve(second)).doesNotExist();
+    }
+
+    private long filesOnDisk() throws IOException {
+        try (Stream<Path> walk = Files.walk(STORAGE)) {
+            return walk.filter(Files::isRegularFile).count();
+        }
+    }
+}

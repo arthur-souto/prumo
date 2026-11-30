@@ -174,7 +174,7 @@ Credenciais vêm só de variáveis de ambiente, nunca de arquivos versionados.
 
 ### 4. Teste com o teste de contrato
 
-O teste de contrato abstrato verifica o comportamento que a porta promete (gravar, ler, apagar, chave inexistente, chave inválida, escrita atômica). Um novo driver estende esse teste e só diz como criar a instância. Ele está descrito na seção [Teste de contrato](#teste-de-contrato).
+O teste de contrato abstrato verifica o comportamento que a porta promete (gravar, ler, apagar, chave inexistente, chave inválida, escrita atômica). Um novo driver estende esse teste e só diz como criar a instância. Veja a seção [Teste de contrato](#teste-de-contrato).
 
 ### 5. Documente
 
@@ -184,4 +184,33 @@ O teste de contrato abstrato verifica o comportamento que a porta promete (grava
 
 ## Teste de contrato
 
-A ser adicionado com os testes das evidências (PRU-72).
+`EvidenceStorageContractTest` (em `src/test/.../infrastructure/adapter/out/storage`) é uma classe abstrata com o que todo driver promete:
+
+| Teste | O que garante |
+|---|---|
+| `readsBackWhatWasStoredWithItsSize` | `get` devolve os mesmos bytes e o tamanho certo |
+| `keysAreIndependent` | gravar uma chave não afeta outra |
+| `aMissingKeyIsADomainNotFound` | `get` de chave inexistente lança `ResourceNotFoundException` |
+| `deletingRemovesTheFileAndDeletingAgainIsNotAnError` | `delete` remove e é idempotente |
+| `aStreamThatFailsMidwayLeavesNothingUnderTheKey` | escrita atômica: um stream que falha no meio não deixa nada |
+| `keysThatWouldEscapeTheStorageAreRejected` | chaves nulas, em branco, absolutas ou com `..` lançam `IllegalArgumentException` |
+| `aSignedUrlIsOptionalButNeverFails` | `signedUrl` devolve vazio ou uma URL, sem lançar exceção |
+
+Um driver novo estende a classe e só implementa `createStorage()`, que devolve uma instância nova e vazia para cada teste:
+
+```java
+class S3EvidenceStorageTest extends EvidenceStorageContractTest {
+
+    @Override
+    protected EvidenceStoragePort createStorage() {
+        return new S3EvidenceStorage(/* cliente apontando para um MinIO do Testcontainers, bucket novo */);
+    }
+}
+```
+
+Os testes específicos do driver ficam na própria subclasse. Hoje há duas:
+
+- `LocalDiskEvidenceStorageTest`, com `@TempDir`: além do contrato, verifica que a chave vira um caminho dentro da raiz, que `../` e caminhos absolutos não escapam dela, que o arquivo só aparece completo (temporário + move atômico), que não sobram temporários e que a aplicação não sobe com uma pasta sem permissão de escrita.
+- `InMemoryEvidenceStorageTest`, que garante que o fake usado nos testes dos casos de uso (`InMemoryEvidenceStorage`) se comporta como um driver de verdade.
+
+Os testes ponta a ponta (`EvidenceIT`) sobem a aplicação com o driver local numa pasta temporária e o PostgreSQL do Testcontainers.
