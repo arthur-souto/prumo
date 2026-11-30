@@ -17,8 +17,8 @@ public record ActivityResponse(
         @Schema(description = "Null when GitHub made the change") UUID actorId,
         @Schema(description = "Null when GitHub made the change or the user no longer exists") String actorName,
         @Schema(description = "Set when the entry is about a subtask") String subtaskKey,
-        @Schema(description = "Previous value: a column name, a status, or an assignee name") String from,
-        @Schema(description = "New value: a column name, a status, an assignee name, the title of a new story or subtask, or the changed fields of an update") String to,
+        @Schema(description = "Previous value: a column name, a status, an assignee name, or an evidence's acceptance criterion") String from,
+        @Schema(description = "New value: a column name, a status, an assignee name, the title of a new story or subtask, the changed fields of an update, or an evidence's acceptance criterion") String to,
         Instant createdAt
 ) {
 

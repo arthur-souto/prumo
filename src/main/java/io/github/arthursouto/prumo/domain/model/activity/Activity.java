@@ -7,7 +7,8 @@ import java.util.UUID;
 
 /**
  * One entry of a story's history. The actor is null when GitHub made the change. For a move, from and to are the
- * column names; for a status change, the statuses; for an assignment, the user ids; for an update, the changed fields.
+ * column names; for a status change, the statuses; for an assignment, the user ids; for an update, the changed fields;
+ * for an evidence, the texts of the acceptance criteria it was tied to before and after (null for none).
  */
 public record Activity(
         UUID id,

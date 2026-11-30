@@ -2,7 +2,7 @@
 
 import { Copy, ExternalLink, GitMerge, GitPullRequest, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -87,6 +87,8 @@ export function StoryDrawer({
   const [githubError, setGithubError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [subtaskChanges, setSubtaskChanges] = useState(0);
+  const [evidenceChanges, setEvidenceChanges] = useState(0);
+  const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
 
   const repository = repositories.find((candidate) => candidate.id === story.repositoryId);
   const plannable = useMemo(
@@ -408,12 +410,12 @@ export function StoryDrawer({
                 </ul>
               )}
             </section>
-            <Evidences workspaceId={workspaceId} storyKey={story.key} criteria={story.acceptanceCriteria} version={story.updatedAt} />
+            <Evidences workspaceId={workspaceId} storyKey={story.key} criteria={story.acceptanceCriteria} version={story.updatedAt} onChange={evidenceChanged} />
             <Comments workspaceId={workspaceId} scope={`stories/${story.key}`} />
             <ActivityFeed
               workspaceId={workspaceId}
               scope={`stories/${story.key}`}
-              version={`${story.updatedAt}|${story.columnId}|${story.assigneeId}|${subtaskChanges}`}
+              version={`${story.updatedAt}|${story.columnId}|${story.assigneeId}|${subtaskChanges}|${evidenceChanges}`}
             />
           </div>
 

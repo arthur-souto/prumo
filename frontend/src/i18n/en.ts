@@ -547,6 +547,12 @@ export const en = {
     ASSIGNEE_CLEARED: "removed the assignee",
     SUBTASK_ADDED: "added subtask {key}: {title}",
     SUBTASK_STATUS_CHANGED: "changed {key} from {from} to {to}",
+    EVIDENCE_ADDED: "attached an image as evidence",
+    EVIDENCE_ADDED_FOR: "attached an image as evidence of “{to}”",
+    EVIDENCE_REMOVED: "removed an evidence image",
+    EVIDENCE_LINKED: "tied an evidence to “{to}”",
+    EVIDENCE_UNLINKED: "untied an evidence from “{from}”",
+    EVIDENCE_UNLINKED_REMOVED: "untied an evidence from its acceptance criterion",
     field: {
       title: "the title",
       description: "the description",

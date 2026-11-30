@@ -72,6 +72,14 @@ export function ActivityFeed({ workspaceId, scope, version }: ActivityFeedProps)
           from: status(entry.from),
           to: status(entry.to),
         });
+      case "EVIDENCE_ADDED":
+        return entry.to ? t("activity.EVIDENCE_ADDED_FOR", { to: entry.to }) : t("activity.EVIDENCE_ADDED");
+      case "EVIDENCE_REMOVED":
+        return t("activity.EVIDENCE_REMOVED");
+      case "EVIDENCE_LINKED":
+        return t("activity.EVIDENCE_LINKED", { to: entry.to ?? "" });
+      case "EVIDENCE_UNLINKED":
+        return entry.from ? t("activity.EVIDENCE_UNLINKED", { from: entry.from }) : t("activity.EVIDENCE_UNLINKED_REMOVED");
     }
   }
 

@@ -24,6 +24,8 @@ type EvidencesProps = {
   criteria: ChecklistItem[];
   /** Changes when the story is saved; removing a criterion unties its evidences, so the list is loaded again. */
   version: string;
+  /** Called after an upload, removal or (un)tie, which all leave a history entry. */
+  onChange?: () => void;
 };
 
 /** True when the paste or drop happened in a field the user types in, where an image would not be expected. */
@@ -35,7 +37,7 @@ function imagesIn(files: FileList | null | undefined) {
   return Array.from(files ?? []);
 }
 
-export function Evidences({ workspaceId, storyKey, criteria, version }: EvidencesProps) {
+export function Evidences({ workspaceId, storyKey, criteria, version, onChange }: EvidencesProps) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const base = `/api/workspaces/${workspaceId}`;
@@ -97,10 +99,11 @@ export function Evidences({ workspaceId, storyKey, criteria, version }: Evidence
       }
 
       if (attached > 0) {
+        onChange?.();
         toast({ tone: "success", title: t("evidences.uploaded", { count: attached }) });
       }
     },
-    [base, storyKey, t, toast],
+    [base, storyKey, t, toast, onChange],
   );
 
   useEffect(() => {
@@ -148,6 +151,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version }: Evidence
     setEvidences((current) => (current ?? []).filter((item) => item.id !== toDelete.id));
     setToDelete(null);
     setViewing(null);
+    onChange?.();
     toast({ tone: "success", title: t("evidences.deleted") });
   }
 
@@ -164,6 +168,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version }: Evidence
     }
 
     setEvidences((current) => (current ?? []).map((item) => (item.id === evidence.id ? (result.data as Evidence) : item)));
+    onChange?.();
     toast({ tone: "success", title: criterionId ? t("evidences.linked") : t("evidences.unlinked") });
   }
 
