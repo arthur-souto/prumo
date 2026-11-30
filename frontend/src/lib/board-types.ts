@@ -140,6 +140,21 @@ export type ActivityEntry = {
   createdAt: string;
 };
 
+export type Evidence = {
+  id: string;
+  /** The acceptance criterion it proves; null when it is about the story as a whole. */
+  criterionId: string | null;
+  contentType: string;
+  size: number;
+  sha256: string;
+  authorId: string | null;
+  authorName: string | null;
+  authorAvatarUrl: string | null;
+  createdAt: string;
+  /** True when the caller uploaded it, and so can remove it. */
+  mine: boolean;
+};
+
 export type Comment = {
   id: string;
   authorId: string | null;

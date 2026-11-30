@@ -14,6 +14,7 @@ const closed = sprint({ name: "Sprint 6", state: "CLOSED" });
 /** What the drawer loads on its own when it opens. */
 const sections = [
   { method: "GET", path: `${STORY}/subtasks`, body: [] },
+  { method: "GET", path: `${STORY}/evidences`, body: [] },
   { method: "GET", path: `${STORY}/comments`, body: [] },
   { method: "GET", path: `${STORY}/activity`, body: [] },
 ];

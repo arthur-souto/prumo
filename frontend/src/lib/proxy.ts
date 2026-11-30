@@ -14,6 +14,10 @@ function codeFor(status: number) {
       return "notFound";
     case 409:
       return "conflict";
+    case 413:
+      return "tooLarge";
+    case 415:
+      return "unsupportedType";
     case 422:
       return "unprocessable";
     default:
@@ -45,6 +49,11 @@ export async function proxyToBackend(path: string, method: string, body?: unknow
     return new NextResponse(null, { status: 204 });
   }
 
+  return relay(response);
+}
+
+/** Passes a JSON answer through, and turns an error into the { code, reason, fields } shape the client expects. */
+async function relay(response: Response) {
   const payload = await response.json().catch(() => null);
 
   if (response.ok) {
@@ -60,4 +69,65 @@ export async function proxyToBackend(path: string, method: string, body?: unknow
     { code: codeFor(response.status), reason: typeof payload?.code === "string" ? payload.code : undefined, fields },
     { status: response.status },
   );
+}
+
+/** Sends a multipart form (a file upload) to the backend with the session's token. */
+export async function proxyUpload(path: string, form: FormData) {
+  const token = await readAccessToken();
+
+  if (!token) {
+    return NextResponse.json({ code: "sessionExpired" }, { status: 401 });
+  }
+
+  const response = await backendFetch(path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  }).catch(() => null);
+
+  if (!response) {
+    return NextResponse.json({ code: "unavailable" }, { status: 502 });
+  }
+
+  return relay(response);
+}
+
+const FILE_HEADERS = ["Content-Type", "Content-Length", "Cache-Control", "Content-Disposition", "X-Content-Type-Options"];
+
+/**
+ * Streams a file from the backend with the session's token, so the browser can show it in an <img> without ever
+ * holding the token. A redirect to a temporary URL (storage drivers that sign URLs) is handed to the browser as is.
+ */
+export async function proxyFile(path: string) {
+  const token = await readAccessToken();
+
+  if (!token) {
+    return new NextResponse(null, { status: 401 });
+  }
+
+  const response = await backendFetch(path, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "manual",
+  }).catch(() => null);
+
+  if (!response) {
+    return new NextResponse(null, { status: 502 });
+  }
+
+  const location = response.headers.get("Location");
+  if (response.status >= 300 && response.status < 400 && location) {
+    return new NextResponse(null, { status: response.status, headers: { Location: location, "Cache-Control": "no-store" } });
+  }
+
+  if (!response.ok || !response.body) {
+    return new NextResponse(null, { status: response.status });
+  }
+
+  const headers = new Headers();
+  for (const name of FILE_HEADERS) {
+    const value = response.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+
+  return new NextResponse(response.body, { status: 200, headers });
 }

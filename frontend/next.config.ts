@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import type { SizeLimit } from "next/dist/types";
 
 /**
  * Dev-only access from other machines on the network. Off by default (nothing here applies to `npm run dev`):
@@ -30,6 +31,11 @@ const config: NextConfig = {
     };
   },
   allowedDevOrigins: [...(lanAccess ? PRIVATE_NETWORKS : []), ...extraOrigins],
+  experimental: {
+    // proxy.ts runs on every request, and Next.js caps the body it buffers (10 MB by default). Evidence uploads go up
+    // to the backend's limit (PRUMO_STORAGE_MAX_FILE_SIZE, 10 MB) plus the multipart envelope, so this must be larger.
+    proxyClientMaxBodySize: (process.env.MAX_UPLOAD_BODY_SIZE ?? "11mb") as SizeLimit,
+  },
 };
 
 export default config;
