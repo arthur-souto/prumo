@@ -85,7 +85,7 @@ sequenceDiagram
     O-->>S: WebP sem perdas (ou vazio: fica o original)
     S->>S: fica com o menor, calcula o SHA-256,<br/>gera a chave ano/mês/uuid.webp
     S->>P: put(chave, bytes)
-    P-->>S: gravado (disco: temporário + move atômico;<br/>S3: um PutObject)
+    P-->>S: gravado (no disco, temporário + move atômico<br/>no S3, um PutObject)
     S->>R: save(Evidence)
     alt falha ao salvar no banco
         S->>P: delete(chave)
