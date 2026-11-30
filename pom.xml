@@ -29,6 +29,10 @@
         <jacoco.version>0.8.16</jacoco.version>
         <tika.version>3.2.3</tika.version>
         <webp-imageio.version>0.11.0</webp-imageio.version>
+        <!-- the WebP encoder loads native code; Java 24+ warns, and will later refuse, unless this is passed -->
+        <native-access>--enable-native-access=ALL-UNNAMED</native-access>
+        <!-- filled by the JaCoCo agent; empty when it does not run, so @{argLine} below always resolves -->
+        <argLine></argLine>
     </properties>
 
     <dependencies>
@@ -147,6 +151,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <jvmArguments>${native-access}</jvmArguments>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>
@@ -170,7 +175,28 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} ${native-access}</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} ${native-access}</argLine>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
