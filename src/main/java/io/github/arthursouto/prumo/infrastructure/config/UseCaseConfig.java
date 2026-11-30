@@ -81,6 +81,7 @@ import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
+import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
@@ -758,11 +759,12 @@ public class UseCaseConfig {
                                                 EvidenceRepositoryPort evidenceRepository,
                                                 EvidenceStoragePort storage,
                                                 MediaTypeDetectorPort detector,
+                                                ImageOptimizerPort optimizer,
                                                 EvidenceKeys keys,
                                                 EvidenceAuthors authors,
                                                 ActivityLog activity,
                                                 StorageProperties properties) {
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, keys, authors, activity, properties.maxFileSize().toBytes());
+        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, optimizer, keys, authors, activity, properties.maxFileSize().toBytes());
     }
 
     @Bean

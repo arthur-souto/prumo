@@ -13,14 +13,32 @@ import java.time.Duration;
  * @param root         the folder of the {@code local} driver
  * @param maxFileSize  the largest file accepted
  * @param signedUrlTtl how long a temporary download URL lasts, for drivers that hand them out
+ * @param webp         the conversion of the uploaded images to WebP
  */
 @ConfigurationProperties("app.storage")
-public record StorageProperties(String driver, Path root, DataSize maxFileSize, Duration signedUrlTtl) {
+public record StorageProperties(String driver, Path root, DataSize maxFileSize, Duration signedUrlTtl, Webp webp) {
 
     public StorageProperties {
         driver = driver == null ? "local" : driver;
         root = root == null ? Path.of("data", "evidencias") : root;
         maxFileSize = maxFileSize == null ? DataSize.ofMegabytes(10) : maxFileSize;
         signedUrlTtl = signedUrlTtl == null ? Duration.ofMinutes(5) : signedUrlTtl;
+        webp = webp == null ? new Webp(null, null, null, null) : webp;
+    }
+
+    /**
+     * @param enabled     whether PNG and JPEG are converted; the original is kept when the WebP is not smaller
+     * @param quality     the lossy quality used for JPEG, from 0 to 1; PNG is always converted without loss
+     * @param maxPixels   images with more pixels are stored as they came, without being decoded
+     * @param concurrency how many conversions run at the same time
+     */
+    public record Webp(Boolean enabled, Float quality, Long maxPixels, Integer concurrency) {
+
+        public Webp {
+            enabled = enabled == null || enabled;
+            quality = quality == null ? 0.85f : quality;
+            maxPixels = maxPixels == null ? 20_000_000L : maxPixels;
+            concurrency = concurrency == null ? 1 : concurrency;
+        }
     }
 }

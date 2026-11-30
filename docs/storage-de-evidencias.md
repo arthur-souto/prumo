@@ -20,6 +20,7 @@ flowchart LR
         U[UploadEvidenceService<br/>GetEvidenceContentService<br/>DeleteEvidenceService]
         P{{EvidenceStoragePort}}
         D{{MediaTypeDetectorPort}}
+        O{{ImageOptimizerPort}}
         R{{EvidenceRepositoryPort}}
     end
     subgraph Domain["domain"]
@@ -29,16 +30,19 @@ flowchart LR
         L[LocalDiskEvidenceStorage<br/>driver = local]
         S[S3EvidenceStorage<br/>driver = s3, futuro]
         T[TikaMediaTypeDetector]
+        W[WebpImageOptimizer]
         J[EvidencePersistenceAdapter]
     end
     C --> U
     U --> E
     U --> P
     U --> D
+    U --> O
     U --> R
     L -.implementa.-> P
     S -.implementa.-> P
     T -.implementa.-> D
+    W -.implementa.-> O
     J -.implementa.-> R
     L --> V[(volume<br/>/data/evidencias)]
     S --> B[(bucket)]
@@ -57,6 +61,7 @@ sequenceDiagram
     participant C as EvidenceController
     participant S as UploadEvidenceService
     participant D as MediaTypeDetectorPort
+    participant O as ImageOptimizerPort
     participant P as EvidenceStoragePort
     participant R as EvidenceRepositoryPort
     U->>C: POST .../stories/{key}/evidences (multipart)
@@ -64,8 +69,11 @@ sequenceDiagram
     S->>S: confere que o usuário é membro e a história existe
     S->>D: detect(primeiros bytes)
     D-->>S: image/png
-    S->>S: gera a chave ano/mês/uuid.png
-    S->>P: put(chave, stream que conta bytes e calcula o SHA-256)
+    S->>S: lê o arquivo, parando se passar do limite
+    S->>O: optimize(bytes, image/png)
+    O-->>S: WebP sem perdas (ou vazio: fica o original)
+    S->>S: fica com o menor, calcula o SHA-256,<br/>gera a chave ano/mês/uuid.webp
+    S->>P: put(chave, bytes)
     P-->>S: gravado (temporário + move atômico)
     S->>R: save(Evidence)
     alt falha ao salvar no banco
@@ -75,7 +83,7 @@ sequenceDiagram
     C-->>U: 201
 ```
 
-Se o arquivo passa do limite no meio da leitura, o stream lança a exceção, o driver descarta o temporário e a resposta é 413.
+Se o arquivo passa do limite no meio da leitura, a leitura para com a exceção, nada chega ao storage e a resposta é 413. O arquivo fica em memória (no máximo o limite) para poder ser convertido; as regras da conversão estão em [evidencias.md](evidencias.md#conversão-para-webp). A conversão fica numa porta própria, separada do storage, então vale para qualquer driver.
 
 ### Fluxo de download
 

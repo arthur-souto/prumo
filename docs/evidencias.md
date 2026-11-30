@@ -8,6 +8,7 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 
 - [Como usar](#como-usar)
 - [Limites](#limites)
+- [Conversão para WebP](#conversão-para-webp)
 - [Configuração](#configuração)
 - [Docker](#docker)
 - [Backup e restauração](#backup-e-restauração)
@@ -84,7 +85,30 @@ Repetir o mesmo vínculo não gera uma nova entrada. Quando um critério sai da 
 
 O tipo é descoberto pelo **conteúdo** do arquivo, não pelo nome nem pelo `Content-Type` enviado. Um texto renomeado para `.png` é recusado.
 
-As imagens são guardadas como chegaram, sem compressão nem conversão.
+## Conversão para WebP
+
+Para ocupar menos espaço no volume, as imagens são convertidas para WebP **antes de salvar**:
+
+| Chega como | Vira | Por quê |
+|---|---|---|
+| PNG (prints) | WebP **sem perdas** | Cada pixel é mantido, então texto pequeno continua nítido. Prints costumam ficar bem menores. |
+| JPEG (fotos) | WebP **com perdas**, qualidade 0,85 | O JPEG já tem perdas; o WebP chega à mesma aparência com bem menos bytes. |
+| WebP | não muda | Já está no formato. |
+
+Regras:
+
+- **Só converte se ficar menor.** Se o WebP sair maior que o original, o original é guardado.
+- **Qualquer falha guarda o original.** Uma imagem que não decodifica, um formato interno raro ou um erro da biblioteca não recusam o envio: o arquivo é salvo como chegou, e o log registra um aviso.
+- **JPEG girado pelo EXIF fica como chegou.** Fotos de celular costumam guardar a rotação num campo EXIF que o navegador respeita, mas que a conversão perderia. Essas fotos não são convertidas, para não aparecerem deitadas.
+- **Metadados saem.** O WebP gerado não leva o EXIF do original (modelo da câmera, localização GPS).
+- **Tamanho e SHA-256 são do arquivo guardado**, não do enviado. O tipo e a extensão também passam a ser `image/webp` e `.webp`.
+- **Imagens enormes não são convertidas.** Acima de 20 megapixels (mais que um print de tela 5K), a imagem é guardada como chegou, sem ser decodificada. Isso protege contra "bombas" de imagem: um PNG pequeno que se expande para gigabytes de pixels.
+
+Memória: decodificar uma imagem ocupa cerca de 4 bytes por pixel, mais a cópia entregue ao codificador. Uma imagem no limite de 20 MP usa algumas centenas de MB por um instante. Por isso só uma conversão roda por vez (as outras esperam). Se o container tiver pouca memória, baixe `PRUMO_STORAGE_WEBP_MAX_PIXELS`. Se quiser mais conversões simultâneas, suba `PRUMO_STORAGE_WEBP_CONCURRENCY` junto com a memória.
+
+A conversão usa a biblioteca [webp-imageio](https://github.com/usefulness/webp-imageio), que já traz o libwebp compilado para Linux (x86_64 e arm64), macOS e Windows. Não é preciso instalar nada, nem no Docker nem no desenvolvimento. A imagem Docker roda o Java com `--enable-native-access=ALL-UNNAMED`, que libera o código nativo. Fora do Docker o Java 25 só mostra um aviso.
+
+As evidências enviadas antes da conversão existir continuam como estão.
 
 ## Configuração
 
@@ -96,6 +120,10 @@ Todas as propriedades ficam em `app.storage` (`application.yaml`) e podem ser tr
 | `app.storage.root` | `PRUMO_STORAGE_ROOT` | `./data/evidencias` (no Docker: `/data/evidencias`) | Pasta do driver `local`. Um caminho relativo parte da pasta em que o app roda. |
 | `app.storage.max-file-size` | `PRUMO_STORAGE_MAX_FILE_SIZE` | `10MB` | Maior arquivo aceito. Aceita `KB`, `MB` e `GB`. |
 | `app.storage.signed-url-ttl` | `PRUMO_STORAGE_SIGNED_URL_TTL` | `5m` | Validade da URL temporária de download, para drivers que a oferecem (S3, por exemplo). O `local` ignora. |
+| `app.storage.webp.enabled` | `PRUMO_STORAGE_WEBP_ENABLED` | `true` | Converte PNG e JPEG para WebP antes de salvar. `false` guarda tudo como chegou. |
+| `app.storage.webp.quality` | `PRUMO_STORAGE_WEBP_QUALITY` | `0.85` | Qualidade do WebP com perdas usado para JPEG, de 0 a 1. O PNG é sempre convertido sem perdas. |
+| `app.storage.webp.max-pixels` | `PRUMO_STORAGE_WEBP_MAX_PIXELS` | `20000000` | Imagens com mais pixels são guardadas sem conversão (e sem serem decodificadas). |
+| `app.storage.webp.concurrency` | `PRUMO_STORAGE_WEBP_CONCURRENCY` | `1` | Quantas conversões rodam ao mesmo tempo. |
 
 Exemplos no `.env`:
 
@@ -225,7 +253,8 @@ O que é validado no envio:
 - **Tamanho:** o limite vale duas vezes, no servidor HTTP (multipart) e na leitura do arquivo, que é interrompida assim que passa do limite. Nada incompleto fica gravado.
 - **Tipo real:** os primeiros bytes (os *magic numbers*) são conferidos com o [Apache Tika](https://tika.apache.org/). O nome do arquivo e o `Content-Type` do cliente são ignorados. Só PNG, JPEG e WebP passam.
 - **Nome do arquivo:** gerado pelo servidor (`ano/mês/uuid.extensão`). O que o cliente mandou nunca vira caminho, então não há como escrever fora da pasta.
-- **Integridade:** o SHA-256 do arquivo é calculado durante a gravação e guardado no banco.
+- **Integridade:** o SHA-256 do arquivo guardado (depois da [conversão](#conversão-para-webp)) é calculado no envio e guardado no banco.
+- **Decodificação:** só PNG e JPEG são decodificados, para a conversão. O tamanho em pixels é lido do cabeçalho antes, e imagens acima do limite nunca são decodificadas. Uma imagem malformada não derruba o envio: ela é guardada como chegou.
 - **Escrita atômica:** o arquivo vai para um temporário e só depois é movido para o lugar. Um envio interrompido não deixa meio arquivo.
 
 Por que o download passa por um endpoint autenticado:

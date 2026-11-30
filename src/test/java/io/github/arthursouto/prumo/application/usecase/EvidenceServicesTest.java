@@ -15,7 +15,9 @@ import io.github.arthursouto.prumo.application.port.in.result.EvidenceContent;
 import io.github.arthursouto.prumo.application.port.in.result.EvidenceView;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
+import io.github.arthursouto.prumo.application.port.out.result.OptimizedImage;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
@@ -103,6 +105,7 @@ class EvidenceServicesTest {
         if (new String(head, StandardCharsets.US_ASCII).startsWith("GIF8")) return Optional.of("image/gif");
         return Optional.empty();
     };
+    private ImageOptimizerPort optimizer = (content, contentType) -> Optional.empty();
     private Workspace workspace;
     private UserStory story;
     private UserStory otherStory;
@@ -148,7 +151,7 @@ class EvidenceServicesTest {
 
     private UploadEvidenceService upload() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, new EvidenceKeys(clock), authors, activity, MAX_SIZE);
+        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, optimizer, new EvidenceKeys(clock), authors, activity, MAX_SIZE);
     }
 
     private static byte[] png(int size) {
@@ -187,6 +190,49 @@ class EvidenceServicesTest {
             assertThat(entry.actorId()).isEqualTo(memberId);
             assertThat(entry.toValue()).isNull();
         });
+    }
+
+    @Test
+    void aSmallerConversionIsWhatGetsStoredWithItsOwnTypeSizeAndHash() throws Exception {
+        byte[] webp = "RIFF....WEBPVP8L".getBytes(StandardCharsets.US_ASCII);
+        optimizer = (content, contentType) -> Optional.of(new OptimizedImage(webp, "image/webp"));
+
+        Evidence evidence = uploaded(memberId, null).evidence();
+
+        assertThat(evidence.getStorageKey()).endsWith(".webp");
+        assertThat(evidence.getContentType()).isEqualTo("image/webp");
+        assertThat(evidence.getSize()).isEqualTo(webp.length);
+        assertThat(evidence.getSha256()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(webp)));
+        assertThat(storage.bytes(evidence.getStorageKey())).isEqualTo(webp);
+    }
+
+    @Test
+    void theOriginalIsKeptWhenTheConversionIsNotSmallerOrNotAnAcceptedType() {
+        byte[] original = png(20);
+        optimizer = (content, contentType) -> Optional.of(new OptimizedImage(new byte[content.length], "image/webp"));
+        Evidence notSmaller = uploaded(memberId, null).evidence();
+        optimizer = (content, contentType) -> Optional.of(new OptimizedImage(new byte[1], "image/gif"));
+        Evidence otherType = uploaded(memberId, null).evidence();
+
+        for (Evidence evidence : List.of(notSmaller, otherType)) {
+            assertThat(evidence.getContentType()).isEqualTo("image/png");
+            assertThat(evidence.getStorageKey()).endsWith(".png");
+            assertThat(storage.bytes(evidence.getStorageKey())).isEqualTo(original);
+        }
+    }
+
+    @Test
+    void theConverterGetsTheWholeFileAndItsDetectedType() {
+        byte[] content = png(40);
+        List<String> seen = new ArrayList<>();
+        optimizer = (bytes, contentType) -> {
+            seen.add(contentType + ":" + bytes.length + ":" + Arrays.equals(bytes, content));
+            return Optional.empty();
+        };
+
+        upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, new ByteArrayInputStream(content)));
+
+        assertThat(seen).containsExactly("image/png:40:true");
     }
 
     @Test

@@ -7,7 +7,9 @@ import io.github.arthursouto.prumo.application.port.in.command.UploadEvidenceCom
 import io.github.arthursouto.prumo.application.port.in.result.EvidenceView;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
+import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
+import io.github.arthursouto.prumo.application.port.out.result.OptimizedImage;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
@@ -18,7 +20,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.io.UncheckedIOException;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -26,8 +27,9 @@ import java.util.Map;
 
 /**
  * Checks the file by its content, not by what the client claims: the first bytes must be a PNG, JPEG or WebP image and
- * the whole file must fit the size limit. The file is streamed to the storage while its SHA-256 is computed, so it is
- * never held in memory. If the record cannot be saved, the stored file is removed.
+ * the whole file must fit the size limit, which is checked while reading, so at most the limit is held in memory. The
+ * image is then re-encoded to a lighter format when that makes it smaller; the size and SHA-256 are those of the stored
+ * file. If the record cannot be saved, the stored file is removed.
  */
 public class UploadEvidenceService implements UploadEvidenceUseCase {
 
@@ -43,6 +45,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
     private final MediaTypeDetectorPort detector;
+    private final ImageOptimizerPort optimizer;
     private final EvidenceKeys keys;
     private final EvidenceAuthors authors;
     private final ActivityLog activity;
@@ -52,6 +55,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
                                  EvidenceRepositoryPort evidenceRepository,
                                  EvidenceStoragePort storage,
                                  MediaTypeDetectorPort detector,
+                                 ImageOptimizerPort optimizer,
                                  EvidenceKeys keys,
                                  EvidenceAuthors authors,
                                  ActivityLog activity,
@@ -60,6 +64,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
         this.detector = detector;
+        this.optimizer = optimizer;
         this.keys = keys;
         this.authors = authors;
         this.activity = activity;
@@ -76,15 +81,16 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
                     .filter(ACCEPTED_TYPES::containsKey)
                     .orElseThrow(() -> new EvidenceRejectedException(EvidenceRejection.UNSUPPORTED_TYPE, "Only PNG, JPEG and WebP images are accepted"));
 
-            MessageDigest digest = sha256();
-            LimitedInputStream file = new LimitedInputStream(
-                    new DigestInputStream(new SequenceInputStream(new ByteArrayInputStream(head), content), digest), maxSize);
-            String key = keys.next(ACCEPTED_TYPES.get(contentType));
+            byte[] original = new LimitedInputStream(new SequenceInputStream(new ByteArrayInputStream(head), content), maxSize).readAllBytes();
+            OptimizedImage file = optimizer.optimize(original, contentType)
+                    .filter(optimized -> ACCEPTED_TYPES.containsKey(optimized.contentType()) && optimized.content().length < original.length)
+                    .orElseGet(() -> new OptimizedImage(original, contentType));
+            String key = keys.next(ACCEPTED_TYPES.get(file.contentType()));
 
-            storage.put(key, file, contentType);
+            storage.put(key, new ByteArrayInputStream(file.content()), file.contentType());
 
-            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, contentType, file.count(),
-                    HexFormat.of().formatHex(digest.digest()), command.userId());
+            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, file.contentType(),
+                    file.content().length, HexFormat.of().formatHex(sha256().digest(file.content())), command.userId());
 
             Evidence saved;
 
@@ -112,7 +118,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
         }
     }
 
-    /** Counts the bytes read and fails as soon as the file goes over the limit, so the storage discards what it got. */
+    /** Counts the bytes read and fails as soon as the file goes over the limit, so nothing larger is ever held. */
     private static final class LimitedInputStream extends FilterInputStream {
 
         private final long limit;
@@ -143,10 +149,6 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
             }
 
             return read;
-        }
-
-        long count() {
-            return count;
         }
 
         private void counted(int bytes) {

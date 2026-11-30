@@ -50,6 +50,12 @@ app:
     root: ${PRUMO_STORAGE_ROOT:./data/evidencias}
     max-file-size: ${PRUMO_STORAGE_MAX_FILE_SIZE:10MB}
     signed-url-ttl: ${PRUMO_STORAGE_SIGNED_URL_TTL:5m}
+    # PNG becomes lossless WebP and JPEG lossy WebP before being stored, when that makes the file smaller.
+    webp:
+      enabled: ${PRUMO_STORAGE_WEBP_ENABLED:true}
+      quality: ${PRUMO_STORAGE_WEBP_QUALITY:0.85}
+      max-pixels: ${PRUMO_STORAGE_WEBP_MAX_PIXELS:20000000}
+      concurrency: ${PRUMO_STORAGE_WEBP_CONCURRENCY:1}
 
   sprints:
     # The calendar day of the burndown: a snapshot belongs to the day in this zone.

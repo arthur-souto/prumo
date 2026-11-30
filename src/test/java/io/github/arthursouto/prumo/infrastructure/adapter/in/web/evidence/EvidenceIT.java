@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.evidence;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.out.image.Images;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -221,6 +225,36 @@ class EvidenceIT {
                 .andExpect(header().string("Cache-Control", containsString("private")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().bytes(PNG));
+    }
+
+    @Test
+    void aRealPngIsStoredAsALosslessWebpThatIsServedAsSuch() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        BufferedImage screenshot = new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = screenshot.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, 64, 48);
+        graphics.setColor(Color.RED);
+        graphics.fillRect(8, 8, 20, 10);
+        graphics.dispose();
+        byte[] png = Images.encode(screenshot, "png");
+
+        JsonNode evidence = body(mockMvc.perform(as(owner, upload(story, "image/png", png))).andExpect(status().isCreated()).andReturn());
+
+        String key = storageKeyOf(evidence);
+        byte[] stored = Files.readAllBytes(STORAGE.resolve(key));
+        assertThat(key).endsWith(".webp");
+        assertThat(evidence.get("contentType").asString()).isEqualTo("image/webp");
+        assertThat(evidence.get("size").asLong()).isEqualTo(stored.length).isLessThan(png.length);
+        assertThat(evidence.get("sha256").asString()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(stored)));
+        assertThat(Images.isWebp(stored)).isTrue();
+        assertThat(Images.decode(stored).getRGB(10, 10)).isEqualTo(Color.RED.getRGB());
+
+        mockMvc.perform(as(owner, get(evidenceUrl(story, evidence) + "/content")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/webp"))
+                .andExpect(content().bytes(stored));
     }
 
     @Test

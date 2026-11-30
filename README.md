@@ -231,7 +231,7 @@ A migration `V11` converte os dados existentes: cada item do checklist de subtar
 
 ### Evidências
 
-Imagens (prints) anexadas a uma história como prova do trabalho, opcionalmente ligadas a um critério de aceite. Aceita PNG, JPEG e WebP de até 10 MB; o tipo é conferido pelo conteúdo do arquivo. Os arquivos ficam num storage plugável, que por padrão é o disco local (`data/evidencias/`, ou o volume `/data/evidencias` no Docker), e só são servidos por um endpoint autenticado.
+Imagens (prints) anexadas a uma história como prova do trabalho, opcionalmente ligadas a um critério de aceite. Aceita PNG, JPEG e WebP de até 10 MB; o tipo é conferido pelo conteúdo do arquivo, e PNG e JPEG são convertidos para WebP antes de salvar (PNG sem perdas), quando isso deixa o arquivo menor. Os arquivos ficam num storage plugável, que por padrão é o disco local (`data/evidencias/`, ou o volume `/data/evidencias` no Docker), e só são servidos por um endpoint autenticado.
 
 - Uso, limites, configuração, Docker, backup e segurança: [docs/evidencias.md](docs/evidencias.md)
 - Arquitetura do storage e como adicionar um driver (S3, R2, MinIO...): [docs/storage-de-evidencias.md](docs/storage-de-evidencias.md)
