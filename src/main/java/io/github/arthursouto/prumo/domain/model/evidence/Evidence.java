@@ -7,7 +7,8 @@ import java.util.UUID;
 /**
  * An image attached to a story as proof of work, optionally tied to one of its acceptance criteria. The file itself
  * lives in the evidence storage under {@code storageKey}, a relative and opaque key; the database never holds a URL or
- * an absolute path. Only its author removes it.
+ * an absolute path. {@code optimized} tells whether the file already went through the conversion to a lighter format,
+ * converted or kept as it was; uploads go through it right away, older files are converted later.
  */
 public final class Evidence {
 
@@ -21,6 +22,7 @@ public final class Evidence {
     private final String sha256;
     private final UUID authorId;
     private final Instant createdAt;
+    private final boolean optimized;
 
     private Evidence(UUID id,
                      UUID workspaceId,
@@ -31,7 +33,8 @@ public final class Evidence {
                      long size,
                      String sha256,
                      UUID authorId,
-                     Instant createdAt) {
+                     Instant createdAt,
+                     boolean optimized) {
         this.id = id;
         this.workspaceId = workspaceId;
         this.storyId = storyId;
@@ -42,6 +45,7 @@ public final class Evidence {
         this.sha256 = sha256;
         this.authorId = authorId;
         this.createdAt = createdAt;
+        this.optimized = optimized;
     }
 
     public static Evidence create(UUID workspaceId,
@@ -52,7 +56,7 @@ public final class Evidence {
                                   long size,
                                   String sha256,
                                   UUID authorId) {
-        return new Evidence(UUID.randomUUID(), workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, Instant.now());
+        return new Evidence(UUID.randomUUID(), workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, Instant.now(), true);
     }
 
     public static Evidence restore(UUID id,
@@ -64,8 +68,9 @@ public final class Evidence {
                                    long size,
                                    String sha256,
                                    UUID authorId,
-                                   Instant createdAt) {
-        return new Evidence(id, workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt);
+                                   Instant createdAt,
+                                   boolean optimized) {
+        return new Evidence(id, workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt, optimized);
     }
 
     /** Ties the evidence to one of its story's acceptance criteria, or unties it with null. Returns true when it changed. */
@@ -120,5 +125,9 @@ public final class Evidence {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isOptimized() {
+        return optimized;
     }
 }

@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.result.StoredFile;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -11,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.stream.Stream;
 
 /**
  * The default storage: files on a local folder, usually a Docker volume mounted at {@code /data/evidencias}.
@@ -83,6 +86,26 @@ public class LocalDiskEvidenceStorage implements EvidenceStoragePort {
             Files.deleteIfExists(resolve(key));
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
+        }
+    }
+
+    @Override
+    public Stream<String> keysStoredBefore(Instant cutoff) {
+        try {
+            return Files.walk(root)
+                    .filter(Files::isRegularFile)
+                    .filter(file -> modifiedBefore(file, cutoff))
+                    .map(file -> root.relativize(file).toString().replace(File.separatorChar, '/'));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static boolean modifiedBefore(Path file, Instant cutoff) {
+        try {
+            return Files.getLastModifiedTime(file).toInstant().isBefore(cutoff);
+        } catch (IOException exception) {
+            return false;
         }
     }
 

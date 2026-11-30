@@ -16,6 +16,7 @@ import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteCommentUseCase;
+import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteStoryUseCase;
@@ -51,6 +52,7 @@ import io.github.arthursouto.prumo.application.port.in.ListSubtasksUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.PlanStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RefreshTokensUseCase;
@@ -81,6 +83,7 @@ import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
+import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
@@ -116,6 +119,7 @@ import io.github.arthursouto.prumo.application.usecase.CreateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.CreateWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteColumnService;
 import io.github.arthursouto.prumo.application.usecase.DeleteCommentService;
+import io.github.arthursouto.prumo.application.usecase.CleanOrphanEvidenceFilesService;
 import io.github.arthursouto.prumo.application.usecase.DeleteEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSprintService;
 import io.github.arthursouto.prumo.application.usecase.DeleteStoryService;
@@ -155,6 +159,7 @@ import io.github.arthursouto.prumo.application.usecase.ListSubtasksService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceMembersService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspacesService;
 import io.github.arthursouto.prumo.application.usecase.MoveStoryService;
+import io.github.arthursouto.prumo.application.usecase.OptimizeStoredEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.PlanStoryService;
 import io.github.arthursouto.prumo.application.usecase.PullRequestSyncer;
 import io.github.arthursouto.prumo.application.usecase.RecordSprintSnapshotsService;
@@ -323,8 +328,10 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository) {
-        return new DeleteWorkspaceService(workspaceRepository);
+    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository,
+                                                  EvidenceRepositoryPort evidenceRepository,
+                                                  EvidenceStoragePort storage) {
+        return new DeleteWorkspaceService(workspaceRepository, evidenceRepository, storage);
     }
 
     @Bean
@@ -712,8 +719,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository) {
-        return new EvidenceAuthors(userRepository);
+    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository, WorkspaceAccess access) {
+        return new EvidenceAuthors(userRepository, access);
     }
 
     @Bean
@@ -749,6 +756,22 @@ public class UseCaseConfig {
     }
 
     @Bean
+    CleanOrphanEvidenceFilesUseCase cleanOrphanEvidenceFilesUseCase(EvidenceRepositoryPort evidenceRepository,
+                                                                    EvidenceStoragePort storage,
+                                                                    Clock clock,
+                                                                    StorageProperties properties) {
+        return new CleanOrphanEvidenceFilesService(evidenceRepository, storage, clock, properties.cleanup().grace());
+    }
+
+    @Bean
+    OptimizeStoredEvidencesUseCase optimizeStoredEvidencesUseCase(EvidenceRepositoryPort evidenceRepository,
+                                                                  EvidenceStoragePort storage,
+                                                                  ImageOptimizerPort optimizer,
+                                                                  EvidenceKeys keys) {
+        return new OptimizeStoredEvidencesService(evidenceRepository, storage, optimizer, keys);
+    }
+
+    @Bean
     EvidenceKeys evidenceKeys(Clock clock) {
         return new EvidenceKeys(clock);
     }
@@ -758,11 +781,12 @@ public class UseCaseConfig {
                                                 EvidenceRepositoryPort evidenceRepository,
                                                 EvidenceStoragePort storage,
                                                 MediaTypeDetectorPort detector,
+                                                ImageOptimizerPort optimizer,
                                                 EvidenceKeys keys,
                                                 EvidenceAuthors authors,
                                                 ActivityLog activity,
                                                 StorageProperties properties) {
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, keys, authors, activity, properties.maxFileSize().toBytes());
+        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, optimizer, keys, authors, activity, properties.maxFileSize().toBytes());
     }
 
     @Bean

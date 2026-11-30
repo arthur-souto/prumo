@@ -4,10 +4,11 @@ import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
+import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.UUID;
 
-/** Finds an evidence for a member of its workspace, and checks that the user uploaded it before it is changed. */
+/** Finds an evidence for a member of its workspace, and checks who can remove it: its author or an owner or admin of the workspace. */
 public class EvidenceAccess {
 
     private final WorkspaceAccess access;
@@ -21,18 +22,23 @@ public class EvidenceAccess {
     public Evidence visibleTo(UUID userId, UUID workspaceId, UUID evidenceId) {
         access.member(userId, workspaceId);
 
-        return evidenceRepository.findById(evidenceId)
-                .filter(found -> found.getWorkspaceId().equals(workspaceId))
-                .orElseThrow(() -> new ResourceNotFoundException("Evidence not found"));
+        return find(workspaceId, evidenceId);
     }
 
-    public Evidence ownedBy(UUID userId, UUID workspaceId, UUID evidenceId) {
-        Evidence evidence = visibleTo(userId, workspaceId, evidenceId);
+    public Evidence removableBy(UUID userId, UUID workspaceId, UUID evidenceId) {
+        Workspace workspace = access.member(userId, workspaceId);
+        Evidence evidence = find(workspaceId, evidenceId);
 
-        if (!evidence.isUploadedBy(userId)) {
-            throw new ForbiddenException("Only the author can change this evidence");
+        if (!evidence.isUploadedBy(userId) && !workspace.canEdit(userId)) {
+            throw new ForbiddenException("Only the author or a workspace owner or admin can remove this evidence");
         }
 
         return evidence;
+    }
+
+    private Evidence find(UUID workspaceId, UUID evidenceId) {
+        return evidenceRepository.findById(evidenceId)
+                .filter(found -> found.getWorkspaceId().equals(workspaceId))
+                .orElseThrow(() -> new ResourceNotFoundException("Evidence not found"));
     }
 }

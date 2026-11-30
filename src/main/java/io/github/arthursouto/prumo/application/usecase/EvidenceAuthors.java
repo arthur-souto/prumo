@@ -11,20 +11,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Puts the author's name and picture on evidences, looking each author up once. */
+/** Puts the author's name and picture on evidences, looking each author up once, and whether the viewer can remove each one. */
 public class EvidenceAuthors {
 
     private final UserRepositoryPort userRepository;
+    private final WorkspaceAccess access;
 
-    public EvidenceAuthors(UserRepositoryPort userRepository) {
+    public EvidenceAuthors(UserRepositoryPort userRepository, WorkspaceAccess access) {
         this.userRepository = userRepository;
+        this.access = access;
     }
 
-    public EvidenceView view(Evidence evidence) {
-        return views(List.of(evidence)).get(0);
+    public EvidenceView view(UUID viewerId, Evidence evidence) {
+        return views(viewerId, evidence.getWorkspaceId(), List.of(evidence)).get(0);
     }
 
-    public List<EvidenceView> views(List<Evidence> evidences) {
+    public List<EvidenceView> views(UUID viewerId, UUID workspaceId, List<Evidence> evidences) {
+        boolean manages = access.member(viewerId, workspaceId).canEdit(viewerId);
         Map<UUID, Optional<User>> authors = new HashMap<>();
 
         return evidences.stream()
@@ -33,7 +36,8 @@ public class EvidenceAuthors {
                             ? Optional.empty()
                             : authors.computeIfAbsent(evidence.getAuthorId(), userRepository::findById);
 
-                    return new EvidenceView(evidence, author.map(User::getName).orElse(null), author.map(User::getAvatarUrl).orElse(null));
+                    return new EvidenceView(evidence, author.map(User::getName).orElse(null), author.map(User::getAvatarUrl).orElse(null),
+                            manages || evidence.isUploadedBy(viewerId));
                 })
                 .toList();
     }

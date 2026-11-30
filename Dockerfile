@@ -25,4 +25,4 @@ ENV SERVER_ADDRESS=0.0.0.0 \
 VOLUME ["/data/evidencias"]
 USER prumo
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-jar", "/app/app.jar"]

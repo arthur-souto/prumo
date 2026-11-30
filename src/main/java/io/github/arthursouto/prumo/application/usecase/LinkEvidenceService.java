@@ -41,7 +41,7 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
         String before = EvidenceCriteria.text(story, evidence.getCriterionId());
 
         if (!evidence.linkTo(command.criterionId())) {
-            return authors.view(evidence);
+            return authors.view(command.userId(), evidence);
         }
 
         Evidence saved = evidenceRepository.save(evidence);
@@ -49,6 +49,6 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
                 command.criterionId() == null ? ActivityType.EVIDENCE_UNLINKED : ActivityType.EVIDENCE_LINKED,
                 before, EvidenceCriteria.text(story, saved.getCriterionId()));
 
-        return authors.view(saved);
+        return authors.view(command.userId(), saved);
     }
 }

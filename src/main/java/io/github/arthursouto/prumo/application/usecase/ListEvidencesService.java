@@ -24,6 +24,6 @@ public class ListEvidencesService implements ListEvidencesUseCase {
     public List<EvidenceView> execute(ListEvidencesQuery query) {
         UserStory story = stories.asMember(query.userId(), query.workspaceId(), query.storyKey());
 
-        return authors.views(evidenceRepository.findOfStory(story.getId()));
+        return authors.views(query.userId(), query.workspaceId(), evidenceRepository.findOfStory(story.getId()));
     }
 }
