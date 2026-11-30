@@ -732,16 +732,20 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage) {
-        return new DeleteEvidenceService(evidences, evidenceRepository, storage);
+    DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences,
+                                                EvidenceRepositoryPort evidenceRepository,
+                                                EvidenceStoragePort storage,
+                                                ActivityLog activity) {
+        return new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
     }
 
     @Bean
     LinkEvidenceUseCase linkEvidenceUseCase(EvidenceAccess evidences,
                                             StoryRepositoryPort storyRepository,
                                             EvidenceRepositoryPort evidenceRepository,
-                                            EvidenceAuthors authors) {
-        return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors);
+                                            EvidenceAuthors authors,
+                                            ActivityLog activity) {
+        return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity);
     }
 
     @Bean
@@ -756,8 +760,9 @@ public class UseCaseConfig {
                                                 MediaTypeDetectorPort detector,
                                                 EvidenceKeys keys,
                                                 EvidenceAuthors authors,
+                                                ActivityLog activity,
                                                 StorageProperties properties) {
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, keys, authors, properties.maxFileSize().toBytes());
+        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, keys, authors, activity, properties.maxFileSize().toBytes());
     }
 
     @Bean

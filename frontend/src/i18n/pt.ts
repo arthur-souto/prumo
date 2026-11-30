@@ -549,6 +549,12 @@ export const pt: Messages = {
     ASSIGNEE_CLEARED: "removeu o responsável",
     SUBTASK_ADDED: "adicionou a subtarefa {key}: {title}",
     SUBTASK_STATUS_CHANGED: "alterou {key} de {from} para {to}",
+    EVIDENCE_ADDED: "anexou uma imagem como evidência",
+    EVIDENCE_ADDED_FOR: "anexou uma imagem como evidência de “{to}”",
+    EVIDENCE_REMOVED: "removeu uma imagem de evidência",
+    EVIDENCE_LINKED: "ligou uma evidência a “{to}”",
+    EVIDENCE_UNLINKED: "desligou uma evidência de “{from}”",
+    EVIDENCE_UNLINKED_REMOVED: "desligou uma evidência do critério de aceite",
     field: {
       title: "o título",
       description: "a descrição",

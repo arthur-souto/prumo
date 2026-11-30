@@ -56,6 +56,16 @@ Quem pode o quê:
 
 Excluir a história apaga as evidências dela, os registros e os arquivos.
 
+### Histórico
+
+O histórico de atividade da história registra quem e quando:
+
+- anexou uma imagem (com o critério, se ela já nasceu ligada a um);
+- removeu uma imagem;
+- ligou uma evidência a um critério, ou desligou dela.
+
+Repetir o mesmo vínculo não gera uma nova entrada. Quando um critério sai da história, o histórico mostra a edição dos critérios, e as evidências ligadas a ele ficam sem vínculo, sem uma entrada a mais para cada uma.
+
 ### Vínculo com critérios de aceite
 
 - Uma evidência fica ligada a **no máximo um** critério, ou a nenhum (vale para a história toda).

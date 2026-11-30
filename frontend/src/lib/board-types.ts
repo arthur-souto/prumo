@@ -125,7 +125,11 @@ export type ActivityType =
   | "STORY_POINTS_CHANGED"
   | "STORY_ASSIGNED"
   | "SUBTASK_ADDED"
-  | "SUBTASK_STATUS_CHANGED";
+  | "SUBTASK_STATUS_CHANGED"
+  | "EVIDENCE_ADDED"
+  | "EVIDENCE_REMOVED"
+  | "EVIDENCE_LINKED"
+  | "EVIDENCE_UNLINKED";
 
 /** One entry of the history of a story or subtask. The actor is null when GitHub made the change. */
 export type ActivityEntry = {

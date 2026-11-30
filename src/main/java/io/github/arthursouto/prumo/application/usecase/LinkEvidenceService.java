@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.port.in.result.EvidenceView;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 
@@ -16,15 +17,18 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
     private final StoryRepositoryPort storyRepository;
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceAuthors authors;
+    private final ActivityLog activity;
 
     public LinkEvidenceService(EvidenceAccess evidences,
                                StoryRepositoryPort storyRepository,
                                EvidenceRepositoryPort evidenceRepository,
-                               EvidenceAuthors authors) {
+                               EvidenceAuthors authors,
+                               ActivityLog activity) {
         this.evidences = evidences;
         this.storyRepository = storyRepository;
         this.evidenceRepository = evidenceRepository;
         this.authors = authors;
+        this.activity = activity;
     }
 
     @Override
@@ -34,11 +38,17 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
                 .orElseThrow(() -> new ResourceNotFoundException("Story not found"));
 
         EvidenceCriteria.require(story, command.criterionId());
+        String before = EvidenceCriteria.text(story, evidence.getCriterionId());
 
         if (!evidence.linkTo(command.criterionId())) {
             return authors.view(evidence);
         }
 
-        return authors.view(evidenceRepository.save(evidence));
+        Evidence saved = evidenceRepository.save(evidence);
+        activity.record(saved.getWorkspaceId(), saved.getStoryId(), Actor.user(command.userId()),
+                command.criterionId() == null ? ActivityType.EVIDENCE_UNLINKED : ActivityType.EVIDENCE_LINKED,
+                before, EvidenceCriteria.text(story, saved.getCriterionId()));
+
+        return authors.view(saved);
     }
 }

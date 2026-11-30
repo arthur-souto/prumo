@@ -8,6 +8,7 @@ import io.github.arthursouto.prumo.application.port.in.result.EvidenceView;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
+import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 
@@ -44,6 +45,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     private final MediaTypeDetectorPort detector;
     private final EvidenceKeys keys;
     private final EvidenceAuthors authors;
+    private final ActivityLog activity;
     private final long maxSize;
 
     public UploadEvidenceService(StoryLookup stories,
@@ -52,6 +54,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
                                  MediaTypeDetectorPort detector,
                                  EvidenceKeys keys,
                                  EvidenceAuthors authors,
+                                 ActivityLog activity,
                                  long maxSize) {
         this.stories = stories;
         this.evidenceRepository = evidenceRepository;
@@ -59,6 +62,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
         this.detector = detector;
         this.keys = keys;
         this.authors = authors;
+        this.activity = activity;
         this.maxSize = maxSize;
     }
 
@@ -82,12 +86,19 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
             Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, contentType, file.count(),
                     HexFormat.of().formatHex(digest.digest()), command.userId());
 
+            Evidence saved;
+
             try {
-                return authors.view(evidenceRepository.save(evidence));
+                saved = evidenceRepository.save(evidence);
             } catch (RuntimeException exception) {
                 storage.delete(key);
                 throw exception;
             }
+
+            activity.record(saved.getWorkspaceId(), saved.getStoryId(), Actor.user(command.userId()), ActivityType.EVIDENCE_ADDED,
+                    null, EvidenceCriteria.text(story, saved.getCriterionId()));
+
+            return authors.view(saved);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
