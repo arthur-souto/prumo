@@ -29,11 +29,24 @@
         <jacoco.version>0.8.16</jacoco.version>
         <tika.version>3.2.3</tika.version>
         <webp-imageio.version>0.11.0</webp-imageio.version>
+        <aws-sdk.version>2.59.1</aws-sdk.version>
         <!-- the WebP encoder loads native code; Java 24+ warns, and will later refuse, unless this is passed -->
         <native-access>--enable-native-access=ALL-UNNAMED</native-access>
         <!-- filled by the JaCoCo agent; empty when it does not run, so @{argLine} below always resolves -->
         <argLine></argLine>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -49,6 +62,17 @@
             <groupId>com.github.usefulness</groupId>
             <artifactId>webp-imageio</artifactId>
             <version>${webp-imageio.version}</version>
+        </dependency>
+        <!-- the s3 evidence storage driver (AWS S3, Cloudflare R2, Backblaze B2, MinIO); only the sync HTTP client is used -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

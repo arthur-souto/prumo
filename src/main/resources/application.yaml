@@ -48,6 +48,18 @@ app:
     driver: ${PRUMO_STORAGE_DRIVER:local}
     # Relative paths start from the folder the app runs in. The Docker image sets /data/evidencias, a volume.
     root: ${PRUMO_STORAGE_ROOT:./data/evidencias}
+    # The "s3" driver: any S3 compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO, RustFS).
+    # Credentials only from the environment; see docs/storage-de-evidencias.md for each provider.
+    s3:
+      endpoint: ${PRUMO_STORAGE_S3_ENDPOINT:}
+      public-endpoint: ${PRUMO_STORAGE_S3_PUBLIC_ENDPOINT:}
+      region: ${PRUMO_STORAGE_S3_REGION:us-east-1}
+      bucket: ${PRUMO_STORAGE_S3_BUCKET:}
+      prefix: ${PRUMO_STORAGE_S3_PREFIX:}
+      access-key-id: ${PRUMO_STORAGE_S3_ACCESS_KEY_ID:}
+      secret-access-key: ${PRUMO_STORAGE_S3_SECRET_ACCESS_KEY:}
+      path-style: ${PRUMO_STORAGE_S3_PATH_STYLE:false}
+      signed-urls: ${PRUMO_STORAGE_S3_SIGNED_URLS:true}
     max-file-size: ${PRUMO_STORAGE_MAX_FILE_SIZE:10MB}
     signed-url-ttl: ${PRUMO_STORAGE_SIGNED_URL_TTL:5m}
     # PNG becomes lossless WebP and JPEG lossy WebP before being stored, when that makes the file smaller.
