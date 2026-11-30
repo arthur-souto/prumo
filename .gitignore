@@ -50,3 +50,7 @@ keys/
 # Perfis de ambiente (scripts/mode.sh) e cópias de segurança: têm secrets
 .env.mode.*
 .env*.bak
+
+# Evidências gravadas pelo driver local (app.storage.root)
+/data/
+/backup/

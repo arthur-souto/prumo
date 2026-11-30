@@ -1,0 +1,16 @@
+# Só o código do backend entra no build. Segredos, chaves e dados ficam de fora.
+.git
+.github
+.idea
+.vscode
+.claude
+target
+frontend
+docs
+scripts
+data
+keys
+.env
+.env.*
+*.pem
+*.md
