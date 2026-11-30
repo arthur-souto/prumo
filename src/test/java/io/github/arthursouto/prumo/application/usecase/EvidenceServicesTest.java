@@ -59,8 +59,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -453,6 +455,7 @@ class EvidenceServicesTest {
 
         private final Map<UUID, Evidence> rows = new LinkedHashMap<>();
         boolean failOnSave;
+        int lookups;
 
         @Override
         public Evidence save(Evidence evidence) {
@@ -484,6 +487,22 @@ class EvidenceServicesTest {
             findOfStory(storyId).stream()
                     .filter(evidence -> evidence.getCriterionId() != null && !criterionIds.contains(evidence.getCriterionId()))
                     .forEach(evidence -> evidence.linkTo(null));
+        }
+
+        @Override
+        public List<String> findKeysOfWorkspace(UUID workspaceId) {
+            return rows.values().stream().filter(evidence -> evidence.getWorkspaceId().equals(workspaceId)).map(Evidence::getStorageKey).toList();
+        }
+
+        @Override
+        public Set<String> findExistingKeys(Collection<String> keys) {
+            lookups++;
+            return rows.values().stream().map(Evidence::getStorageKey).filter(keys::contains).collect(Collectors.toSet());
+        }
+
+        @Override
+        public long count() {
+            return rows.size();
         }
 
         List<Evidence> all() {

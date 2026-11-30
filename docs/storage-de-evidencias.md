@@ -116,6 +116,7 @@ sequenceDiagram
 | `put(key, InputStream, contentType)` | Grava o stream inteiro sob a chave. A escrita é atômica: se falhar, inclusive por uma exceção lançada pelo próprio stream, nada fica sob a chave. Quem chama fecha o stream. |
 | `get(key)` | Abre o arquivo e devolve `StoredFile(stream, tamanho)`. Quem recebe fecha o stream. Lança `ResourceNotFoundException` (exceção de domínio) se não existir. |
 | `delete(key)` | Remove. Remover uma chave vazia não é erro. |
+| `keysStoredBefore(cutoff)` | Lista as chaves gravadas antes do instante, incluindo sobras de gravações interrompidas. Cada chave listada pode ser passada para `delete`. Quem recebe fecha o `Stream`. A [limpeza de órfãos](evidencias.md#limpeza-de-arquivos-órfãos) usa esse método. |
 | `signedUrl(key, ttl)` | Opcional, padrão `Optional.empty()`. Drivers com URL temporária (S3) devolvem a URL; a API então redireciona em vez de fazer o stream. |
 
 Todo driver deve recusar uma chave que escaparia da sua área (`../`, caminho absoluto) com `IllegalArgumentException`. As chaves são geradas pelo servidor, então uma chave inválida é um erro de programação, não uma entrada do usuário.
@@ -141,6 +142,9 @@ public class S3EvidenceStorage implements EvidenceStoragePort {
     public void delete(String key) { /* DeleteObject */ }
 
     @Override
+    public Stream<String> keysStoredBefore(Instant cutoff) { /* ListObjectsV2 paginado, filtrando por LastModified */ }
+
+    @Override
     public Optional<URI> signedUrl(String key, Duration ttl) { /* presigned GET */ }
 }
 ```
@@ -151,6 +155,7 @@ Cuidados:
 - Se o stream lançar uma exceção no meio (o limite de tamanho faz isso), nada pode ficar gravado.
 - `get` de uma chave que não existe lança `ResourceNotFoundException`.
 - Recuse chaves que escapem da área do driver.
+- `keysStoredBefore` deve ser preguiçoso (paginar a listagem conforme o `Stream` é consumido), porque um bucket pode ter muitos objetos.
 
 ### 2. Registre o bean com `@ConditionalOnProperty`
 
@@ -197,6 +202,8 @@ O teste de contrato abstrato verifica o comportamento que a porta promete (grava
 | Teste | O que garante |
 |---|---|
 | `readsBackWhatWasStoredWithItsSize` | `get` devolve os mesmos bytes e o tamanho certo |
+| `listsTheKeysStoredBeforeTheCutoffSoTheyCanBeRemoved` | `keysStoredBefore` respeita o instante, e cada chave listada pode ser apagada |
+| `anEmptyStorageListsNothing` | storage vazio lista nada, sem erro |
 | `keysAreIndependent` | gravar uma chave não afeta outra |
 | `aMissingKeyIsADomainNotFound` | `get` de chave inexistente lança `ResourceNotFoundException` |
 | `deletingRemovesTheFileAndDeletingAgainIsNotAnError` | `delete` remove e é idempotente |

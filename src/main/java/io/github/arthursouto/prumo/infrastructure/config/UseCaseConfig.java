@@ -16,6 +16,7 @@ import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteCommentUseCase;
+import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteStoryUseCase;
@@ -117,6 +118,7 @@ import io.github.arthursouto.prumo.application.usecase.CreateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.CreateWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteColumnService;
 import io.github.arthursouto.prumo.application.usecase.DeleteCommentService;
+import io.github.arthursouto.prumo.application.usecase.CleanOrphanEvidenceFilesService;
 import io.github.arthursouto.prumo.application.usecase.DeleteEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSprintService;
 import io.github.arthursouto.prumo.application.usecase.DeleteStoryService;
@@ -324,8 +326,10 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository) {
-        return new DeleteWorkspaceService(workspaceRepository);
+    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository,
+                                                  EvidenceRepositoryPort evidenceRepository,
+                                                  EvidenceStoragePort storage) {
+        return new DeleteWorkspaceService(workspaceRepository, evidenceRepository, storage);
     }
 
     @Bean
@@ -747,6 +751,14 @@ public class UseCaseConfig {
                                             EvidenceAuthors authors,
                                             ActivityLog activity) {
         return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity);
+    }
+
+    @Bean
+    CleanOrphanEvidenceFilesUseCase cleanOrphanEvidenceFilesUseCase(EvidenceRepositoryPort evidenceRepository,
+                                                                    EvidenceStoragePort storage,
+                                                                    Clock clock,
+                                                                    StorageProperties properties) {
+        return new CleanOrphanEvidenceFilesService(evidenceRepository, storage, clock, properties.cleanup().grace());
     }
 
     @Bean

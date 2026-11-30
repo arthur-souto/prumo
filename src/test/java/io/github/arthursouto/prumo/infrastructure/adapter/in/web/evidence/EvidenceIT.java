@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.evidence;
 
+import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
+import io.github.arthursouto.prumo.application.port.in.result.OrphanCleanup;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.image.Images;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,10 +32,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -81,6 +86,7 @@ class EvidenceIT {
         registry.add("app.storage.driver", () -> "local");
         registry.add("app.storage.root", STORAGE::toString);
         registry.add("app.storage.max-file-size", () -> "1KB");
+        registry.add("app.storage.cleanup.enabled", () -> "false");
     }
 
     @Autowired
@@ -88,6 +94,9 @@ class EvidenceIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CleanOrphanEvidenceFilesUseCase cleanOrphans;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -395,6 +404,41 @@ class EvidenceIT {
 
         assertThat(STORAGE.resolve(first)).doesNotExist();
         assertThat(STORAGE.resolve(second)).doesNotExist();
+    }
+
+    @Test
+    void deletingTheWorkspaceRemovesTheFilesOfAllItsStories() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        String first = storageKeyOf(uploaded(owner, story));
+        String second = storageKeyOf(uploaded(owner, story));
+
+        mockMvc.perform(as(owner, delete("/api/v1/workspaces/" + story.workspaceId()))).andExpect(status().isNoContent());
+
+        assertThat(STORAGE.resolve(first)).doesNotExist();
+        assertThat(STORAGE.resolve(second)).doesNotExist();
+    }
+
+    @Test
+    void theCleanupRemovesOldFilesWithoutAnEvidenceAndKeepsTheRest() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        JsonNode evidence = uploaded(owner, story);
+        String referenced = storageKeyOf(evidence);
+        Path folder = Files.createDirectories(STORAGE.resolve("2020/01"));
+        Path orphan = Files.write(folder.resolve(UUID.randomUUID() + ".png"), PNG);
+        Path youngOrphan = Files.write(folder.resolve(UUID.randomUUID() + ".png"), PNG);
+        FileTime old = FileTime.from(Instant.now().minus(Duration.ofDays(3)));
+        Files.setLastModifiedTime(orphan, old);
+        Files.setLastModifiedTime(STORAGE.resolve(referenced), old);
+
+        OrphanCleanup result = cleanOrphans.execute();
+
+        assertThat(orphan).doesNotExist();
+        assertThat(youngOrphan).exists();
+        assertThat(STORAGE.resolve(referenced)).hasBinaryContent(PNG);
+        assertThat(result.removed()).isPositive();
+        mockMvc.perform(as(owner, get(evidenceUrl(story, evidence) + "/content"))).andExpect(status().isOk());
     }
 
     private long filesOnDisk() throws IOException {

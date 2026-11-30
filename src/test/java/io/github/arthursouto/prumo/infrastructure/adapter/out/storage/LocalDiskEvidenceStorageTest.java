@@ -10,8 +10,10 @@ import java.io.InputStream;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
@@ -85,6 +87,25 @@ class LocalDiskEvidenceStorageTest extends EvidenceStorageContractTest {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(filesUnder(root)).containsExactly(root.resolve("2026/11/ok.png"));
+    }
+
+    @Test
+    void listsByTheFileModificationTimeAndIncludesLeftoverTemporaryFiles() throws Exception {
+        Instant now = Instant.now();
+        storage.put("2026/11/old.png", bytes("old"), "image/png");
+        storage.put("2026/11/new.png", bytes("new"), "image/png");
+        Path leftover = Files.writeString(root.resolve("2026/11/.upload-123.tmp"), "half");
+        Files.setLastModifiedTime(root.resolve("2026/11/old.png"), FileTime.from(now.minus(Duration.ofDays(3))));
+        Files.setLastModifiedTime(leftover, FileTime.from(now.minus(Duration.ofDays(3))));
+
+        List<String> keys;
+        try (Stream<String> listed = storage.keysStoredBefore(now.minus(Duration.ofDays(1)))) {
+            keys = listed.toList();
+        }
+
+        assertThat(keys).containsExactlyInAnyOrder("2026/11/old.png", "2026/11/.upload-123.tmp");
+        storage.delete("2026/11/.upload-123.tmp");
+        assertThat(leftover).doesNotExist();
     }
 
     @Test

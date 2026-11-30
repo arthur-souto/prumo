@@ -14,9 +14,10 @@ import java.time.Duration;
  * @param maxFileSize  the largest file accepted
  * @param signedUrlTtl how long a temporary download URL lasts, for drivers that hand them out
  * @param webp         the conversion of the uploaded images to WebP
+ * @param cleanup      the daily removal of stored files that no evidence points to
  */
 @ConfigurationProperties("app.storage")
-public record StorageProperties(String driver, Path root, DataSize maxFileSize, Duration signedUrlTtl, Webp webp) {
+public record StorageProperties(String driver, Path root, DataSize maxFileSize, Duration signedUrlTtl, Webp webp, Cleanup cleanup) {
 
     public StorageProperties {
         driver = driver == null ? "local" : driver;
@@ -24,6 +25,19 @@ public record StorageProperties(String driver, Path root, DataSize maxFileSize, 
         maxFileSize = maxFileSize == null ? DataSize.ofMegabytes(10) : maxFileSize;
         signedUrlTtl = signedUrlTtl == null ? Duration.ofMinutes(5) : signedUrlTtl;
         webp = webp == null ? new Webp(null, null, null, null) : webp;
+        cleanup = cleanup == null ? new Cleanup(null) : cleanup;
+    }
+
+    /**
+     * Whether and when it runs ({@code enabled}, {@code cron}, {@code time-zone}) is read by the scheduler itself.
+     *
+     * @param grace files younger than this are never touched, since an upload stores the file before its record
+     */
+    public record Cleanup(Duration grace) {
+
+        public Cleanup {
+            grace = grace == null ? Duration.ofDays(1) : grace;
+        }
     }
 
     /**

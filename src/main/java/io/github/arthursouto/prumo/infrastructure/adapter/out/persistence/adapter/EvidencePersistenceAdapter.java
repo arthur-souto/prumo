@@ -9,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -55,6 +57,24 @@ public class EvidencePersistenceAdapter implements EvidenceRepositoryPort {
         } else {
             repository.unlinkCriteriaNotIn(storyId, criterionIds);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findKeysOfWorkspace(UUID workspaceId) {
+        return repository.findStorageKeysOfWorkspace(workspaceId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> findExistingKeys(Collection<String> keys) {
+        return keys.isEmpty() ? Set.of() : new HashSet<>(repository.findExistingStorageKeys(keys));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long count() {
+        return repository.count();
     }
 
     private static EvidenceEntity toEntity(Evidence evidence) {

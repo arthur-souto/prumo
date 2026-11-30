@@ -15,6 +15,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -122,6 +125,32 @@ abstract class EvidenceStorageContractTest {
         assertThatThrownBy(() -> storage.put(key, bytes("x"), "image/png")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> storage.get(key)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> storage.delete(key)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private List<String> keysStoredBefore(Instant cutoff) {
+        try (Stream<String> keys = storage.keysStoredBefore(cutoff)) {
+            return keys.toList();
+        }
+    }
+
+    @Test
+    void listsTheKeysStoredBeforeTheCutoffSoTheyCanBeRemoved() {
+        storage.put("2026/11/a.png", bytes("a"), "image/png");
+        storage.put("2026/12/b.png", bytes("b"), "image/png");
+        Instant later = Instant.now().plus(Duration.ofHours(1));
+
+        assertThat(keysStoredBefore(later)).containsExactlyInAnyOrder("2026/11/a.png", "2026/12/b.png");
+        assertThat(keysStoredBefore(Instant.now().minus(Duration.ofHours(1)))).isEmpty();
+
+        keysStoredBefore(later).forEach(storage::delete);
+
+        assertThat(keysStoredBefore(later)).isEmpty();
+        assertThatThrownBy(() -> storage.get("2026/11/a.png")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void anEmptyStorageListsNothing() {
+        assertThat(keysStoredBefore(Instant.now().plus(Duration.ofDays(1)))).isEmpty();
     }
 
     @Test

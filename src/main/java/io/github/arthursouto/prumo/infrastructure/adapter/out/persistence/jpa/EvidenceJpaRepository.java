@@ -21,4 +21,10 @@ public interface EvidenceJpaRepository extends JpaRepository<EvidenceEntity, UUI
     @Modifying
     @Query("update EvidenceEntity e set e.criterionId = null where e.storyId = :storyId and e.criterionId is not null")
     int unlinkAllCriteria(@Param("storyId") UUID storyId);
+
+    @Query("select e.storageKey from EvidenceEntity e where e.workspaceId = :workspaceId")
+    List<String> findStorageKeysOfWorkspace(@Param("workspaceId") UUID workspaceId);
+
+    @Query("select e.storageKey from EvidenceEntity e where e.storageKey in :keys")
+    List<String> findExistingStorageKeys(@Param("keys") Collection<String> keys);
 }

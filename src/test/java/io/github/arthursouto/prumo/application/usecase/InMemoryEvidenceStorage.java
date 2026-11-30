@@ -9,20 +9,26 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * An evidence storage kept in memory. The use case tests run on it, which shows that they need nothing from the disk;
  * it also passes the same contract test as the real drivers. With a base URL it hands out signed URLs, like S3 would.
+ * Each file remembers when it was stored, by the clock given to {@link #at(Clock)}.
  */
 public class InMemoryEvidenceStorage implements EvidenceStoragePort {
 
     private final Map<String, byte[]> files = new ConcurrentHashMap<>();
+    private final Map<String, Instant> storedAt = new ConcurrentHashMap<>();
     private final URI signedBase;
+    private Clock clock = Clock.systemUTC();
 
     public InMemoryEvidenceStorage() {
         this(null);
@@ -36,12 +42,19 @@ public class InMemoryEvidenceStorage implements EvidenceStoragePort {
         return new InMemoryEvidenceStorage(base);
     }
 
+    /** Files stored from now on are dated by this clock. */
+    public InMemoryEvidenceStorage at(Clock clock) {
+        this.clock = clock;
+        return this;
+    }
+
     @Override
     public void put(String key, InputStream content, String contentType) {
         check(key);
 
         try {
             files.put(key, content.readAllBytes());
+            storedAt.put(key, clock.instant());
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -63,6 +76,14 @@ public class InMemoryEvidenceStorage implements EvidenceStoragePort {
     public void delete(String key) {
         check(key);
         files.remove(key);
+        storedAt.remove(key);
+    }
+
+    @Override
+    public Stream<String> keysStoredBefore(Instant cutoff) {
+        return Map.copyOf(storedAt).entrySet().stream()
+                .filter(entry -> entry.getValue().isBefore(cutoff))
+                .map(Map.Entry::getKey);
     }
 
     @Override

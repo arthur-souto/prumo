@@ -12,6 +12,7 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 - [Configuração](#configuração)
 - [Docker](#docker)
 - [Backup e restauração](#backup-e-restauração)
+- [Limpeza de arquivos órfãos](#limpeza-de-arquivos-órfãos)
 - [Limitações do driver de disco](#limitações-do-driver-de-disco)
 - [Segurança](#segurança)
 
@@ -124,6 +125,10 @@ Todas as propriedades ficam em `app.storage` (`application.yaml`) e podem ser tr
 | `app.storage.webp.quality` | `PRUMO_STORAGE_WEBP_QUALITY` | `0.85` | Qualidade do WebP com perdas usado para JPEG, de 0 a 1. O PNG é sempre convertido sem perdas. |
 | `app.storage.webp.max-pixels` | `PRUMO_STORAGE_WEBP_MAX_PIXELS` | `20000000` | Imagens com mais pixels são guardadas sem conversão (e sem serem decodificadas). |
 | `app.storage.webp.concurrency` | `PRUMO_STORAGE_WEBP_CONCURRENCY` | `1` | Quantas conversões rodam ao mesmo tempo. |
+| `app.storage.cleanup.enabled` | `PRUMO_STORAGE_CLEANUP_ENABLED` | `true` | Liga a [limpeza diária de arquivos órfãos](#limpeza-de-arquivos-órfãos). |
+| `app.storage.cleanup.cron` | `PRUMO_STORAGE_CLEANUP_CRON` | `0 30 3 * * *` | Quando a limpeza roda (cron do Spring, com segundos). O padrão é todo dia às 3h30. |
+| `app.storage.cleanup.time-zone` | `PRUMO_STORAGE_CLEANUP_TIME_ZONE` | `America/Sao_Paulo` | Fuso em que o cron é lido. |
+| `app.storage.cleanup.grace` | `PRUMO_STORAGE_CLEANUP_GRACE` | `1d` | Arquivos mais novos que isso nunca são apagados pela limpeza. |
 
 Exemplos no `.env`:
 
@@ -200,7 +205,7 @@ Se o backend não subir por não ler `keys/private.pem`, o motivo é o mesmo: o 
 O banco guarda **quais** evidências existem (e a chave de cada arquivo). O volume guarda **os arquivos**. Os dois precisam ser salvos **juntos**, no mesmo momento:
 
 - um banco mais novo que os arquivos aponta para imagens que não existem (o download dá 404);
-- arquivos mais novos que o banco viram arquivos órfãos, que ninguém vê e ocupam espaço.
+- arquivos mais novos que o banco viram arquivos órfãos, que ninguém vê. A [limpeza diária](#limpeza-de-arquivos-órfãos) os apaga.
 
 > **Atenção:** `docker compose down -v` apaga os volumes, ou seja, **o banco e todas as evidências**. Para parar sem perder nada, use `docker compose down` (sem `-v`) ou `docker compose stop`.
 
@@ -229,7 +234,29 @@ docker run --rm -v prumo_prumo-evidencias:/data -v "$PWD/backup":/backup alpine 
 docker compose start prumo-backend
 ```
 
-Restaure sempre o par (banco e arquivos) do mesmo backup.
+Restaure sempre o par (banco e arquivos) do mesmo backup, com o backend parado, como acima. Se você restaurar só o banco, a [limpeza diária](#limpeza-de-arquivos-órfãos) apaga os arquivos que o banco restaurado não conhece. Isso é o esperado, mas é bom saber antes.
+
+## Limpeza de arquivos órfãos
+
+Um arquivo órfão é um arquivo guardado que nenhuma evidência do banco aponta. Excluir uma evidência, uma história ou um workspace já apaga os arquivos na hora. Mesmo assim, órfãos podem sobrar:
+
+- quando a remoção do arquivo falha depois que o registro já saiu do banco;
+- quando o processo cai no meio de um envio e sobra um temporário (`.upload-*.tmp`);
+- quando um banco mais antigo é restaurado sem os arquivos correspondentes.
+
+Uma rotina roda **todo dia às 3h30** (horário de Brasília) e:
+
+1. lista os arquivos guardados há mais de **1 dia** (a carência);
+2. confere, em lotes de 500, quais deles têm uma evidência no banco;
+3. apaga os que não têm.
+
+Regras de segurança:
+
+- **A carência existe porque o envio grava o arquivo antes de salvar o registro.** Um arquivo recém-chegado ainda não tem registro, e a limpeza não pode apagá-lo.
+- **Se o banco não tiver nenhuma evidência, a limpeza não apaga nada.** É mais provável que o app esteja apontando para um banco errado ou vazio do que todos os arquivos serem órfãos. O log registra um aviso.
+- Um arquivo que não puder ser apagado não interrompe a rotina: ele é contado no log e a próxima execução tenta de novo.
+
+O resultado de cada execução vai para o log, por exemplo `Evidence orphan cleanup: 1240 files checked, 3 orphans removed`. Para desligar a rotina, use `PRUMO_STORAGE_CLEANUP_ENABLED=false`. Os demais ajustes estão na [configuração](#configuração).
 
 ## Limitações do driver de disco
 
@@ -242,8 +269,8 @@ Nesses casos, use um driver de armazenamento de objetos (S3 compatível, como Cl
 
 Outros pontos:
 
-- Se o processo cair no meio de um envio, pode sobrar um arquivo temporário oculto (`.upload-*.tmp`) na pasta. Ele nunca é servido e pode ser apagado.
-- Excluir um **workspace** apaga os registros das evidências (em cascata no banco), mas os arquivos ficam no disco. Uma rotina de limpeza de órfãos está nos próximos passos.
+- Se o processo cair no meio de um envio, pode sobrar um arquivo temporário oculto (`.upload-*.tmp`) na pasta. Ele nunca é servido, e a [limpeza diária](#limpeza-de-arquivos-órfãos) o apaga.
+- A limpeza percorre a pasta inteira. Com centenas de milhares de arquivos, ela leva mais tempo, mas roda de madrugada e não bloqueia o app.
 
 ## Segurança
 

@@ -5,7 +5,9 @@ import io.github.arthursouto.prumo.application.port.out.result.StoredFile;
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Where the evidence files live. The use cases only see this contract; the driver (local disk by default, an object
@@ -31,6 +33,12 @@ public interface EvidenceStoragePort {
 
     /** Removes the file. Removing a key that holds nothing is not an error. */
     void delete(String key);
+
+    /**
+     * Every key stored before the cutoff, including leftovers of interrupted writes, so that the orphan cleanup can
+     * compare them with the database. Each key can be passed to {@link #delete(String)}. The caller closes the stream.
+     */
+    Stream<String> keysStoredBefore(Instant cutoff);
 
     /**
      * A temporary URL the browser can download the file from directly, for drivers that support it (presigned URLs in

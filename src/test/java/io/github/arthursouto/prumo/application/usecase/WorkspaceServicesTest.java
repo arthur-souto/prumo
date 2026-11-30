@@ -6,6 +6,8 @@ import io.github.arthursouto.prumo.application.port.in.command.DeleteWorkspaceCo
 import io.github.arthursouto.prumo.application.port.in.command.GetWorkspaceQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ListWorkspacesQuery;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateWorkspaceCommand;
+import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -28,6 +31,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,6 +43,12 @@ class WorkspaceServicesTest {
 
     @Mock
     private WorkspaceRepositoryPort repository;
+
+    @Mock
+    private EvidenceRepositoryPort evidenceRepository;
+
+    @Mock
+    private EvidenceStoragePort storage;
 
     private final UUID userId = UUID.randomUUID();
     private final UUID admin = UUID.randomUUID();
@@ -167,7 +178,7 @@ class WorkspaceServicesTest {
     void onlyTheOwnerCanDelete() {
         Workspace workspace = withMembers();
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
-        DeleteWorkspaceService service = new DeleteWorkspaceService(repository);
+        DeleteWorkspaceService service = new DeleteWorkspaceService(repository, evidenceRepository, storage);
 
         assertThatThrownBy(() -> service.execute(new DeleteWorkspaceCommand(admin, workspace.getId())))
                 .isInstanceOf(ForbiddenException.class);
@@ -178,6 +189,33 @@ class WorkspaceServicesTest {
         service.execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         verify(repository).deleteById(workspace.getId());
+    }
+
+    @Test
+    void deletingAWorkspaceRemovesItsEvidenceFilesAfterTheRecords() {
+        Workspace workspace = withMembers();
+        when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
+        when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
+
+        new DeleteWorkspaceService(repository, evidenceRepository, storage).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+
+        InOrder order = inOrder(repository, storage);
+        order.verify(repository).deleteById(workspace.getId());
+        order.verify(storage).delete("2026/11/a.webp");
+        order.verify(storage).delete("2026/11/b.png");
+    }
+
+    @Test
+    void aFileThatCannotBeRemovedDoesNotFailTheDeletion() {
+        Workspace workspace = withMembers();
+        when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
+        when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
+        doThrow(new IllegalStateException("disk error")).when(storage).delete("2026/11/a.webp");
+
+        new DeleteWorkspaceService(repository, evidenceRepository, storage).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+
+        verify(repository).deleteById(workspace.getId());
+        verify(storage).delete("2026/11/b.png");
     }
 
     @Test
