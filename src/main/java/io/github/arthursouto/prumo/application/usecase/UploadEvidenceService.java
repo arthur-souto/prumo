@@ -90,7 +90,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
             storage.put(key, new ByteArrayInputStream(file.content()), file.contentType());
 
             Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, file.contentType(),
-                    file.content().length, HexFormat.of().formatHex(sha256().digest(file.content())), command.userId());
+                    file.content().length, sha256Hex(file.content()), command.userId());
 
             Evidence saved;
 
@@ -110,9 +110,9 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
         }
     }
 
-    private static MessageDigest sha256() {
+    static String sha256Hex(byte[] content) {
         try {
-            return MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }

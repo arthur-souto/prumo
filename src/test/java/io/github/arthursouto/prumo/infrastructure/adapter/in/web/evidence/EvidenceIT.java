@@ -1,7 +1,9 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.evidence;
 
 import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
+import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.result.OrphanCleanup;
+import io.github.arthursouto.prumo.application.port.in.result.StoredOptimization;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.image.Images;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +99,9 @@ class EvidenceIT {
 
     @Autowired
     private CleanOrphanEvidenceFilesUseCase cleanOrphans;
+
+    @Autowired
+    private OptimizeStoredEvidencesUseCase optimizeStored;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -439,6 +444,57 @@ class EvidenceIT {
         assertThat(STORAGE.resolve(referenced)).hasBinaryContent(PNG);
         assertThat(result.removed()).isPositive();
         mockMvc.perform(as(owner, get(evidenceUrl(story, evidence) + "/content"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anEvidenceStoredBeforeTheConversionIsConvertedKeepingItsLinkAndHistory() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner, "Shows an error");
+        BufferedImage screenshot = new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = screenshot.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, 64, 48);
+        graphics.setColor(Color.BLUE);
+        graphics.fillRect(4, 4, 30, 12);
+        graphics.dispose();
+        byte[] png = Images.encode(screenshot, "png");
+        String oldKey = "2025/06/" + UUID.randomUUID() + ".png";
+        Files.createDirectories(STORAGE.resolve("2025/06"));
+        Files.write(STORAGE.resolve(oldKey), png);
+        UUID id = UUID.randomUUID();
+        UUID storyId = jdbc.queryForObject("SELECT id FROM user_stories WHERE workspace_id = ? AND story_key = ?", UUID.class, story.workspaceId(), story.key());
+        jdbc.update("""
+                INSERT INTO story_evidences (id, workspace_id, story_id, criterion_id, storage_key, content_type, size_bytes, sha256, author_id, created_at, optimized)
+                VALUES (?, ?, ?, ?, ?, 'image/png', ?, ?, ?, now(), FALSE)""",
+                id, story.workspaceId(), storyId, story.criteria().get(0), oldKey, png.length,
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(png)), owner.id());
+
+        StoredOptimization result = optimizeStored.execute();
+
+        assertThat(result.converted()).isGreaterThanOrEqualTo(1);
+        assertThat(STORAGE.resolve(oldKey)).doesNotExist();
+        JsonNode evidence = body(mockMvc.perform(as(owner, get("/api/v1/workspaces/" + story.workspaceId() + "/evidences/" + id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contentType").value("image/webp"))
+                .andExpect(jsonPath("$.criterionId").value(story.criteria().get(0).toString()))
+                .andReturn());
+        String newKey = storageKeyOf(evidence);
+        byte[] stored = Files.readAllBytes(STORAGE.resolve(newKey));
+        assertThat(newKey).endsWith(".webp");
+        assertThat(evidence.get("size").asLong()).isEqualTo(stored.length).isLessThan(png.length);
+        assertThat(Images.decode(stored).getRGB(10, 10)).isEqualTo(Color.BLUE.getRGB());
+        assertThat(jdbc.queryForObject("SELECT optimized FROM story_evidences WHERE id = ?", Boolean.class, id)).isTrue();
+        assertThat(optimizeStored.execute().checked()).isZero();
+    }
+
+    @Test
+    void anUploadIsMarkedAsAlreadyThroughTheConversion() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+
+        JsonNode evidence = uploaded(owner, story);
+
+        assertThat(jdbc.queryForObject("SELECT optimized FROM story_evidences WHERE id = ?", Boolean.class, UUID.fromString(evidence.get("id").asString()))).isTrue();
     }
 
     private long filesOnDisk() throws IOException {

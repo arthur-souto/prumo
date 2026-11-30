@@ -116,7 +116,7 @@ sequenceDiagram
 | `put(key, InputStream, contentType)` | Grava o stream inteiro sob a chave. A escrita é atômica: se falhar, inclusive por uma exceção lançada pelo próprio stream, nada fica sob a chave. Quem chama fecha o stream. |
 | `get(key)` | Abre o arquivo e devolve `StoredFile(stream, tamanho)`. Quem recebe fecha o stream. Lança `ResourceNotFoundException` (exceção de domínio) se não existir. |
 | `delete(key)` | Remove. Remover uma chave vazia não é erro. |
-| `keysStoredBefore(cutoff)` | Lista as chaves gravadas antes do instante, incluindo sobras de gravações interrompidas. Cada chave listada pode ser passada para `delete`. Quem recebe fecha o `Stream`. A [limpeza de órfãos](evidencias.md#limpeza-de-arquivos-órfãos) usa esse método. |
+| `keysStoredBefore(cutoff)` | Lista as chaves gravadas antes do instante, incluindo sobras de gravações interrompidas. Cada chave listada pode ser passada para `delete`. Quem recebe fecha o `Stream`. A [limpeza de órfãos](evidencias.md#limpeza-de-arquivos-órfãos) usa esse método. A [conversão das evidências antigas](evidencias.md#conversão-das-evidências-antigas) usa só `get`, `put` e `delete`. |
 | `signedUrl(key, ttl)` | Opcional, padrão `Optional.empty()`. Drivers com URL temporária (S3) devolvem a URL; a API então redireciona em vez de fazer o stream. |
 
 Todo driver deve recusar uma chave que escaparia da sua área (`../`, caminho absoluto) com `IllegalArgumentException`. As chaves são geradas pelo servidor, então uma chave inválida é um erro de programação, não uma entrada do usuário.

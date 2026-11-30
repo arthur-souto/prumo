@@ -56,12 +56,16 @@ app:
       quality: ${PRUMO_STORAGE_WEBP_QUALITY:0.85}
       max-pixels: ${PRUMO_STORAGE_WEBP_MAX_PIXELS:20000000}
       concurrency: ${PRUMO_STORAGE_WEBP_CONCURRENCY:1}
-    # Daily removal of stored files that no evidence points to (see docs/evidencias.md).
+      # Files stored before the conversion existed are converted by the nightly maintenance.
+      convert-stored: ${PRUMO_STORAGE_WEBP_CONVERT_STORED:true}
+    # Removal of stored files that no evidence points to, in the nightly maintenance (see docs/evidencias.md).
     cleanup:
       enabled: ${PRUMO_STORAGE_CLEANUP_ENABLED:true}
-      cron: ${PRUMO_STORAGE_CLEANUP_CRON:0 30 3 * * *}
-      time-zone: ${PRUMO_STORAGE_CLEANUP_TIME_ZONE:America/Sao_Paulo}
       grace: ${PRUMO_STORAGE_CLEANUP_GRACE:1d}
+    # When the nightly maintenance runs: first the conversion of stored files, then the cleanup.
+    maintenance:
+      cron: ${PRUMO_STORAGE_MAINTENANCE_CRON:0 30 3 * * *}
+      time-zone: ${PRUMO_STORAGE_MAINTENANCE_TIME_ZONE:America/Sao_Paulo}
 
   sprints:
     # The calendar day of the burndown: a snapshot belongs to the day in this zone.

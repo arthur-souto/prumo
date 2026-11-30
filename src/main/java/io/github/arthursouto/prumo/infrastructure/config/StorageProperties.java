@@ -29,7 +29,7 @@ public record StorageProperties(String driver, Path root, DataSize maxFileSize, 
     }
 
     /**
-     * Whether and when it runs ({@code enabled}, {@code cron}, {@code time-zone}) is read by the scheduler itself.
+     * Whether it runs ({@code enabled}) is read by the nightly maintenance itself, and when by {@code app.storage.maintenance}.
      *
      * @param grace files younger than this are never touched, since an upload stores the file before its record
      */

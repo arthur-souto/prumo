@@ -29,4 +29,16 @@ public interface EvidenceRepositoryPort {
     Set<String> findExistingKeys(Collection<String> keys);
 
     long count();
+
+    /** Up to {@code limit} evidences whose file has not gone through the conversion yet, by id, after the given one. */
+    List<Evidence> findNotOptimized(UUID after, int limit);
+
+    /**
+     * Points the evidence at its converted file and marks it optimized, only if it still points at {@code currentKey}.
+     * Returns false when the evidence was removed or changed meanwhile, so the caller drops the new file.
+     */
+    boolean replaceFile(UUID id, String currentKey, String newKey, String contentType, long size, String sha256);
+
+    /** Marks the evidence as having gone through the conversion while keeping its file. */
+    void markOptimized(UUID id);
 }

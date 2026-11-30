@@ -52,6 +52,7 @@ import io.github.arthursouto.prumo.application.port.in.ListSubtasksUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.PlanStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RefreshTokensUseCase;
@@ -158,6 +159,7 @@ import io.github.arthursouto.prumo.application.usecase.ListSubtasksService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceMembersService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspacesService;
 import io.github.arthursouto.prumo.application.usecase.MoveStoryService;
+import io.github.arthursouto.prumo.application.usecase.OptimizeStoredEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.PlanStoryService;
 import io.github.arthursouto.prumo.application.usecase.PullRequestSyncer;
 import io.github.arthursouto.prumo.application.usecase.RecordSprintSnapshotsService;
@@ -759,6 +761,14 @@ public class UseCaseConfig {
                                                                     Clock clock,
                                                                     StorageProperties properties) {
         return new CleanOrphanEvidenceFilesService(evidenceRepository, storage, clock, properties.cleanup().grace());
+    }
+
+    @Bean
+    OptimizeStoredEvidencesUseCase optimizeStoredEvidencesUseCase(EvidenceRepositoryPort evidenceRepository,
+                                                                  EvidenceStoragePort storage,
+                                                                  ImageOptimizerPort optimizer,
+                                                                  EvidenceKeys keys) {
+        return new OptimizeStoredEvidencesService(evidenceRepository, storage, optimizer, keys);
     }
 
     @Bean

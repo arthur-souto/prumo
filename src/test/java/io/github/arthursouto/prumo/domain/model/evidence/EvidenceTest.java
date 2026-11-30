@@ -42,7 +42,7 @@ class EvidenceTest {
         assertThat(evidence(null).isUploadedBy(author)).isTrue();
         assertThat(evidence(null).isUploadedBy(UUID.randomUUID())).isFalse();
 
-        Evidence orphan = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, "k", "image/png", 1, "x", null, null);
+        Evidence orphan = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, "k", "image/png", 1, "x", null, null, false);
         assertThat(orphan.isUploadedBy(author)).isFalse();
     }
 }

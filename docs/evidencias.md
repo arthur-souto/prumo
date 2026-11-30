@@ -12,7 +12,7 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 - [Configuração](#configuração)
 - [Docker](#docker)
 - [Backup e restauração](#backup-e-restauração)
-- [Limpeza de arquivos órfãos](#limpeza-de-arquivos-órfãos)
+- [Manutenção noturna](#manutenção-noturna)
 - [Limitações do driver de disco](#limitações-do-driver-de-disco)
 - [Segurança](#segurança)
 
@@ -109,7 +109,7 @@ Memória: decodificar uma imagem ocupa cerca de 4 bytes por pixel, mais a cópia
 
 A conversão usa a biblioteca [webp-imageio](https://github.com/usefulness/webp-imageio), que já traz o libwebp compilado para Linux (x86_64 e arm64), macOS e Windows. Não é preciso instalar nada, nem no Docker nem no desenvolvimento. A imagem Docker roda o Java com `--enable-native-access=ALL-UNNAMED`, que libera o código nativo. Fora do Docker o Java 25 só mostra um aviso.
 
-As evidências enviadas antes da conversão existir continuam como estão.
+As evidências enviadas antes da conversão existir são convertidas na [manutenção noturna](#manutenção-noturna), com as mesmas regras. O registro passa a apontar para o WebP e o arquivo original é apagado. O vínculo com o critério, o autor e a data continuam os mesmos.
 
 ## Configuração
 
@@ -125,10 +125,11 @@ Todas as propriedades ficam em `app.storage` (`application.yaml`) e podem ser tr
 | `app.storage.webp.quality` | `PRUMO_STORAGE_WEBP_QUALITY` | `0.85` | Qualidade do WebP com perdas usado para JPEG, de 0 a 1. O PNG é sempre convertido sem perdas. |
 | `app.storage.webp.max-pixels` | `PRUMO_STORAGE_WEBP_MAX_PIXELS` | `20000000` | Imagens com mais pixels são guardadas sem conversão (e sem serem decodificadas). |
 | `app.storage.webp.concurrency` | `PRUMO_STORAGE_WEBP_CONCURRENCY` | `1` | Quantas conversões rodam ao mesmo tempo. |
-| `app.storage.cleanup.enabled` | `PRUMO_STORAGE_CLEANUP_ENABLED` | `true` | Liga a [limpeza diária de arquivos órfãos](#limpeza-de-arquivos-órfãos). |
-| `app.storage.cleanup.cron` | `PRUMO_STORAGE_CLEANUP_CRON` | `0 30 3 * * *` | Quando a limpeza roda (cron do Spring, com segundos). O padrão é todo dia às 3h30. |
-| `app.storage.cleanup.time-zone` | `PRUMO_STORAGE_CLEANUP_TIME_ZONE` | `America/Sao_Paulo` | Fuso em que o cron é lido. |
+| `app.storage.webp.convert-stored` | `PRUMO_STORAGE_WEBP_CONVERT_STORED` | `true` | Converte na [manutenção noturna](#manutenção-noturna) as evidências guardadas antes da conversão existir. Só roda com `webp.enabled` ligado. |
+| `app.storage.cleanup.enabled` | `PRUMO_STORAGE_CLEANUP_ENABLED` | `true` | Liga a [limpeza de arquivos órfãos](#limpeza-de-arquivos-órfãos) na manutenção noturna. |
 | `app.storage.cleanup.grace` | `PRUMO_STORAGE_CLEANUP_GRACE` | `1d` | Arquivos mais novos que isso nunca são apagados pela limpeza. |
+| `app.storage.maintenance.cron` | `PRUMO_STORAGE_MAINTENANCE_CRON` | `0 30 3 * * *` | Quando a manutenção noturna roda (cron do Spring, com segundos). O padrão é todo dia às 3h30. |
+| `app.storage.maintenance.time-zone` | `PRUMO_STORAGE_MAINTENANCE_TIME_ZONE` | `America/Sao_Paulo` | Fuso em que o cron é lido. |
 
 Exemplos no `.env`:
 
@@ -236,7 +237,32 @@ docker compose start prumo-backend
 
 Restaure sempre o par (banco e arquivos) do mesmo backup, com o backend parado, como acima. Se você restaurar só o banco, a [limpeza diária](#limpeza-de-arquivos-órfãos) apaga os arquivos que o banco restaurado não conhece. Isso é o esperado, mas é bom saber antes.
 
-## Limpeza de arquivos órfãos
+## Manutenção noturna
+
+Todo dia às **3h30** (horário de Brasília), o backend roda duas tarefas, nesta ordem:
+
+1. [**Conversão das evidências antigas**](#conversão-das-evidências-antigas) para WebP.
+2. [**Limpeza de arquivos órfãos**](#limpeza-de-arquivos-órfãos).
+
+O resultado de cada uma vai para o log. Cada tarefa pode ser desligada sozinha, e o horário muda com `PRUMO_STORAGE_MAINTENANCE_CRON` (veja a [configuração](#configuração)).
+
+### Conversão das evidências antigas
+
+As evidências guardadas antes da [conversão para WebP](#conversão-para-webp) existir ainda estão como PNG ou JPEG. A manutenção as converte, de 50 em 50, com as mesmas regras do envio:
+
+1. lê o arquivo e tenta convertê-lo;
+2. se o WebP ficar menor, grava o WebP, aponta o registro para ele e só então apaga o original;
+3. se não ficar menor (ou não puder ser convertido), mantém o arquivo como está.
+
+Nos dois casos a evidência fica marcada (coluna `optimized`), então ela não é olhada de novo nas próximas noites. Uma evidência que falha (um erro de leitura, por exemplo) não é marcada e é tentada de novo na noite seguinte.
+
+Se alguém remover a evidência enquanto ela é convertida, o registro não volta e o WebP novo é descartado. O registro só é trocado se ainda apontar para o arquivo original. Se o processo cair entre gravar o WebP e apagar o original, sobra no máximo um arquivo órfão, que a limpeza recolhe.
+
+Exemplo de log: `Evidence conversion: 120 checked, 97 converted to WebP, 18350 KB saved, 0 failed and will be tried again`. Quando não há nada a converter, nada é registrado.
+
+Evidências enviadas com a conversão desligada (`PRUMO_STORAGE_WEBP_ENABLED=false`) não são convertidas depois, porque já são marcadas no envio.
+
+### Limpeza de arquivos órfãos
 
 Um arquivo órfão é um arquivo guardado que nenhuma evidência do banco aponta. Excluir uma evidência, uma história ou um workspace já apaga os arquivos na hora. Mesmo assim, órfãos podem sobrar:
 
@@ -244,7 +270,7 @@ Um arquivo órfão é um arquivo guardado que nenhuma evidência do banco aponta
 - quando o processo cai no meio de um envio e sobra um temporário (`.upload-*.tmp`);
 - quando um banco mais antigo é restaurado sem os arquivos correspondentes.
 
-Uma rotina roda **todo dia às 3h30** (horário de Brasília) e:
+Depois da conversão, a manutenção:
 
 1. lista os arquivos guardados há mais de **1 dia** (a carência);
 2. confere, em lotes de 500, quais deles têm uma evidência no banco;
@@ -256,7 +282,7 @@ Regras de segurança:
 - **Se o banco não tiver nenhuma evidência, a limpeza não apaga nada.** É mais provável que o app esteja apontando para um banco errado ou vazio do que todos os arquivos serem órfãos. O log registra um aviso.
 - Um arquivo que não puder ser apagado não interrompe a rotina: ele é contado no log e a próxima execução tenta de novo.
 
-O resultado de cada execução vai para o log, por exemplo `Evidence orphan cleanup: 1240 files checked, 3 orphans removed`. Para desligar a rotina, use `PRUMO_STORAGE_CLEANUP_ENABLED=false`. Os demais ajustes estão na [configuração](#configuração).
+Exemplo de log: `Evidence orphan cleanup: 1240 files checked, 3 orphans removed`. Para desligar só a limpeza, use `PRUMO_STORAGE_CLEANUP_ENABLED=false`.
 
 ## Limitações do driver de disco
 

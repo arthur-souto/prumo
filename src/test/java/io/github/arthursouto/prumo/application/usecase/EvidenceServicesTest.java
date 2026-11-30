@@ -54,6 +54,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -186,6 +187,7 @@ class EvidenceServicesTest {
         assertThat(evidence.getSha256()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content)));
         assertThat(evidence.getStoryId()).isEqualTo(story.getId());
         assertThat(view.authorName()).isEqualTo("Ada");
+        assertThat(evidence.isOptimized()).isTrue();
         assertThat(evidenceRepository.findById(evidence.getId())).isPresent();
         assertThat(history()).singleElement().satisfies(entry -> {
             assertThat(entry.type()).isEqualTo(ActivityType.EVIDENCE_ADDED);
@@ -503,6 +505,35 @@ class EvidenceServicesTest {
         @Override
         public long count() {
             return rows.size();
+        }
+
+        @Override
+        public List<Evidence> findNotOptimized(UUID after, int limit) {
+            return rows.values().stream()
+                    .filter(evidence -> !evidence.isOptimized() && (after == null || evidence.getId().compareTo(after) > 0))
+                    .sorted(Comparator.comparing(Evidence::getId))
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public boolean replaceFile(UUID id, String currentKey, String newKey, String contentType, long size, String sha256) {
+            Evidence current = rows.get(id);
+
+            if (current == null || !current.getStorageKey().equals(currentKey)) {
+                return false;
+            }
+
+            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getCriterionId(), newKey, contentType,
+                    size, sha256, current.getAuthorId(), current.getCreatedAt(), true));
+            return true;
+        }
+
+        @Override
+        public void markOptimized(UUID id) {
+            Evidence current = rows.get(id);
+            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getCriterionId(), current.getStorageKey(),
+                    current.getContentType(), current.getSize(), current.getSha256(), current.getAuthorId(), current.getCreatedAt(), true));
         }
 
         List<Evidence> all() {
