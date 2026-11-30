@@ -16,6 +16,7 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 - [Limitações do driver de disco](#limitações-do-driver-de-disco)
 - [Guardar num bucket S3](#guardar-num-bucket-s3)
 - [Segurança](#segurança)
+- [O que ainda não existe](#o-que-ainda-não-existe)
 
 ## Como usar
 
@@ -108,7 +109,7 @@ Regras:
 
 Memória: decodificar uma imagem ocupa cerca de 4 bytes por pixel, mais a cópia entregue ao codificador. Uma imagem no limite de 20 MP usa algumas centenas de MB por um instante. Por isso só uma conversão roda por vez (as outras esperam). Se o container tiver pouca memória, baixe `PRUMO_STORAGE_WEBP_MAX_PIXELS`. Se quiser mais conversões simultâneas, suba `PRUMO_STORAGE_WEBP_CONCURRENCY` junto com a memória.
 
-A conversão usa a biblioteca [webp-imageio](https://github.com/usefulness/webp-imageio), que já traz o libwebp compilado para Linux (x86_64 e arm64), macOS e Windows. Não é preciso instalar nada, nem no Docker nem no desenvolvimento. A imagem Docker roda o Java com `--enable-native-access=ALL-UNNAMED`, que libera o código nativo. Fora do Docker o Java 25 só mostra um aviso.
+A conversão usa a biblioteca [webp-imageio](https://github.com/usefulness/webp-imageio), que já traz o libwebp compilado para Linux (x86_64 e arm64), macOS e Windows. Não é preciso instalar nada, nem no Docker nem no desenvolvimento. O Java 25 exige a flag `--enable-native-access=ALL-UNNAMED` para liberar o código nativo; sem ela, mostra um aviso (e versões futuras vão recusar). Ela já está na imagem Docker, no `./mvnw spring-boot:run`, nos testes do Maven e no manifesto do jar (`java -jar`). **Rodando pela IDE**, acrescente `--enable-native-access=ALL-UNNAMED` nas *VM options* da configuração de execução.
 
 As evidências enviadas antes da conversão existir são convertidas na [manutenção noturna](#manutenção-noturna), com as mesmas regras. O registro passa a apontar para o WebP e o arquivo original é apagado. O vínculo com o critério, o autor e a data continuam os mesmos.
 
@@ -333,3 +334,15 @@ Por que o download passa por um endpoint autenticado:
 - Cada download passa pela mesma regra de acesso da história: quem não é membro do workspace recebe 404.
 - As respostas levam `Cache-Control: private` (só o navegador de quem baixou guarda a cópia, nunca um cache compartilhado) e `X-Content-Type-Options: nosniff` (o navegador não tenta adivinhar outro tipo para o arquivo).
 - Com o driver `s3`, a resposta é um redirecionamento 302 (sem cache) para uma URL assinada que vence em 5 minutos, depois da mesma checagem de acesso. O bucket continua privado. Os cuidados próprios do S3 estão em [storage-de-evidencias.md](storage-de-evidencias.md#segurança-no-s3).
+
+## O que ainda não existe
+
+Pontos conhecidos que ficaram de fora, com o caminho sugerido para cada um:
+
+- **Evidências em subtarefas.** Hoje uma evidência pertence a uma história (e, opcionalmente, a um critério de aceite dela). Para anexar a uma subtarefa, o caminho é uma coluna opcional `subtask_id` em `story_evidences`, com a mesma regra de integridade do critério (a subtarefa precisa ser da mesma história).
+- **Miniaturas próprias.** A galeria mostra a imagem inteira reduzida pelo navegador. A conversão para WebP deixa os arquivos pequenos, mas uma história com muitos prints grandes baixa tudo. Gerar uma miniatura no envio (uma segunda chave no storage) resolveria.
+- **Várias réplicas do backend.** A [manutenção noturna](#manutenção-noturna) roda em todas as réplicas ao mesmo tempo, sem trava entre elas. Não há risco de perder ou corromper dados (a troca de arquivo é um `UPDATE` condicional e apagar é idempotente), mas o trabalho se repete e o log pode registrar falhas que se resolvem sozinhas. Com mais de uma réplica, deixe a manutenção ligada em só uma (`PRUMO_STORAGE_WEBP_CONVERT_STORED=false` e `PRUMO_STORAGE_CLEANUP_ENABLED=false` nas outras) ou adicione uma trava distribuída (por exemplo, ShedLock).
+- **Perfil de cor.** O WebP gerado não leva o perfil ICC do original. Fotos em Display P3 podem ficar com cores um pouco diferentes; prints de tela não são afetados.
+- **Cota por workspace.** Não há limite de espaço total, só de tamanho por arquivo.
+- **Migração automática entre drivers.** Trocar `local` por `s3` (ou o contrário) exige copiar os arquivos antes; o passo a passo está em [storage-de-evidencias.md](storage-de-evidencias.md#migrar-do-disco-para-o-s3).
+- **Backend no Docker com o bucket local.** O backend enxerga o RustFS por `prumo-rustfs` e o navegador por `localhost`, então o `.env` muda entre rodar pela IDE e pelo Docker ([detalhes](storage-de-evidencias.md#passo-2-configure-o-env)).
