@@ -1,0 +1,113 @@
+package io.github.arthursouto.prumo.domain.model.evidence;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * An image attached to a story as proof of work, optionally tied to one of its acceptance criteria. The file itself
+ * lives in the evidence storage under {@code storageKey}, a relative and opaque key; the database never holds a URL or
+ * an absolute path. Only its author removes it.
+ */
+public final class Evidence {
+
+    private final UUID id;
+    private final UUID workspaceId;
+    private final UUID storyId;
+    private final UUID criterionId;
+    private final String storageKey;
+    private final String contentType;
+    private final long size;
+    private final String sha256;
+    private final UUID authorId;
+    private final Instant createdAt;
+
+    private Evidence(UUID id,
+                     UUID workspaceId,
+                     UUID storyId,
+                     UUID criterionId,
+                     String storageKey,
+                     String contentType,
+                     long size,
+                     String sha256,
+                     UUID authorId,
+                     Instant createdAt) {
+        this.id = id;
+        this.workspaceId = workspaceId;
+        this.storyId = storyId;
+        this.criterionId = criterionId;
+        this.storageKey = storageKey;
+        this.contentType = contentType;
+        this.size = size;
+        this.sha256 = sha256;
+        this.authorId = authorId;
+        this.createdAt = createdAt;
+    }
+
+    public static Evidence create(UUID workspaceId,
+                                  UUID storyId,
+                                  UUID criterionId,
+                                  String storageKey,
+                                  String contentType,
+                                  long size,
+                                  String sha256,
+                                  UUID authorId) {
+        return new Evidence(UUID.randomUUID(), workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, Instant.now());
+    }
+
+    public static Evidence restore(UUID id,
+                                   UUID workspaceId,
+                                   UUID storyId,
+                                   UUID criterionId,
+                                   String storageKey,
+                                   String contentType,
+                                   long size,
+                                   String sha256,
+                                   UUID authorId,
+                                   Instant createdAt) {
+        return new Evidence(id, workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt);
+    }
+
+    public boolean isUploadedBy(UUID userId) {
+        return authorId != null && authorId.equals(userId);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getWorkspaceId() {
+        return workspaceId;
+    }
+
+    public UUID getStoryId() {
+        return storyId;
+    }
+
+    public UUID getCriterionId() {
+        return criterionId;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public long getSize() {
+        return size;
+    }
+
+    public String getSha256() {
+        return sha256;
+    }
+
+    public UUID getAuthorId() {
+        return authorId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+}

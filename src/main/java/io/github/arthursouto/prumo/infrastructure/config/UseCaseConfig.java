@@ -16,6 +16,7 @@ import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteCommentUseCase;
+import io.github.arthursouto.prumo.application.port.in.DeleteEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSubtaskUseCase;
@@ -25,6 +26,7 @@ import io.github.arthursouto.prumo.application.port.in.EditCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ExchangeOAuthCodeUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetBoardUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetCurrentUserUseCase;
+import io.github.arthursouto.prumo.application.port.in.GetEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetGithubConnectionUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetSprintMetricsUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetSprintUseCase;
@@ -40,6 +42,7 @@ import io.github.arthursouto.prumo.application.port.in.ListAccessibleRepositorie
 import io.github.arthursouto.prumo.application.port.in.ListActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListCommentsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListConnectedRepositoriesUseCase;
+import io.github.arthursouto.prumo.application.port.in.ListEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSprintsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListStoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSubtasksUseCase;
@@ -73,6 +76,7 @@ import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeCodecPo
 import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
@@ -107,15 +111,19 @@ import io.github.arthursouto.prumo.application.usecase.CreateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.CreateWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteColumnService;
 import io.github.arthursouto.prumo.application.usecase.DeleteCommentService;
+import io.github.arthursouto.prumo.application.usecase.DeleteEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSprintService;
 import io.github.arthursouto.prumo.application.usecase.DeleteStoryService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.DeleteWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DisconnectRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.EditCommentService;
+import io.github.arthursouto.prumo.application.usecase.EvidenceAccess;
+import io.github.arthursouto.prumo.application.usecase.EvidenceAuthors;
 import io.github.arthursouto.prumo.application.usecase.ExchangeOAuthCodeService;
 import io.github.arthursouto.prumo.application.usecase.GetBoardService;
 import io.github.arthursouto.prumo.application.usecase.GetCurrentUserService;
+import io.github.arthursouto.prumo.application.usecase.GetEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.GetGithubConnectionService;
 import io.github.arthursouto.prumo.application.usecase.GetSprintMetricsService;
 import io.github.arthursouto.prumo.application.usecase.GetSprintService;
@@ -132,6 +140,7 @@ import io.github.arthursouto.prumo.application.usecase.ListAccessibleRepositorie
 import io.github.arthursouto.prumo.application.usecase.ListActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListCommentsService;
 import io.github.arthursouto.prumo.application.usecase.ListConnectedRepositoriesService;
+import io.github.arthursouto.prumo.application.usecase.ListEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.ListSprintsService;
 import io.github.arthursouto.prumo.application.usecase.ListStoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListSubtasksService;
@@ -688,6 +697,31 @@ public class UseCaseConfig {
     @Bean
     DeleteCommentUseCase deleteCommentUseCase(CommentAccess comments, CommentRepositoryPort commentRepository) {
         return new DeleteCommentService(comments, commentRepository);
+    }
+
+    @Bean
+    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository) {
+        return new EvidenceAuthors(userRepository);
+    }
+
+    @Bean
+    EvidenceAccess evidenceAccess(WorkspaceAccess access, EvidenceRepositoryPort evidenceRepository) {
+        return new EvidenceAccess(access, evidenceRepository);
+    }
+
+    @Bean
+    ListEvidencesUseCase listEvidencesUseCase(StoryLookup stories, EvidenceRepositoryPort evidenceRepository, EvidenceAuthors authors) {
+        return new ListEvidencesService(stories, evidenceRepository, authors);
+    }
+
+    @Bean
+    GetEvidenceUseCase getEvidenceUseCase(EvidenceAccess evidences, EvidenceAuthors authors) {
+        return new GetEvidenceService(evidences, authors);
+    }
+
+    @Bean
+    DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository) {
+        return new DeleteEvidenceService(evidences, evidenceRepository);
     }
 
     @Bean
