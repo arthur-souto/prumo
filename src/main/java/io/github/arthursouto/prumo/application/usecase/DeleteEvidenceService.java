@@ -24,7 +24,7 @@ public class DeleteEvidenceService implements DeleteEvidenceUseCase {
 
     @Override
     public void execute(DeleteEvidenceCommand command) {
-        Evidence evidence = evidences.ownedBy(command.userId(), command.workspaceId(), command.evidenceId());
+        Evidence evidence = evidences.removableBy(command.userId(), command.workspaceId(), command.evidenceId());
 
         evidenceRepository.delete(evidence);
         activity.record(evidence.getWorkspaceId(), evidence.getStoryId(), Actor.user(command.userId()), ActivityType.EVIDENCE_REMOVED,

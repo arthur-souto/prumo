@@ -101,7 +101,7 @@ class EvidenceControllerTest {
     @Test
     void anUploadReturns201WithoutExposingTheStorageKey() throws Exception {
         Evidence created = evidence(userId, null);
-        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(created, "Ada", null));
+        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(created, "Ada", null, true));
 
         mockMvc.perform(multipart(base + "/stories/PRU-1/evidences").file(file("image/png", new byte[] {1, 2, 3})).principal(principal()))
                 .andExpect(status().isCreated())
@@ -120,7 +120,7 @@ class EvidenceControllerTest {
     @Test
     void theCriterionCanComeWithTheUpload() throws Exception {
         UUID criterion = UUID.randomUUID();
-        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null));
+        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true));
 
         mockMvc.perform(multipart(base + "/stories/PRU-1/evidences").file(file("image/png", new byte[] {1})).param("criterionId", criterion.toString())
                         .principal(principal()))
@@ -181,15 +181,16 @@ class EvidenceControllerTest {
     }
 
     @Test
-    void listingMarksOnlyTheCallersUploadsAsMine() throws Exception {
+    void listingMarksTheCallersUploadsAsMineAndPassesOnWhatTheyCanRemove() throws Exception {
         when(listEvidences.execute(new ListEvidencesQuery(userId, workspaceId, "PRU-1")))
-                .thenReturn(List.of(new EvidenceView(evidence(userId, null), "Ada", null), new EvidenceView(evidence(UUID.randomUUID(), null), null, null)));
+                .thenReturn(List.of(new EvidenceView(evidence(userId, null), "Ada", null, true), new EvidenceView(evidence(UUID.randomUUID(), null), null, null, true)));
 
         mockMvc.perform(get(base + "/stories/PRU-1/evidences").principal(principal()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].mine").value(true))
                 .andExpect(jsonPath("$[1].mine").value(false))
+                .andExpect(jsonPath("$[1].removable").value(true))
                 .andExpect(jsonPath("$[1].authorName").doesNotExist());
     }
 
@@ -197,7 +198,7 @@ class EvidenceControllerTest {
     void tyingNeedsACriterionAndUntyingSendsNone() throws Exception {
         UUID evidenceId = UUID.randomUUID();
         UUID criterion = UUID.randomUUID();
-        when(linkEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null));
+        when(linkEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true));
 
         mockMvc.perform(put(base + "/evidences/" + evidenceId + "/criterion").principal(principal())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

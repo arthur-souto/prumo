@@ -21,7 +21,7 @@ Na interface, abra a história no quadro ou no backlog. A seção **Evidências*
 - **Enviar:** clique em *Adicionar imagens*, arraste arquivos para a área tracejada ou cole um print com Ctrl+V (Cmd+V no Mac). Colar dentro de um campo de texto não envia nada, para não atrapalhar quem está escrevendo. Dá para enviar várias imagens de uma vez.
 - **Ver:** as miniaturas abrem a imagem ampliada, com autor, data e tamanho. As setas (na tela ou no teclado) passam para a anterior e a próxima, e *Abrir original* abre a imagem numa aba.
 - **Ligar a um critério de aceite:** na imagem ampliada, escolha o critério em *Comprova o critério de aceite*. A miniatura passa a mostrar o texto do critério. *Nenhum* desfaz o vínculo. Só aparecem os critérios já salvos na história.
-- **Remover:** na imagem ampliada, o ícone de lixeira aparece só para quem enviou.
+- **Remover:** na imagem ampliada, o ícone de lixeira aparece para quem enviou e para donos e admins do workspace.
 
 As imagens chegam ao navegador pelo front (`/api/workspaces/{id}/evidences/{evidenceId}/content`), que repassa o token da sessão ao backend. O token nunca fica exposto à página.
 
@@ -51,7 +51,7 @@ Quem pode o quê:
 
 - **Ver, enviar e baixar:** qualquer membro do workspace, a mesma regra da história.
 - **Ligar e desligar de um critério:** qualquer membro, como acontece ao marcar um critério como feito.
-- **Remover:** só quem enviou. Os outros membros recebem 403.
+- **Remover:** quem enviou, ou um dono ou admin do workspace. Os outros membros recebem 403. O histórico registra quem removeu.
 - Quem não é membro recebe 404, sem descobrir que o workspace ou a evidência existem.
 
 Excluir a história apaga as evidências dela, os registros e os arquivos.

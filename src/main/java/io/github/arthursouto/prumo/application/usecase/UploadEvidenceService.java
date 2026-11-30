@@ -98,7 +98,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
             activity.record(saved.getWorkspaceId(), saved.getStoryId(), Actor.user(command.userId()), ActivityType.EVIDENCE_ADDED,
                     null, EvidenceCriteria.text(story, saved.getCriterionId()));
 
-            return authors.view(saved);
+            return authors.view(command.userId(), saved);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }

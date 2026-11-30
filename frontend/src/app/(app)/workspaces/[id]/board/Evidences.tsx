@@ -331,7 +331,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
                 <a className={styles.link} href={contentUrl(current)} target="_blank" rel="noreferrer">
                   {t("evidences.openOriginal")} <ExternalLink size={12} aria-hidden="true" />
                 </a>
-                {current.mine ? (
+                {current.removable ? (
                   <IconButton size="sm" label={t("evidences.delete")} icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setToDelete(current)} />
                 ) : null}
               </span>

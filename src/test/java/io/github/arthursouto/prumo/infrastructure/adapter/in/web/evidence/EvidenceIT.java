@@ -175,8 +175,12 @@ class EvidenceIT {
     }
 
     private void join(UUID workspaceId, Account account) {
-        jdbc.update("INSERT INTO workspace_members (id, workspace_id, user_id, role, created_at) VALUES (?, ?, ?, 'MEMBER', now())",
-                UUID.randomUUID(), workspaceId, account.id());
+        join(workspaceId, account, "MEMBER");
+    }
+
+    private void join(UUID workspaceId, Account account, String role) {
+        jdbc.update("INSERT INTO workspace_members (id, workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?, now())",
+                UUID.randomUUID(), workspaceId, account.id(), role);
     }
 
     private MockMultipartHttpServletRequestBuilder upload(Story story, String declaredType, byte[] bytes) {
@@ -277,12 +281,41 @@ class EvidenceIT {
         mockMvc.perform(as(stranger, delete(url))).andExpect(status().isNotFound());
 
         mockMvc.perform(as(member, get(url + "/content"))).andExpect(status().isOk());
+        mockMvc.perform(as(member, get(url))).andExpect(jsonPath("$.removable").value(false));
         mockMvc.perform(as(member, delete(url))).andExpect(status().isForbidden());
 
         String key = storageKeyOf(evidence);
         mockMvc.perform(as(owner, delete(url))).andExpect(status().isNoContent());
         assertThat(STORAGE.resolve(key)).doesNotExist();
         mockMvc.perform(as(owner, get(url + "/content"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aWorkspaceAdminRemovesAnEvidenceSomeoneElseUploaded() throws Exception {
+        Account owner = account();
+        Account member = account();
+        Account admin = account();
+        Story story = storyOf(owner);
+        join(story.workspaceId(), member);
+        join(story.workspaceId(), admin, "ADMIN");
+        JsonNode evidence = uploaded(member, story);
+        String url = evidenceUrl(story, evidence);
+        String key = storageKeyOf(evidence);
+
+        mockMvc.perform(as(admin, get(url)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mine").value(false))
+                .andExpect(jsonPath("$.removable").value(true));
+
+        mockMvc.perform(as(admin, delete(url))).andExpect(status().isNoContent());
+
+        assertThat(STORAGE.resolve(key)).doesNotExist();
+        JsonNode history = body(mockMvc.perform(as(owner, get("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key() + "/activity")))
+                .andExpect(status().isOk())
+                .andReturn());
+        assertThat(history.valueStream().filter(entry -> entry.get("type").asString().equals("EVIDENCE_REMOVED")).toList())
+                .singleElement()
+                .satisfies(entry -> assertThat(entry.toString()).contains(admin.id().toString()));
     }
 
     @Test

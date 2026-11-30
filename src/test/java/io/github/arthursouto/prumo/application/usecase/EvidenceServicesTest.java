@@ -31,6 +31,8 @@ import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.user.User;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceMember;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -91,6 +93,8 @@ class EvidenceServicesTest {
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID memberId = UUID.randomUUID();
+    private final UUID adminId = UUID.randomUUID();
+    private final UUID otherMemberId = UUID.randomUUID();
     private final UUID strangerId = UUID.randomUUID();
     private final InMemoryEvidenceRepository evidenceRepository = new InMemoryEvidenceRepository();
     private InMemoryEvidenceStorage storage = new InMemoryEvidenceStorage();
@@ -112,7 +116,7 @@ class EvidenceServicesTest {
 
     @BeforeEach
     void setUp() {
-        workspace = BoardFixtures.workspaceWithMember(ownerId, memberId);
+        workspace = withMembers(BoardFixtures.workspaceWithMember(ownerId, memberId), Map.of(adminId, WorkspaceRole.ADMIN, otherMemberId, WorkspaceRole.MEMBER));
         Board board = BoardFixtures.boardFor(workspace);
         UUID column = BoardFixtures.column(board, ColumnKind.TODO).getId();
         criterion = ChecklistItem.create("Shows an error on a wrong password", false);
@@ -130,8 +134,16 @@ class EvidenceServicesTest {
         access = new WorkspaceAccess(workspaceRepository);
         stories = new StoryLookup(access, storyRepository);
         evidences = new EvidenceAccess(access, evidenceRepository);
-        authors = new EvidenceAuthors(userRepository);
+        authors = new EvidenceAuthors(userRepository, access);
         activity = new ActivityLog(activityRepository);
+    }
+
+    private static Workspace withMembers(Workspace base, Map<UUID, WorkspaceRole> roles) {
+        List<WorkspaceMember> members = new ArrayList<>(base.getMembers());
+        roles.forEach((userId, role) -> members.add(WorkspaceMember.restore(UUID.randomUUID(), base.getId(), userId, role, Instant.now())));
+
+        return Workspace.restore(base.getId(), base.getName(), base.getSlug(), base.getDescription(), base.getOwnerId(), members,
+                base.getCreatedAt(), base.getUpdatedAt());
     }
 
     private UploadEvidenceService upload() {
@@ -287,12 +299,39 @@ class EvidenceServicesTest {
     }
 
     @Test
-    void onlyTheAuthorRemovesAnEvidenceAndTheFileGoesWithTheRecord() {
+    void eachViewerSeesWhichEvidencesTheyCanRemove() {
+        uploaded(memberId, null);
+        uploaded(otherMemberId, null);
+        ListEvidencesService list = new ListEvidencesService(stories, evidenceRepository, authors);
+
+        assertThat(list.execute(new ListEvidencesQuery(memberId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, false);
+        assertThat(list.execute(new ListEvidencesQuery(adminId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, true);
+        assertThat(list.execute(new ListEvidencesQuery(ownerId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, true);
+    }
+
+    @Test
+    void ownersAndAdminsRemoveAnyEvidenceButOtherMembersOnlyTheirOwn() {
+        DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
+        Evidence removedByAdmin = uploaded(memberId, null).evidence();
+        Evidence removedByOwner = uploaded(memberId, null).evidence();
+
+        assertThatThrownBy(() -> delete.execute(new DeleteEvidenceCommand(otherMemberId, workspace.getId(), removedByAdmin.getId())))
+                .isInstanceOf(ForbiddenException.class);
+
+        delete.execute(new DeleteEvidenceCommand(adminId, workspace.getId(), removedByAdmin.getId()));
+        delete.execute(new DeleteEvidenceCommand(ownerId, workspace.getId(), removedByOwner.getId()));
+
+        assertThat(storage.keys()).isEmpty();
+        assertThat(evidenceRepository.all()).isEmpty();
+        assertThat(history()).filteredOn(entry -> entry.type() == ActivityType.EVIDENCE_REMOVED)
+                .extracting(Activity::actorId).containsExactly(adminId, ownerId);
+    }
+
+    @Test
+    void theAuthorRemovesTheirEvidenceAndTheFileGoesWithTheRecord() {
         Evidence evidence = uploaded(memberId, null).evidence();
         DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
 
-        assertThatThrownBy(() -> delete.execute(new DeleteEvidenceCommand(ownerId, workspace.getId(), evidence.getId())))
-                .isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> delete.execute(new DeleteEvidenceCommand(strangerId, workspace.getId(), evidence.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(storage.keys()).containsExactly(evidence.getStorageKey());

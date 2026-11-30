@@ -18,7 +18,8 @@ public record EvidenceResponse(
         @Schema(description = "Null when the author's account no longer exists") String authorName,
         String authorAvatarUrl,
         Instant createdAt,
-        @Schema(description = "True when the caller uploaded it, and so can remove it") boolean mine
+        @Schema(description = "True when the caller uploaded it") boolean mine,
+        @Schema(description = "True when the caller can remove it: its author or an owner or admin of the workspace") boolean removable
 ) {
 
     public static EvidenceResponse from(EvidenceView view, UUID callerId) {
@@ -34,7 +35,8 @@ public record EvidenceResponse(
                 view.authorName(),
                 view.authorAvatarUrl(),
                 evidence.getCreatedAt(),
-                evidence.isUploadedBy(callerId)
+                evidence.isUploadedBy(callerId),
+                view.removable()
         );
     }
 }

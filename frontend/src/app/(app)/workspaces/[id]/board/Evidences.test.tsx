@@ -24,6 +24,7 @@ function evidence(overrides: Partial<Evidence> = {}): Evidence {
     authorAvatarUrl: null,
     createdAt: "2026-11-20T10:00:00Z",
     mine: true,
+    removable: true,
     ...overrides,
   };
 }
@@ -138,9 +139,9 @@ describe("Evidences", () => {
     expect(await screen.findByText("Evidence tied to the criterion")).toBeInTheDocument();
   });
 
-  it("removes an evidence only after confirmation, and only the author sees the option", async () => {
+  it("removes an evidence only after confirmation, and only when the caller is allowed to", async () => {
     const fetch = mockFetch([
-      { method: "GET", path: LIST, body: [evidence(), evidence({ id: "e2", mine: false })] },
+      { method: "GET", path: LIST, body: [evidence(), evidence({ id: "e2", mine: false, removable: false })] },
       { method: "DELETE", path: `${BASE}/evidences/e1`, status: 204 },
     ]);
     const { user, onChange } = render();
@@ -157,6 +158,15 @@ describe("Evidences", () => {
     expect(await screen.findByText("Evidence removed")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open evidence 2" })).not.toBeInTheDocument();
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it("offers removal of someone else's evidence to a workspace admin", async () => {
+    mockFetch([{ method: "GET", path: LIST, body: [evidence({ mine: false, removable: true })] }]);
+    const { user } = render();
+
+    await user.click(await screen.findByRole("button", { name: "Open evidence 1" }));
+
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove evidence" })).toBeInTheDocument();
   });
 
   it("loads again when the story is saved", async () => {

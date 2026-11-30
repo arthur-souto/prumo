@@ -16,6 +16,6 @@ public class GetEvidenceService implements GetEvidenceUseCase {
 
     @Override
     public EvidenceView execute(GetEvidenceQuery query) {
-        return authors.view(evidences.visibleTo(query.userId(), query.workspaceId(), query.evidenceId()));
+        return authors.view(query.userId(), evidences.visibleTo(query.userId(), query.workspaceId(), query.evidenceId()));
     }
 }

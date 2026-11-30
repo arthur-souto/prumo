@@ -712,8 +712,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository) {
-        return new EvidenceAuthors(userRepository);
+    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository, WorkspaceAccess access) {
+        return new EvidenceAuthors(userRepository, access);
     }
 
     @Bean

@@ -155,8 +155,10 @@ export type Evidence = {
   authorName: string | null;
   authorAvatarUrl: string | null;
   createdAt: string;
-  /** True when the caller uploaded it, and so can remove it. */
+  /** True when the caller uploaded it. */
   mine: boolean;
+  /** True when the caller can remove it: its author or an owner or admin of the workspace. */
+  removable: boolean;
 };
 
 export type Comment = {
