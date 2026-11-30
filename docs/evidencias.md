@@ -14,6 +14,7 @@ Este guia é para quem usa e para quem hospeda o Prumo. A arquitetura do armazen
 - [Backup e restauração](#backup-e-restauração)
 - [Manutenção noturna](#manutenção-noturna)
 - [Limitações do driver de disco](#limitações-do-driver-de-disco)
+- [Guardar num bucket S3](#guardar-num-bucket-s3)
 - [Segurança](#segurança)
 
 ## Como usar
@@ -117,10 +118,10 @@ Todas as propriedades ficam em `app.storage` (`application.yaml`) e podem ser tr
 
 | Propriedade | Variável de ambiente | Padrão | Para que serve |
 |---|---|---|---|
-| `app.storage.driver` | `PRUMO_STORAGE_DRIVER` | `local` | Qual storage usar. `local` (disco) é o único que vem com o Prumo. |
+| `app.storage.driver` | `PRUMO_STORAGE_DRIVER` | `local` | Qual storage usar: `local` (disco) ou `s3` (bucket S3 compatível; as propriedades `app.storage.s3.*` estão em [storage-de-evidencias.md](storage-de-evidencias.md#configuração)). |
 | `app.storage.root` | `PRUMO_STORAGE_ROOT` | `./data/evidencias` (no Docker: `/data/evidencias`) | Pasta do driver `local`. Um caminho relativo parte da pasta em que o app roda. |
 | `app.storage.max-file-size` | `PRUMO_STORAGE_MAX_FILE_SIZE` | `10MB` | Maior arquivo aceito. Aceita `KB`, `MB` e `GB`. |
-| `app.storage.signed-url-ttl` | `PRUMO_STORAGE_SIGNED_URL_TTL` | `5m` | Validade da URL temporária de download, para drivers que a oferecem (S3, por exemplo). O `local` ignora. |
+| `app.storage.signed-url-ttl` | `PRUMO_STORAGE_SIGNED_URL_TTL` | `5m` | Validade da URL temporária de download, para drivers que a oferecem (o `s3`). O `local` ignora. |
 | `app.storage.webp.enabled` | `PRUMO_STORAGE_WEBP_ENABLED` | `true` | Converte PNG e JPEG para WebP antes de salvar. `false` guarda tudo como chegou. |
 | `app.storage.webp.quality` | `PRUMO_STORAGE_WEBP_QUALITY` | `0.85` | Qualidade do WebP com perdas usado para JPEG, de 0 a 1. O PNG é sempre convertido sem perdas. |
 | `app.storage.webp.max-pixels` | `PRUMO_STORAGE_WEBP_MAX_PIXELS` | `20000000` | Imagens com mais pixels são guardadas sem conversão (e sem serem decodificadas). |
@@ -202,6 +203,8 @@ O nome real do volume é `<projeto>_prumo-evidencias`; o projeto padrão é o no
 Se o backend não subir por não ler `keys/private.pem`, o motivo é o mesmo: o arquivo precisa ser legível pelo UID 10001 (em Linux, `chmod 644 keys/*.pem` numa máquina só sua, ou `chown 10001` nos arquivos).
 
 ## Backup e restauração
+
+Esta seção trata do driver `local`. Para o `s3`, veja o [backup no S3](storage-de-evidencias.md#backup-no-s3).
 
 O banco guarda **quais** evidências existem (e a chave de cada arquivo). O volume guarda **os arquivos**. Os dois precisam ser salvos **juntos**, no mesmo momento:
 
@@ -291,12 +294,26 @@ O driver `local` grava num disco da máquina em que o backend roda. Ele **não s
 - **ambientes serverless ou de disco efêmero** (o disco some a cada deploy ou reinício);
 - **várias réplicas do backend** sem um volume compartilhado entre elas (cada réplica veria só os arquivos que ela mesma gravou).
 
-Nesses casos, use um driver de armazenamento de objetos (S3 compatível, como Cloudflare R2, Backblaze B2 ou MinIO). O Prumo ainda não traz um, mas foi feito para recebê-lo sem mexer no resto do código: veja [storage-de-evidencias.md](storage-de-evidencias.md).
+Nesses casos, [guarde as evidências num bucket S3](#guardar-num-bucket-s3).
 
 Outros pontos:
 
 - Se o processo cair no meio de um envio, pode sobrar um arquivo temporário oculto (`.upload-*.tmp`) na pasta. Ele nunca é servido, e a [limpeza diária](#limpeza-de-arquivos-órfãos) o apaga.
 - A limpeza percorre a pasta inteira. Com centenas de milhares de arquivos, ela leva mais tempo, mas roda de madrugada e não bloqueia o app.
+
+## Guardar num bucket S3
+
+O driver `s3` guarda as evidências em qualquer bucket compatível com o S3: AWS S3, Cloudflare R2, Backblaze B2, MinIO ou RustFS. Ele serve para várias réplicas do backend, para disco efêmero e para não ter um volume para cuidar. O download vira um redirecionamento para uma URL assinada, e o navegador baixa a imagem direto do bucket.
+
+Em resumo:
+
+1. crie um bucket privado e uma credencial só para ele;
+2. no `.env`, troque para `PRUMO_STORAGE_DRIVER=s3` e preencha as variáveis `PRUMO_STORAGE_S3_*` do seu provedor;
+3. reinicie o backend. Ele confere o bucket ao subir e não sobe se algo estiver errado.
+
+Para experimentar sem conta em nuvem, `docker compose --profile s3 up -d` sobe um bucket local (RustFS) já criado. O passo a passo de cada provedor, a migração das evidências que já estão no disco, o backup e os cuidados de segurança estão em [storage-de-evidencias.md](storage-de-evidencias.md#driver-s3-passo-a-passo).
+
+A conversão para WebP, a manutenção noturna e as regras de acesso funcionam igual nos dois drivers. A limpeza de órfãos só olha os objetos debaixo do prefixo configurado que têm formato de chave de evidência; o resto do bucket nunca é tocado.
 
 ## Segurança
 
@@ -315,4 +332,4 @@ Por que o download passa por um endpoint autenticado:
 - A pasta de evidências **não** é exposta como conteúdo estático. Ninguém baixa um arquivo só por adivinhar o endereço.
 - Cada download passa pela mesma regra de acesso da história: quem não é membro do workspace recebe 404.
 - As respostas levam `Cache-Control: private` (só o navegador de quem baixou guarda a cópia, nunca um cache compartilhado) e `X-Content-Type-Options: nosniff` (o navegador não tenta adivinhar outro tipo para o arquivo).
-- Drivers que oferecem URL temporária assinada (S3, por exemplo) respondem com um redirecionamento 302 para ela, depois da mesma checagem de acesso.
+- Com o driver `s3`, a resposta é um redirecionamento 302 (sem cache) para uma URL assinada que vence em 5 minutos, depois da mesma checagem de acesso. O bucket continua privado. Os cuidados próprios do S3 estão em [storage-de-evidencias.md](storage-de-evidencias.md#segurança-no-s3).

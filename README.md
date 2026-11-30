@@ -231,10 +231,10 @@ A migration `V11` converte os dados existentes: cada item do checklist de subtar
 
 ### Evidências
 
-Imagens (prints) anexadas a uma história como prova do trabalho, opcionalmente ligadas a um critério de aceite. Aceita PNG, JPEG e WebP de até 10 MB; o tipo é conferido pelo conteúdo do arquivo, e PNG e JPEG são convertidos para WebP antes de salvar (PNG sem perdas), quando isso deixa o arquivo menor. Os arquivos ficam num storage plugável, que por padrão é o disco local (`data/evidencias/`, ou o volume `/data/evidencias` no Docker), e só são servidos por um endpoint autenticado.
+Imagens (prints) anexadas a uma história como prova do trabalho, opcionalmente ligadas a um critério de aceite. Aceita PNG, JPEG e WebP de até 10 MB; o tipo é conferido pelo conteúdo do arquivo, e PNG e JPEG são convertidos para WebP antes de salvar (PNG sem perdas), quando isso deixa o arquivo menor. Os arquivos ficam num storage plugável: por padrão o disco local (`data/evidencias/`, ou o volume `/data/evidencias` no Docker), ou um bucket S3 compatível (AWS S3, Cloudflare R2, Backblaze B2, MinIO, RustFS) com `PRUMO_STORAGE_DRIVER=s3`. O acesso é sempre conferido pelo backend; no S3, o download é uma URL assinada de poucos minutos.
 
 - Uso, limites, configuração, Docker, backup e segurança: [docs/evidencias.md](docs/evidencias.md)
-- Arquitetura do storage e como adicionar um driver (S3, R2, MinIO...): [docs/storage-de-evidencias.md](docs/storage-de-evidencias.md)
+- Driver S3 passo a passo (AWS, R2, B2, RustFS local), migração do disco para o bucket, arquitetura do storage e como adicionar um driver: [docs/storage-de-evidencias.md](docs/storage-de-evidencias.md)
 
 ### Front end (Next.js)
 
@@ -294,6 +294,14 @@ docker compose --profile app up -d --build
 ```
 
 A imagem roda com um usuário sem privilégios e guarda as evidências no volume `prumo-evidencias`. **`docker compose down -v` apaga o banco e as evidências.** Detalhes, bind mount e backup em [docs/evidencias.md](docs/evidencias.md#docker).
+
+Para guardar as evidências num bucket S3 local em vez do disco, suba o RustFS (o bucket `prumo-evidencias` é criado sozinho) e use `PRUMO_STORAGE_DRIVER=s3` com as variáveis `PRUMO_STORAGE_S3_*` do `.env.example`:
+
+```shell
+docker compose --profile s3 up -d
+```
+
+Passo a passo em [docs/storage-de-evidencias.md](docs/storage-de-evidencias.md#driver-s3-passo-a-passo).
 
 Para compilar e testar:
 
