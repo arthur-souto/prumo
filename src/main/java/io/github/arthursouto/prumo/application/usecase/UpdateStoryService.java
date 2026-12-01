@@ -20,12 +20,14 @@ public class UpdateStoryService implements UpdateStoryUseCase {
     private final StoryRepositoryPort storyRepository;
     private final ActivityLog activity;
     private final EvidenceRepositoryPort evidenceRepository;
+    private final WorkspaceEvents events;
 
-    public UpdateStoryService(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository) {
+    public UpdateStoryService(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository, WorkspaceEvents events) {
         this.stories = stories;
         this.storyRepository = storyRepository;
         this.activity = activity;
         this.evidenceRepository = evidenceRepository;
+        this.events = events;
     }
 
     @Override
@@ -58,6 +60,12 @@ public class UpdateStoryService implements UpdateStoryUseCase {
             activity.record(saved.getWorkspaceId(), saved.getId(), Actor.user(command.userId()), ActivityType.STORY_POINTS_CHANGED,
                     pointsText(before.points()), pointsText(saved.getStoryPoints()));
         }
+
+        List<String> fields = new ArrayList<>(changed);
+        if (!Objects.equals(before.points(), saved.getStoryPoints())) {
+            fields.add("points");
+        }
+        events.batch(saved.getWorkspaceId(), Actor.user(command.userId())).storyUpdated(saved, fields).publish();
 
         return saved;
     }

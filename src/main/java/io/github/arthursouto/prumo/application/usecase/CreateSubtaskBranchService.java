@@ -13,6 +13,8 @@ import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
+import java.util.List;
+
 public class CreateSubtaskBranchService implements CreateSubtaskBranchUseCase {
 
     private final SubtaskLookup lookup;
@@ -20,17 +22,20 @@ public class CreateSubtaskBranchService implements CreateSubtaskBranchUseCase {
     private final ConnectedRepositoryPort repositoryPort;
     private final GithubTokens tokens;
     private final GithubPort github;
+    private final WorkspaceEvents events;
 
     public CreateSubtaskBranchService(SubtaskLookup lookup,
                                       SubtaskRepositoryPort subtaskRepository,
                                       ConnectedRepositoryPort repositoryPort,
                                       GithubTokens tokens,
-                                      GithubPort github) {
+                                      GithubPort github,
+                                      WorkspaceEvents events) {
         this.lookup = lookup;
         this.subtaskRepository = subtaskRepository;
         this.repositoryPort = repositoryPort;
         this.tokens = tokens;
         this.github = github;
+        this.events = events;
     }
 
     @Override
@@ -59,6 +64,10 @@ public class CreateSubtaskBranchService implements CreateSubtaskBranchUseCase {
         );
         subtask.recordBranch(branch);
 
-        return lookup.view(subtaskRepository.save(subtask), story);
+        Subtask saved = subtaskRepository.save(subtask);
+        SubtaskView view = lookup.view(saved, story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).subtaskUpdated(saved, List.of("branch")).publish();
+
+        return view;
     }
 }

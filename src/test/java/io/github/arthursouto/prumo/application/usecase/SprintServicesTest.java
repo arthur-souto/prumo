@@ -143,7 +143,7 @@ class SprintServicesTest {
         Sprint other = Sprint.create(UUID.randomUUID(), "Other", null, START, END);
         when(sprintRepository.findById(other.getId())).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        assertThatThrownBy(() -> new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), other.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
@@ -198,7 +198,7 @@ class SprintServicesTest {
                 story(3, null, ColumnKind.TODO, sprint)
         ));
 
-        SprintView view = new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        SprintView view = new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId()));
 
         assertThat(view.sprint().getState()).isEqualTo(SprintState.ACTIVE);
@@ -212,7 +212,7 @@ class SprintServicesTest {
         when(sprintRepository.findActive(workspace.getId()))
                 .thenReturn(Optional.of(Sprint.create(workspace.getId(), "Now", null, START, END)));
 
-        assertThatThrownBy(() -> new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        assertThatThrownBy(() -> new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId())))
                 .isInstanceOf(ConflictException.class);
         assertThat(sprint.isPlanned()).isTrue();
@@ -220,7 +220,7 @@ class SprintServicesTest {
 
     @Test
     void anActiveOrClosedSprintCannotBeStarted() {
-        StartSprintService start = new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots);
+        StartSprintService start = new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent());
 
         for (SprintState state : List.of(SprintState.ACTIVE, SprintState.CLOSED)) {
             Sprint sprint = sprint(state);
@@ -237,7 +237,7 @@ class SprintServicesTest {
         UserStory todo = story(3, 2, ColumnKind.TODO, sprint);
         when(storyRepository.findAllBySprintIds(anyList())).thenReturn(List.of(done, doing, todo));
 
-        SprintView view = new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        SprintView view = new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId()));
 
         assertThat(view.sprint().getState()).isEqualTo(SprintState.CLOSED);
@@ -253,7 +253,7 @@ class SprintServicesTest {
     void onlyTheActiveSprintCanBeClosed() {
         Sprint sprint = sprint(SprintState.PLANNED);
 
-        assertThatThrownBy(() -> new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        assertThatThrownBy(() -> new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId())))
                 .isInstanceOf(BusinessRuleException.class);
     }
@@ -298,7 +298,7 @@ class SprintServicesTest {
         UserStory story = story(1, 3, ColumnKind.TODO, null);
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
-        PlanStoryService plan = new PlanStoryService(new StoryLookup(access, storyRepository), lookup, storyRepository);
+        PlanStoryService plan = new PlanStoryService(new StoryLookup(access, storyRepository), lookup, storyRepository, TestEvents.silent());
 
         assertThat(plan.execute(new PlanStoryCommand(memberId, workspace.getId(), "PRU-1", sprint.getId())).getSprintId())
                 .isEqualTo(sprint.getId());
@@ -310,7 +310,7 @@ class SprintServicesTest {
         Sprint sprint = sprint(SprintState.CLOSED);
         UserStory story = story(1, 3, ColumnKind.TODO, null);
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
-        PlanStoryService plan = new PlanStoryService(new StoryLookup(access, storyRepository), lookup, storyRepository);
+        PlanStoryService plan = new PlanStoryService(new StoryLookup(access, storyRepository), lookup, storyRepository, TestEvents.silent());
 
         assertThatThrownBy(() -> plan.execute(new PlanStoryCommand(memberId, workspace.getId(), "PRU-1", sprint.getId())))
                 .isInstanceOf(BusinessRuleException.class);
@@ -333,7 +333,7 @@ class SprintServicesTest {
                 story(3, null, ColumnKind.TODO, sprint)
         ));
 
-        new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        new StartSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId()));
 
         assertThat(recorded()).extracting(SprintSnapshot::sprintId, SprintSnapshot::totalPoints, SprintSnapshot::remainingPoints,
@@ -350,7 +350,7 @@ class SprintServicesTest {
                 story(3, 2, ColumnKind.TODO, sprint)
         ));
 
-        new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots)
+        new CloseSprintService(lookup, sprintRepository, storyRepository, views, snapshots, TestEvents.silent())
                 .execute(new SprintCommand(ownerId, workspace.getId(), sprint.getId()));
 
         assertThat(recorded()).extracting(SprintSnapshot::totalPoints, SprintSnapshot::remainingPoints, SprintSnapshot::remainingStories)

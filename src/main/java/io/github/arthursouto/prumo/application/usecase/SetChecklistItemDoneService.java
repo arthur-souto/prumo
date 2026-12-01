@@ -7,14 +7,18 @@ import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
+import java.util.List;
+
 public class SetChecklistItemDoneService implements SetChecklistItemDoneUseCase {
 
     private final StoryLookup stories;
     private final StoryRepositoryPort storyRepository;
+    private final WorkspaceEvents events;
 
-    public SetChecklistItemDoneService(StoryLookup stories, StoryRepositoryPort storyRepository) {
+    public SetChecklistItemDoneService(StoryLookup stories, StoryRepositoryPort storyRepository, WorkspaceEvents events) {
         this.stories = stories;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -25,6 +29,9 @@ public class SetChecklistItemDoneService implements SetChecklistItemDoneUseCase 
             throw new ResourceNotFoundException("Checklist item not found");
         }
 
-        return storyRepository.save(story);
+        UserStory saved = storyRepository.save(story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyUpdated(saved, List.of("criteria")).publish();
+
+        return saved;
     }
 }

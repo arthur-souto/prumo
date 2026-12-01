@@ -134,7 +134,7 @@ class SubtaskServicesTest {
     }
 
     private CreateSubtaskService creator() {
-        return new CreateSubtaskService(stories, lookup, provisioner, boardRepository, subtaskRepository, repositoryPort, tokens, github, new ActivityLog(activityRepository));
+        return new CreateSubtaskService(stories, lookup, provisioner, boardRepository, subtaskRepository, repositoryPort, tokens, github, new ActivityLog(activityRepository), TestEvents.silent());
     }
 
     private CreateSubtaskCommand create(String title, boolean branch, String branchName) {
@@ -218,7 +218,7 @@ class SubtaskServicesTest {
     void theBranchCanBeCreatedLaterButOnlyOnce() {
         linkRepository();
         existing(13, SubtaskStatus.TO_DO);
-        CreateSubtaskBranchService service = new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github);
+        CreateSubtaskBranchService service = new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github, TestEvents.silent());
 
         SubtaskView view = service.execute(new CreateSubtaskBranchCommand(userId, workspace.getId(), "pru-13", " feature/PRU-13-task "));
 
@@ -231,7 +231,7 @@ class SubtaskServicesTest {
     @Test
     void aLaterBranchNeedsTheStoryToHaveARepository() {
         existing(13, SubtaskStatus.TO_DO);
-        CreateSubtaskBranchService service = new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github);
+        CreateSubtaskBranchService service = new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github, TestEvents.silent());
 
         assertThatThrownBy(() -> service.execute(new CreateSubtaskBranchCommand(userId, workspace.getId(), "PRU-13", "feature/x")))
                 .isInstanceOf(BusinessRuleException.class);
@@ -275,9 +275,9 @@ class SubtaskServicesTest {
     void updateAndDeleteWork() {
         Subtask subtask = existing(13, SubtaskStatus.TO_DO);
 
-        SubtaskView updated = new UpdateSubtaskService(lookup, subtaskRepository)
+        SubtaskView updated = new UpdateSubtaskService(lookup, subtaskRepository, TestEvents.silent())
                 .execute(new UpdateSubtaskCommand(userId, workspace.getId(), "PRU-13", " New ", " "));
-        new DeleteSubtaskService(lookup, subtaskRepository).execute(new DeleteSubtaskCommand(userId, workspace.getId(), "PRU-13"));
+        new DeleteSubtaskService(lookup, subtaskRepository, TestEvents.silent()).execute(new DeleteSubtaskCommand(userId, workspace.getId(), "PRU-13"));
 
         assertThat(updated.subtask().getTitle()).isEqualTo("New");
         assertThat(updated.subtask().getDescription()).isNull();
@@ -291,7 +291,7 @@ class SubtaskServicesTest {
 
         assertThatThrownBy(() -> new GetSubtaskService(lookup).execute(new GetSubtaskQuery(stranger, workspace.getId(), "PRU-13")))
                 .isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> new DeleteSubtaskService(lookup, subtaskRepository)
+        assertThatThrownBy(() -> new DeleteSubtaskService(lookup, subtaskRepository, TestEvents.silent())
                 .execute(new DeleteSubtaskCommand(stranger, workspace.getId(), "PRU-13")))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> new GetSubtaskService(lookup).execute(new GetSubtaskQuery(userId, workspace.getId(), "PRU-99")))
@@ -299,7 +299,7 @@ class SubtaskServicesTest {
     }
 
     private ChangeSubtaskStatusService statusChanger() {
-        return new ChangeSubtaskStatusService(lookup, provisioner, workflow);
+        return new ChangeSubtaskStatusService(lookup, provisioner, workflow, TestEvents.silent());
     }
 
     private void changeStatus(String key, SubtaskStatus status) {

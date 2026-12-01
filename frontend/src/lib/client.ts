@@ -1,3 +1,5 @@
+import { originHeaders } from "./realtime/origin";
+
 export type ApiResult<T> = {
   ok: boolean;
   status: number;
@@ -16,7 +18,7 @@ export const PERMISSION_DENIED_EVENT = "prumo:permission-denied";
 export async function sendJson<T>(url: string, method: string, body?: unknown): Promise<ApiResult<T>> {
   const response = await fetch(url, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: someHeaders({ ...originHeaders(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) }),
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => null);
 
@@ -28,9 +30,13 @@ export async function uploadFile<T>(url: string, file: Blob): Promise<ApiResult<
   const form = new FormData();
   form.append("file", file);
 
-  const response = await fetch(url, { method: "POST", body: form }).catch(() => null);
+  const response = await fetch(url, { method: "POST", headers: someHeaders(originHeaders()), body: form }).catch(() => null);
 
   return result<T>(response);
+}
+
+function someHeaders(headers: Record<string, string>) {
+  return Object.keys(headers).length > 0 ? headers : undefined;
 }
 
 async function result<T>(response: Response | null): Promise<ApiResult<T>> {

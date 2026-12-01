@@ -8,6 +8,8 @@ import io.github.arthursouto.prumo.application.port.out.result.RemoteRepository;
 import io.github.arthursouto.prumo.domain.model.github.ConnectedRepository;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 
+import java.util.List;
+
 public class CreateStoryRepositoryService implements CreateStoryRepositoryUseCase {
 
     private final StoryLookup stories;
@@ -15,17 +17,20 @@ public class CreateStoryRepositoryService implements CreateStoryRepositoryUseCas
     private final GithubTokens tokens;
     private final GithubPort github;
     private final RepositoryConnector connector;
+    private final WorkspaceEvents events;
 
     public CreateStoryRepositoryService(StoryLookup stories,
                                         StoryRepositoryPort storyRepository,
                                         GithubTokens tokens,
                                         GithubPort github,
-                                        RepositoryConnector connector) {
+                                        RepositoryConnector connector,
+                                        WorkspaceEvents events) {
         this.stories = stories;
         this.storyRepository = storyRepository;
         this.tokens = tokens;
         this.github = github;
         this.connector = connector;
+        this.events = events;
     }
 
     @Override
@@ -41,6 +46,9 @@ public class CreateStoryRepositoryService implements CreateStoryRepositoryUseCas
 
         story.linkRepository(repository.getId());
 
-        return storyRepository.save(story);
+        UserStory saved = storyRepository.save(story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyUpdated(saved, List.of("repository")).publish();
+
+        return saved;
     }
 }

@@ -117,7 +117,7 @@ public class BoardController implements BoardApi {
     private BoardResponse full(Authentication authentication, UUID workspaceId) {
         BoardView view = getBoard.execute(new GetBoardQuery(userId(authentication), workspaceId));
 
-        return BoardResponse.from(view.board(), view.stories(), view.subtaskProgress());
+        return BoardResponse.from(view.board(), view.stories(), view.subtaskProgress(), view.sync());
     }
 
     private static UUID userId(Authentication authentication) {

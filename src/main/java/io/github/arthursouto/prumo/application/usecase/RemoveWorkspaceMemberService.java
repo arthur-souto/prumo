@@ -11,11 +11,13 @@ public class RemoveWorkspaceMemberService implements RemoveWorkspaceMemberUseCas
     private final WorkspaceAccess access;
     private final WorkspaceRepositoryPort workspaceRepository;
     private final Presences presences;
+    private final WorkspaceEvents events;
 
-    public RemoveWorkspaceMemberService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, Presences presences) {
+    public RemoveWorkspaceMemberService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, Presences presences, WorkspaceEvents events) {
         this.access = access;
         this.workspaceRepository = workspaceRepository;
         this.presences = presences;
+        this.events = events;
     }
 
     @Override
@@ -23,6 +25,6 @@ public class RemoveWorkspaceMemberService implements RemoveWorkspaceMemberUseCas
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember removed = workspace.removeMember(command.userId(), command.memberId());
 
-        MemberDeparture.record(workspaceRepository, presences, workspace.getId(), removed.getUserId(), command.userId());
+        MemberDeparture.record(workspaceRepository, presences, events, workspace.getId(), removed.getUserId(), command.userId());
     }
 }

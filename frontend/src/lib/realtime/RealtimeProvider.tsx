@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { backoffDelay } from "./backoff";
+import { setOriginSession } from "./origin";
 import { readEvents, type RealtimeMessage } from "./sse";
 
 /**
@@ -56,6 +57,12 @@ export function RealtimeProvider({ workspaceId, children }: { workspaceId: strin
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [sessionId] = useState(newSessionId);
   const handlers = useRef(new Map<string, Set<Handler>>());
+
+  useEffect(() => {
+    // changes made from this tab carry its id, so the events they cause can be told apart (live board)
+    setOriginSession(sessionId);
+    return () => setOriginSession(null);
+  }, [sessionId]);
 
   useEffect(() => {
     const controller = new AbortController();

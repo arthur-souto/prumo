@@ -22,17 +22,20 @@ public class MoveStoryService implements MoveStoryUseCase {
     private final StoryLookup stories;
     private final StoryRepositoryPort storyRepository;
     private final ActivityLog activity;
+    private final WorkspaceEvents events;
 
     public MoveStoryService(WorkspaceAccess access,
                             BoardProvisioner boards,
                             StoryLookup stories,
                             StoryRepositoryPort storyRepository,
-                            ActivityLog activity) {
+                            ActivityLog activity,
+                            WorkspaceEvents events) {
         this.activity = activity;
         this.access = access;
         this.boards = boards;
         this.stories = stories;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -42,37 +45,45 @@ public class MoveStoryService implements MoveStoryUseCase {
         board.require(command.columnId());
         UUID fromColumn = story.getColumnId();
 
-        UserStory moved = place(command, story, board);
+        Placement placement = place(command, story, board);
+        UserStory moved = placement.story();
 
         if (!fromColumn.equals(moved.getColumnId())) {
             activity.record(moved.getWorkspaceId(), moved.getId(), Actor.user(command.userId()), ActivityType.STORY_MOVED,
                     board.find(fromColumn).map(BoardColumn::getName).orElse(null), board.require(moved.getColumnId()).getName());
         }
 
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyMoved(moved, fromColumn, placement.afterStoryId()).publish();
+
         return moved;
     }
 
-    private UserStory place(MoveStoryCommand command, UserStory story, Board board) {
+    /** The moved story and the story right above it in the destination column (null at the top). */
+    private record Placement(UserStory story, UUID afterStoryId) {
+    }
+
+    private Placement place(MoveStoryCommand command, UserStory story, Board board) {
         List<UserStory> column = storyRepository.findAllByColumnId(command.columnId()).stream()
                 .filter(other -> !other.getId().equals(story.getId()))
                 .toList();
         int index = insertionIndex(column, command.afterStoryId(), command.beforeStoryId());
+        UUID after = index == 0 ? null : column.get(index - 1).getId();
         String lower = index == 0 ? null : column.get(index - 1).getRank();
         String upper = index == column.size() ? null : column.get(index).getRank();
 
         if (upper != null && lower != null && lower.compareTo(upper) >= 0) {
-            return rebalance(story, column, index, command.columnId());
+            return new Placement(rebalance(story, column, index, command.columnId()), after);
         }
 
         String rank = Rank.between(lower, upper);
 
         if (Rank.isExhausted(rank)) {
-            return rebalance(story, column, index, command.columnId());
+            return new Placement(rebalance(story, column, index, command.columnId()), after);
         }
 
         story.moveTo(command.columnId(), rank);
 
-        return storyRepository.save(story);
+        return new Placement(storyRepository.save(story), after);
     }
 
     private static int insertionIndex(List<UserStory> column, UUID afterId, UUID beforeId) {

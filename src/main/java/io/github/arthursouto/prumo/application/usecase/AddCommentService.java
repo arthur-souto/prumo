@@ -15,12 +15,14 @@ public class AddCommentService implements AddCommentUseCase {
     private final SubtaskLookup subtasks;
     private final CommentRepositoryPort commentRepository;
     private final CommentAuthors authors;
+    private final WorkspaceEvents events;
 
-    public AddCommentService(StoryLookup stories, SubtaskLookup subtasks, CommentRepositoryPort commentRepository, CommentAuthors authors) {
+    public AddCommentService(StoryLookup stories, SubtaskLookup subtasks, CommentRepositoryPort commentRepository, CommentAuthors authors, WorkspaceEvents events) {
         this.stories = stories;
         this.subtasks = subtasks;
         this.commentRepository = commentRepository;
         this.authors = authors;
+        this.events = events;
     }
 
     @Override
@@ -36,6 +38,9 @@ public class AddCommentService implements AddCommentUseCase {
             comment = Comment.create(command.workspaceId(), story.getId(), null, command.userId(), body);
         }
 
-        return authors.view(commentRepository.save(comment));
+        CommentView view = authors.view(commentRepository.save(comment));
+        events.batch(command.workspaceId(), Actor.user(command.userId())).commentCreated(view).publish();
+
+        return view;
     }
 }

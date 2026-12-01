@@ -127,6 +127,7 @@ import io.github.arthursouto.prumo.application.port.out.UserIdentityRepositoryPo
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceEventPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.usecase.AcceptInviteService;
 import io.github.arthursouto.prumo.application.usecase.ActivityLog;
@@ -247,6 +248,7 @@ import io.github.arthursouto.prumo.application.usecase.UpdateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.UpdateWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.UploadEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.WorkspaceAccess;
+import io.github.arthursouto.prumo.application.usecase.WorkspaceEvents;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.unit.DataSize;
@@ -542,7 +544,8 @@ public class UseCaseConfig {
             BoardRepositoryPort boardRepository,
             ConnectedRepositoryPort repositoryPort,
             WorkspaceRepositoryPort workspaceRepository,
-            Clock clock
+            Clock clock,
+            WorkspaceEvents workspaceEvents
     ) {
         return new PullRequestSyncer(
                 connectionRepository,
@@ -554,7 +557,8 @@ public class UseCaseConfig {
                 boardRepository,
                 repositoryPort,
                 workspaceRepository,
-                clock
+                clock,
+                workspaceEvents
         );
     }
 
@@ -564,8 +568,8 @@ public class UseCaseConfig {
             BoardProvisioner boards,
             StoryRepositoryPort storyRepository,
             SubtaskRepositoryPort subtaskRepository
-    ) {
-        return new GetBoardService(access, boards, storyRepository, subtaskRepository);
+    , WorkspaceEventPort workspaceEvents) {
+        return new GetBoardService(access, boards, storyRepository, subtaskRepository, workspaceEvents);
     }
 
     @Bean
@@ -573,36 +577,40 @@ public class UseCaseConfig {
             WorkspaceAccess access,
             BoardProvisioner boards,
             BoardRepositoryPort boardRepository,
-            StoryRepositoryPort storyRepository
+            StoryRepositoryPort storyRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new UpdateBoardSettingsService(access, boards, boardRepository, storyRepository);
+        return new UpdateBoardSettingsService(access, boards, boardRepository, storyRepository, workspaceEvents);
     }
 
     @Bean
     CreateColumnUseCase createColumnUseCase(
             WorkspaceAccess access,
             BoardProvisioner boards,
-            BoardRepositoryPort boardRepository
+            BoardRepositoryPort boardRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new CreateColumnService(access, boards, boardRepository);
+        return new CreateColumnService(access, boards, boardRepository, workspaceEvents);
     }
 
     @Bean
     RenameColumnUseCase renameColumnUseCase(
             WorkspaceAccess access,
             BoardProvisioner boards,
-            BoardRepositoryPort boardRepository
+            BoardRepositoryPort boardRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new RenameColumnService(access, boards, boardRepository);
+        return new RenameColumnService(access, boards, boardRepository, workspaceEvents);
     }
 
     @Bean
     ReorderColumnsUseCase reorderColumnsUseCase(
             WorkspaceAccess access,
             BoardProvisioner boards,
-            BoardRepositoryPort boardRepository
+            BoardRepositoryPort boardRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new ReorderColumnsService(access, boards, boardRepository);
+        return new ReorderColumnsService(access, boards, boardRepository, workspaceEvents);
     }
 
     @Bean
@@ -610,9 +618,10 @@ public class UseCaseConfig {
             WorkspaceAccess access,
             BoardProvisioner boards,
             BoardRepositoryPort boardRepository,
-            StoryRepositoryPort storyRepository
+            StoryRepositoryPort storyRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new DeleteColumnService(access, boards, boardRepository, storyRepository);
+        return new DeleteColumnService(access, boards, boardRepository, storyRepository, workspaceEvents);
     }
 
     @Bean
@@ -621,9 +630,10 @@ public class UseCaseConfig {
             BoardProvisioner boards,
             BoardRepositoryPort boardRepository,
             StoryRepositoryPort storyRepository,
-            ActivityLog activity
+            ActivityLog activity,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new CreateStoryService(access, boards, boardRepository, storyRepository, activity);
+        return new CreateStoryService(access, boards, boardRepository, storyRepository, activity, workspaceEvents);
     }
 
     @Bean
@@ -640,24 +650,26 @@ public class UseCaseConfig {
     }
 
     @Bean
-    UpdateStoryUseCase updateStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository) {
-        return new UpdateStoryService(stories, storyRepository, activity, evidenceRepository);
+    UpdateStoryUseCase updateStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository, WorkspaceEvents workspaceEvents) {
+        return new UpdateStoryService(stories, storyRepository, activity, evidenceRepository, workspaceEvents);
     }
 
     @Bean
     DeleteStoryUseCase deleteStoryUseCase(StoryLookup stories,
                                           StoryRepositoryPort storyRepository,
                                           EvidenceRepositoryPort evidenceRepository,
-                                          EvidenceStoragePort storage) {
-        return new DeleteStoryService(stories, storyRepository, evidenceRepository, storage);
+                                          EvidenceStoragePort storage,
+                                          WorkspaceEvents workspaceEvents) {
+        return new DeleteStoryService(stories, storyRepository, evidenceRepository, storage, workspaceEvents);
     }
 
     @Bean
     SetChecklistItemDoneUseCase setChecklistItemDoneUseCase(
             StoryLookup stories,
-            StoryRepositoryPort storyRepository
+            StoryRepositoryPort storyRepository,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new SetChecklistItemDoneService(stories, storyRepository);
+        return new SetChecklistItemDoneService(stories, storyRepository, workspaceEvents);
     }
 
     @Bean
@@ -666,9 +678,10 @@ public class UseCaseConfig {
             BoardProvisioner boards,
             StoryLookup stories,
             StoryRepositoryPort storyRepository,
-            ActivityLog activity
+            ActivityLog activity,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new MoveStoryService(access, boards, stories, storyRepository, activity);
+        return new MoveStoryService(access, boards, stories, storyRepository, activity, workspaceEvents);
     }
 
     @Bean
@@ -743,9 +756,10 @@ public class UseCaseConfig {
     LinkStoryRepositoryUseCase linkStoryRepositoryUseCase(
             StoryLookup stories,
             StoryRepositoryPort storyRepository,
-            ConnectedRepositoryPort repositoryPort
+            ConnectedRepositoryPort repositoryPort,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new LinkStoryRepositoryService(stories, storyRepository, repositoryPort);
+        return new LinkStoryRepositoryService(stories, storyRepository, repositoryPort, workspaceEvents);
     }
 
 
@@ -756,9 +770,10 @@ public class UseCaseConfig {
             StoryRepositoryPort storyRepository,
             GithubTokens tokens,
             GithubPort github,
-            RepositoryConnector connector
+            RepositoryConnector connector,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new CreateStoryRepositoryService(stories, storyRepository, tokens, github, connector);
+        return new CreateStoryRepositoryService(stories, storyRepository, tokens, github, connector, workspaceEvents);
     }
 
     @Bean
@@ -779,8 +794,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    AssignStoryUseCase assignStoryUseCase(StoryLookup stories, WorkspaceAccess access, StoryRepositoryPort storyRepository, ActivityLog activity) {
-        return new AssignStoryService(stories, access, storyRepository, activity);
+    AssignStoryUseCase assignStoryUseCase(StoryLookup stories, WorkspaceAccess access, StoryRepositoryPort storyRepository, ActivityLog activity, WorkspaceEvents workspaceEvents) {
+        return new AssignStoryService(stories, access, storyRepository, activity, workspaceEvents);
     }
 
     @Bean
@@ -790,8 +805,9 @@ public class UseCaseConfig {
 
     @Bean
     RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
-                                                              Presences presences) {
-        return new RemoveWorkspaceMemberService(access, workspaceRepository, presences);
+                                                              Presences presences,
+                                                              WorkspaceEvents workspaceEvents) {
+        return new RemoveWorkspaceMemberService(access, workspaceRepository, presences, workspaceEvents);
     }
 
     @Bean
@@ -803,8 +819,9 @@ public class UseCaseConfig {
 
     @Bean
     LeaveWorkspaceUseCase leaveWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
-                                                              Presences presences) {
-        return new LeaveWorkspaceService(access, workspaceRepository, presences);
+                                                              Presences presences,
+                                                              WorkspaceEvents workspaceEvents) {
+        return new LeaveWorkspaceService(access, workspaceRepository, presences, workspaceEvents);
     }
 
     @Bean
@@ -842,6 +859,11 @@ public class UseCaseConfig {
     }
 
     @Bean
+    WorkspaceEvents workspaceEvents(WorkspaceEventPort port, StoryRepositoryPort storyRepository, SubtaskRepositoryPort subtaskRepository) {
+        return new WorkspaceEvents(port, storyRepository, subtaskRepository);
+    }
+
+    @Bean
     CreateSubtaskUseCase createSubtaskUseCase(
             StoryLookup stories,
             SubtaskLookup lookup,
@@ -851,9 +873,10 @@ public class UseCaseConfig {
             ConnectedRepositoryPort repositoryPort,
             GithubTokens tokens,
             GithubPort github,
-            ActivityLog activity
+            ActivityLog activity,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new CreateSubtaskService(stories, lookup, boards, boardRepository, subtaskRepository, repositoryPort, tokens, github, activity);
+        return new CreateSubtaskService(stories, lookup, boards, boardRepository, subtaskRepository, repositoryPort, tokens, github, activity, workspaceEvents);
     }
 
     @Bean
@@ -867,18 +890,18 @@ public class UseCaseConfig {
     }
 
     @Bean
-    UpdateSubtaskUseCase updateSubtaskUseCase(SubtaskLookup lookup, SubtaskRepositoryPort subtaskRepository) {
-        return new UpdateSubtaskService(lookup, subtaskRepository);
+    UpdateSubtaskUseCase updateSubtaskUseCase(SubtaskLookup lookup, SubtaskRepositoryPort subtaskRepository, WorkspaceEvents workspaceEvents) {
+        return new UpdateSubtaskService(lookup, subtaskRepository, workspaceEvents);
     }
 
     @Bean
-    ChangeSubtaskStatusUseCase changeSubtaskStatusUseCase(SubtaskLookup lookup, BoardProvisioner boards, SubtaskWorkflow workflow) {
-        return new ChangeSubtaskStatusService(lookup, boards, workflow);
+    ChangeSubtaskStatusUseCase changeSubtaskStatusUseCase(SubtaskLookup lookup, BoardProvisioner boards, SubtaskWorkflow workflow, WorkspaceEvents workspaceEvents) {
+        return new ChangeSubtaskStatusService(lookup, boards, workflow, workspaceEvents);
     }
 
     @Bean
-    DeleteSubtaskUseCase deleteSubtaskUseCase(SubtaskLookup lookup, SubtaskRepositoryPort subtaskRepository) {
-        return new DeleteSubtaskService(lookup, subtaskRepository);
+    DeleteSubtaskUseCase deleteSubtaskUseCase(SubtaskLookup lookup, SubtaskRepositoryPort subtaskRepository, WorkspaceEvents workspaceEvents) {
+        return new DeleteSubtaskService(lookup, subtaskRepository, workspaceEvents);
     }
 
     @Bean
@@ -892,9 +915,10 @@ public class UseCaseConfig {
             SubtaskRepositoryPort subtaskRepository,
             ConnectedRepositoryPort repositoryPort,
             GithubTokens tokens,
-            GithubPort github
+            GithubPort github,
+            WorkspaceEvents workspaceEvents
     ) {
-        return new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github);
+        return new CreateSubtaskBranchService(lookup, subtaskRepository, repositoryPort, tokens, github, workspaceEvents);
     }
 
     @Bean
@@ -913,18 +937,18 @@ public class UseCaseConfig {
     }
 
     @Bean
-    AddCommentUseCase addCommentUseCase(StoryLookup stories, SubtaskLookup subtasks, CommentRepositoryPort commentRepository, CommentAuthors authors) {
-        return new AddCommentService(stories, subtasks, commentRepository, authors);
+    AddCommentUseCase addCommentUseCase(StoryLookup stories, SubtaskLookup subtasks, CommentRepositoryPort commentRepository, CommentAuthors authors, WorkspaceEvents workspaceEvents) {
+        return new AddCommentService(stories, subtasks, commentRepository, authors, workspaceEvents);
     }
 
     @Bean
-    EditCommentUseCase editCommentUseCase(CommentAccess comments, CommentRepositoryPort commentRepository, CommentAuthors authors) {
-        return new EditCommentService(comments, commentRepository, authors);
+    EditCommentUseCase editCommentUseCase(CommentAccess comments, CommentRepositoryPort commentRepository, CommentAuthors authors, WorkspaceEvents workspaceEvents) {
+        return new EditCommentService(comments, commentRepository, authors, workspaceEvents);
     }
 
     @Bean
-    DeleteCommentUseCase deleteCommentUseCase(CommentAccess comments, CommentRepositoryPort commentRepository) {
-        return new DeleteCommentService(comments, commentRepository);
+    DeleteCommentUseCase deleteCommentUseCase(CommentAccess comments, CommentRepositoryPort commentRepository, WorkspaceEvents workspaceEvents) {
+        return new DeleteCommentService(comments, commentRepository, workspaceEvents);
     }
 
     @Bean
@@ -1038,8 +1062,9 @@ public class UseCaseConfig {
                                           SprintRepositoryPort sprintRepository,
                                           StoryRepositoryPort storyRepository,
                                           SprintViews views,
-                                          SprintSnapshots snapshots) {
-        return new StartSprintService(sprints, sprintRepository, storyRepository, views, snapshots);
+                                          SprintSnapshots snapshots,
+                                          WorkspaceEvents workspaceEvents) {
+        return new StartSprintService(sprints, sprintRepository, storyRepository, views, snapshots, workspaceEvents);
     }
 
     @Bean
@@ -1047,8 +1072,9 @@ public class UseCaseConfig {
                                           SprintRepositoryPort sprintRepository,
                                           StoryRepositoryPort storyRepository,
                                           SprintViews views,
-                                          SprintSnapshots snapshots) {
-        return new CloseSprintService(sprints, sprintRepository, storyRepository, views, snapshots);
+                                          SprintSnapshots snapshots,
+                                          WorkspaceEvents workspaceEvents) {
+        return new CloseSprintService(sprints, sprintRepository, storyRepository, views, snapshots, workspaceEvents);
     }
 
     @Bean
@@ -1085,8 +1111,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    PlanStoryUseCase planStoryUseCase(StoryLookup stories, SprintLookup sprints, StoryRepositoryPort storyRepository) {
-        return new PlanStoryService(stories, sprints, storyRepository);
+    PlanStoryUseCase planStoryUseCase(StoryLookup stories, SprintLookup sprints, StoryRepositoryPort storyRepository, WorkspaceEvents workspaceEvents) {
+        return new PlanStoryService(stories, sprints, storyRepository, workspaceEvents);
     }
 
     @Bean

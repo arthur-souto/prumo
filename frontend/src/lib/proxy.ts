@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { backendFetch } from "./backend";
 import { readAccessToken } from "./cookies";
+import { ORIGIN_HEADER, validOrigin } from "./realtime/origin";
 
 function codeFor(status: number) {
   switch (status) {
@@ -25,6 +27,19 @@ function codeFor(status: number) {
   }
 }
 
+/**
+ * The browser tab's `X-Prumo-Session`, passed on to the backend so the live board can stamp the events of this change
+ * with it. Only this header is forwarded, and only when it is a UUID; outside a request (tests) there is none.
+ */
+async function origin(): Promise<Record<string, string>> {
+  try {
+    const value = validOrigin((await headers()).get(ORIGIN_HEADER));
+    return value ? { [ORIGIN_HEADER]: value } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function proxyToBackend(path: string, method: string, body?: unknown) {
   const token = await readAccessToken();
 
@@ -35,6 +50,7 @@ export async function proxyToBackend(path: string, method: string, body?: unknow
   const response = await backendFetch(path, {
     method,
     headers: {
+      ...(method === "GET" ? {} : await origin()),
       Authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
@@ -81,7 +97,7 @@ export async function proxyUpload(path: string, form: FormData) {
 
   const response = await backendFetch(path, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...(await origin()), Authorization: `Bearer ${token}` },
     body: form,
   }).catch(() => null);
 

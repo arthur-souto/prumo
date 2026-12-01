@@ -89,12 +89,17 @@ export type Sprint = {
 
 export type Column = { id: string; name: string; kind: ColumnKind; position: number };
 
+/** Where the live board's event log stood when the board was read; events of this epoch past `version` apply on top. */
+export type BoardSync = { epoch: string; version: number };
+
 export type Board = {
   keyPrefix: string;
   automationEnabled: boolean;
   consolidateStories: boolean;
   columns: Column[];
   stories: Story[];
+  /** Absent from responses that are not the full board, and from a backend without the live board. */
+  sync?: BoardSync | null;
 };
 
 export type Repository = {

@@ -42,7 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The real-time channel and presence over a real socket (random port, a plain HTTP client reading the stream) through
  * the real security chain, async dispatch included: a member gets the snapshot first, a stranger gets 404, the others
  * hear who joins, views and leaves, a removed member's stream closes right away, presence expires without heartbeats
- * or after a closed tab's grace, and every stream closes when the token that opened it expires.
+ * or after a closed tab's grace, and every stream closes when the token that opened it expires. A change on the board
+ * reaches the other members as a versioned event stamped with the tab it came from.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -327,6 +328,36 @@ class RealtimeIT {
         assertThat(send(owner, workspaceId, "{\"sessionId\":\"" + UUID.randomUUID() + "\",\"storyKey\":\"<script>\"}")).isEqualTo(400);
     }
 
+    @Test
+    void aNewStoryReachesTheOtherMembersWithTheNextVersionAndTheTabItCameFrom() throws Exception {
+        Account owner = account("Owner");
+        Account ana = account("Ana");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, ana, "MEMBER");
+        Connection anaStream = connect(ana, workspaceId, UUID.randomUUID());
+        anaStream.next(json, "presence.snapshot", Duration.ofSeconds(5));
+        JsonNode before = board(owner, workspaceId).get("sync");
+        UUID ownerTab = UUID.randomUUID();
+
+        HttpResponse<String> created = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/stories"))
+                .header("Authorization", "Bearer " + owner.token())
+                .header("Content-Type", "application/json")
+                .header(RequestOrigin.HEADER, ownerTab.toString())
+                .POST(HttpRequest.BodyPublishers.ofString("{\"title\":\"Live\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+
+        JsonNode event = anaStream.next(json, "story.created", Duration.ofSeconds(5));
+        assertThat(event).isNotNull();
+        assertThat(event.get("epoch").asString()).isEqualTo(before.get("epoch").asString());
+        assertThat(event.get("version").asLong()).isEqualTo(before.get("version").asLong() + 1);
+        assertThat(event.get("origin").asString()).isEqualTo(ownerTab.toString());
+        assertThat(event.get("actor").get("userId").asString()).isEqualTo(owner.id().toString());
+        assertThat(event.get("actor").get("source").asString()).isEqualTo("USER");
+        assertThat(event.get("payload").get("key").asString()).isEqualTo(json.readTree(created.body()).get("key").asString());
+        assertThat(event.toString()).doesNotContain("@test.dev");
+        assertThat(board(owner, workspaceId).get("sync").get("version").asLong()).isEqualTo(event.get("version").asLong());
+    }
+
     private int heartbeat(Account account, UUID workspaceId, UUID tab, String storyKey) throws Exception {
         return send(account, workspaceId, "{\"sessionId\":\"" + tab + "\",\"storyKey\":" + (storyKey == null ? "null" : "\"" + storyKey + "\"") + "}");
     }
@@ -336,6 +367,13 @@ class RealtimeIT {
                 .header("Authorization", "Bearer " + account.token())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private JsonNode board(Account account, UUID workspaceId) throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/board"))
+                .header("Authorization", "Bearer " + account.token()).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        return json.readTree(response.body());
     }
 
     private Connection connect(Account account, UUID workspaceId, UUID sessionId) throws Exception {

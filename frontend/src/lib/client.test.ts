@@ -61,3 +61,25 @@ describe("sendJson", () => {
     window.removeEventListener(PERMISSION_DENIED_EVENT, listener);
   });
 });
+
+describe("the tab's id on changes", () => {
+  it("goes with every change while a workspace channel is open, and not otherwise", async () => {
+    const { setOriginSession } = await import("./realtime/origin");
+    const { uploadFile } = await import("./client");
+    const fetch = mockFetch([
+      { method: "POST", path: "/api/things", status: 201, body: {} },
+      { method: "POST", path: "/api/files", status: 201, body: {} },
+      { method: "DELETE", path: "/api/things/1", status: 204 },
+    ]);
+
+    setOriginSession("0b8f8a52-55f2-4b2c-9a4b-6a0f3c7d1e21");
+    await sendJson("/api/things", "POST", { name: "x" });
+    await uploadFile("/api/files", new Blob(["x"]));
+    setOriginSession(null);
+    await sendJson("/api/things/1", "DELETE");
+
+    expect(fetch.mock.calls[0][1]?.headers).toEqual({ "X-Prumo-Session": "0b8f8a52-55f2-4b2c-9a4b-6a0f3c7d1e21", "Content-Type": "application/json" });
+    expect(fetch.mock.calls[1][1]?.headers).toEqual({ "X-Prumo-Session": "0b8f8a52-55f2-4b2c-9a4b-6a0f3c7d1e21" });
+    expect(fetch.mock.calls[2][1]?.headers).toBeUndefined();
+  });
+});

@@ -99,7 +99,8 @@ class PullRequestSyncerTest {
                 boardRepository,
                 repositoryPort,
                 workspaceRepository,
-                Clock.fixed(now, ZoneOffset.UTC)
+                Clock.fixed(now, ZoneOffset.UTC),
+                TestEvents.silent()
         );
         lenient().when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(connectionRepository.findByUserId(userId))

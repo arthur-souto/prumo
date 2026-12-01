@@ -28,6 +28,7 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
     private final GithubTokens tokens;
     private final GithubPort github;
     private final ActivityLog activity;
+    private final WorkspaceEvents events;
 
     public CreateSubtaskService(StoryLookup stories,
                                 SubtaskLookup lookup,
@@ -37,7 +38,8 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
                                 ConnectedRepositoryPort repositoryPort,
                                 GithubTokens tokens,
                                 GithubPort github,
-                                ActivityLog activity) {
+                                ActivityLog activity,
+                                WorkspaceEvents events) {
         this.activity = activity;
         this.stories = stories;
         this.lookup = lookup;
@@ -47,6 +49,7 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
         this.repositoryPort = repositoryPort;
         this.tokens = tokens;
         this.github = github;
+        this.events = events;
     }
 
     @Override
@@ -99,6 +102,9 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
         activity.record(saved.getWorkspaceId(), story.getId(), saved.getKey(), Actor.user(command.userId()),
                 ActivityType.SUBTASK_ADDED, null, saved.getTitle());
 
-        return lookup.view(saved, story);
+        SubtaskView view = lookup.view(saved, story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).subtaskCreated(saved).publish();
+
+        return view;
     }
 }

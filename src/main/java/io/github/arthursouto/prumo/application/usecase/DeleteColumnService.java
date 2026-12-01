@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.DeleteColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.DeleteColumnCommand;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.domain.model.board.Board;
 import io.github.arthursouto.prumo.domain.model.board.BoardColumn;
 import io.github.arthursouto.prumo.domain.model.board.Rank;
@@ -17,15 +18,18 @@ public class DeleteColumnService implements DeleteColumnUseCase {
     private final BoardProvisioner boards;
     private final BoardRepositoryPort boardRepository;
     private final StoryRepositoryPort storyRepository;
+    private final WorkspaceEvents events;
 
     public DeleteColumnService(WorkspaceAccess access,
                                BoardProvisioner boards,
                                BoardRepositoryPort boardRepository,
-                               StoryRepositoryPort storyRepository) {
+                               StoryRepositoryPort storyRepository,
+                               WorkspaceEvents events) {
         this.access = access;
         this.boards = boards;
         this.boardRepository = boardRepository;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -40,6 +44,7 @@ public class DeleteColumnService implements DeleteColumnUseCase {
 
         boardRepository.deleteColumn(removed.getId());
         boardRepository.save(board);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).boardChanged(BoardPayloads.COLUMNS).publish();
     }
 
     private void relocate(List<UserStory> stories, java.util.UUID destinationId) {

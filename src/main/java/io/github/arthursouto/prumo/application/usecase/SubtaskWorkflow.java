@@ -32,7 +32,7 @@ public class SubtaskWorkflow {
      * leaves every subtask DONE. Nothing re-opens the story later: a manual move by the user stands. The actor is
      * recorded on the subtask, on the story it finishes and in the history.
      */
-    public Subtask changeStatus(Board board, Subtask subtask, SubtaskStatus status, Actor actor) {
+    public Subtask changeStatus(Board board, Subtask subtask, SubtaskStatus status, Actor actor, WorkspaceEvents.Batch events) {
         SubtaskStatus before = subtask.getStatus();
 
         if (!subtask.changeStatus(status, actor.source())) {
@@ -42,33 +42,38 @@ public class SubtaskWorkflow {
         Subtask saved = subtaskRepository.save(subtask);
         activity.record(saved.getWorkspaceId(), saved.getStoryId(), saved.getKey(), actor,
                 ActivityType.SUBTASK_STATUS_CHANGED, before.name(), status.name());
+        events.subtaskUpdated(saved, List.of("status"));
 
         if (status == SubtaskStatus.DONE && board.isConsolidateStories()) {
-            consolidate(board, saved.getStoryId(), actor);
+            consolidate(board, saved.getStoryId(), actor, events);
         }
 
         return saved;
     }
 
-    public void moveStory(Board board, UserStory story, ColumnKind target, Actor actor) {
+    /** Puts the story at the bottom of the column of that kind; the move goes into {@code events}. */
+    public void moveStory(Board board, UserStory story, ColumnKind target, Actor actor, WorkspaceEvents.Batch events) {
         board.ofKind(target)
                 .filter(column -> !column.getId().equals(story.getColumnId()))
                 .ifPresent(column -> {
                     String from = board.find(story.getColumnId()).map(BoardColumn::getName).orElse(null);
                     List<UserStory> inColumn = storyRepository.findAllByColumnId(column.getId());
-                    String last = inColumn.isEmpty() ? null : inColumn.get(inColumn.size() - 1).getRank();
+                    UserStory above = inColumn.isEmpty() ? null : inColumn.get(inColumn.size() - 1);
+                    String last = above == null ? null : above.getRank();
+                    UUID fromColumn = story.getColumnId();
 
                     story.moveTo(column.getId(), Rank.between(last, null), actor.source());
                     storyRepository.save(story);
                     activity.record(story.getWorkspaceId(), story.getId(), actor, ActivityType.STORY_MOVED, from, column.getName());
+                    events.storyMoved(story, fromColumn, above == null ? null : above.getId());
                 });
     }
 
-    private void consolidate(Board board, UUID storyId, Actor actor) {
+    private void consolidate(Board board, UUID storyId, Actor actor, WorkspaceEvents.Batch events) {
         if (!Subtask.allDone(subtaskRepository.findAllByStoryId(storyId))) {
             return;
         }
 
-        storyRepository.findById(storyId).ifPresent(story -> moveStory(board, story, ColumnKind.DONE, actor));
+        storyRepository.findById(storyId).ifPresent(story -> moveStory(board, story, ColumnKind.DONE, actor, events));
     }
 }
