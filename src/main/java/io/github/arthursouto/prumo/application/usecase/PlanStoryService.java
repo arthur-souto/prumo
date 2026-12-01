@@ -8,16 +8,20 @@ import io.github.arthursouto.prumo.domain.model.sprint.Sprint;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
+import java.util.List;
+
 public class PlanStoryService implements PlanStoryUseCase {
 
     private final StoryLookup stories;
     private final SprintLookup sprints;
     private final StoryRepositoryPort storyRepository;
+    private final WorkspaceEvents events;
 
-    public PlanStoryService(StoryLookup stories, SprintLookup sprints, StoryRepositoryPort storyRepository) {
+    public PlanStoryService(StoryLookup stories, SprintLookup sprints, StoryRepositoryPort storyRepository, WorkspaceEvents events) {
         this.stories = stories;
         this.sprints = sprints;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -34,6 +38,9 @@ public class PlanStoryService implements PlanStoryUseCase {
 
         story.planInto(command.sprintId());
 
-        return storyRepository.save(story);
+        UserStory saved = storyRepository.save(story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyUpdated(saved, List.of("sprint")).publish();
+
+        return saved;
     }
 }

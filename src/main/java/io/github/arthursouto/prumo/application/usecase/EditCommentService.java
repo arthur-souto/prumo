@@ -11,11 +11,13 @@ public class EditCommentService implements EditCommentUseCase {
     private final CommentAccess comments;
     private final CommentRepositoryPort commentRepository;
     private final CommentAuthors authors;
+    private final WorkspaceEvents events;
 
-    public EditCommentService(CommentAccess comments, CommentRepositoryPort commentRepository, CommentAuthors authors) {
+    public EditCommentService(CommentAccess comments, CommentRepositoryPort commentRepository, CommentAuthors authors, WorkspaceEvents events) {
         this.comments = comments;
         this.commentRepository = commentRepository;
         this.authors = authors;
+        this.events = events;
     }
 
     @Override
@@ -26,6 +28,9 @@ public class EditCommentService implements EditCommentUseCase {
             return authors.view(comment);
         }
 
-        return authors.view(commentRepository.save(comment));
+        CommentView view = authors.view(commentRepository.save(comment));
+        events.batch(command.workspaceId(), Actor.user(command.userId())).commentUpdated(view).publish();
+
+        return view;
     }
 }

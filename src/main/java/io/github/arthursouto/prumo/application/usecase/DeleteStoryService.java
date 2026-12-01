@@ -18,15 +18,18 @@ public class DeleteStoryService implements DeleteStoryUseCase {
     private final StoryRepositoryPort storyRepository;
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
+    private final WorkspaceEvents events;
 
     public DeleteStoryService(StoryLookup stories,
                               StoryRepositoryPort storyRepository,
                               EvidenceRepositoryPort evidenceRepository,
-                              EvidenceStoragePort storage) {
+                              EvidenceStoragePort storage,
+                              WorkspaceEvents events) {
         this.stories = stories;
         this.storyRepository = storyRepository;
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
+        this.events = events;
     }
 
     @Override
@@ -36,5 +39,6 @@ public class DeleteStoryService implements DeleteStoryUseCase {
 
         storyRepository.deleteById(story.getId());
         evidences.forEach(evidence -> storage.delete(evidence.getStorageKey()));
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyDeleted(story).publish();
     }
 }

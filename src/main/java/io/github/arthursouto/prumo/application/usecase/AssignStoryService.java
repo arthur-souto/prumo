@@ -8,6 +8,7 @@ import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -17,12 +18,14 @@ public class AssignStoryService implements AssignStoryUseCase {
     private final WorkspaceAccess access;
     private final StoryRepositoryPort storyRepository;
     private final ActivityLog activity;
+    private final WorkspaceEvents events;
 
-    public AssignStoryService(StoryLookup stories, WorkspaceAccess access, StoryRepositoryPort storyRepository, ActivityLog activity) {
+    public AssignStoryService(StoryLookup stories, WorkspaceAccess access, StoryRepositoryPort storyRepository, ActivityLog activity, WorkspaceEvents events) {
         this.activity = activity;
         this.stories = stories;
         this.access = access;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -45,6 +48,10 @@ public class AssignStoryService implements AssignStoryUseCase {
             activity.record(saved.getWorkspaceId(), saved.getId(), Actor.user(command.userId()), ActivityType.STORY_ASSIGNED,
                     before == null ? null : before.toString(), saved.getAssigneeId() == null ? null : saved.getAssigneeId().toString());
         }
+
+        events.batch(saved.getWorkspaceId(), Actor.user(command.userId()))
+                .storyUpdated(saved, Objects.equals(before, saved.getAssigneeId()) ? List.of() : List.of("assignee"))
+                .publish();
 
         return saved;
     }

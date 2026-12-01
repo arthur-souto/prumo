@@ -15,11 +15,13 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.function.Predicate;
 
 /**
@@ -35,6 +37,12 @@ import java.util.function.Predicate;
  * workspaces) or {@code maxStreamsPerWorkspace}, the oldest stream is closed to make room. A stream that fails to
  * receive is dropped; its browser reconnects and gets a fresh snapshot.</p>
  *
+ * <p>Messages are written by a {@code delivery} executor, not by the thread that publishes them: each stream has its own
+ * queue, written in order by at most one task at a time, so a slow client never holds up the request that published
+ * nor the other streams. A stream with more than {@code maxQueued} messages waiting is closed; its browser reconnects
+ * and resynchronises. Enqueueing happens in the caller's order, which is what lets {@link InMemoryWorkspaceEventLog}
+ * deliver a workspace's events in version order.</p>
+ *
  * <p>When the last stream of a browser tab closes, for whatever reason, {@link TabListener#closed} is told, so the
  * tab's presence can go away after a short grace. A stream replaced by a reconnect of the same tab does not count.</p>
  */
@@ -47,16 +55,26 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
     private final int maxStreamsPerUser;
     private final int maxStreamsPerWorkspace;
     private final TabListener tabListener;
+    private final Executor delivery;
+    private final int maxQueued;
     /** Oldest first. Guarded by {@code this}; emitters are always called outside the lock. */
     private final Map<UUID, Stream> streams = new LinkedHashMap<>();
 
+    /** Writes on the calling thread, with no queue limit to speak of: for tests. */
     public SseEmitterRegistry(JsonMapper jsonMapper, Clock clock, int maxStreamsPerUser, int maxStreamsPerWorkspace,
                               TabListener tabListener) {
+        this(jsonMapper, clock, maxStreamsPerUser, maxStreamsPerWorkspace, tabListener, Runnable::run, Integer.MAX_VALUE);
+    }
+
+    public SseEmitterRegistry(JsonMapper jsonMapper, Clock clock, int maxStreamsPerUser, int maxStreamsPerWorkspace,
+                              TabListener tabListener, Executor delivery, int maxQueued) {
         this.jsonMapper = jsonMapper;
         this.clock = clock;
         this.maxStreamsPerUser = maxStreamsPerUser;
         this.maxStreamsPerWorkspace = maxStreamsPerWorkspace;
         this.tabListener = tabListener;
+        this.delivery = delivery;
+        this.maxQueued = maxQueued;
     }
 
     /** Told when a browser tab has no stream left in a workspace. */
@@ -66,13 +84,23 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
         void closed(UUID workspaceId, UUID userId, UUID sessionId);
     }
 
-    private record Stream(UUID id, UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter) {
+    private record Stream(UUID id, UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter, Outbox outbox) {
     }
+
+    /** A stream's messages waiting to be written; {@code null} data is a keep-alive comment. Guarded by itself. */
+    private static final class Outbox {
+
+        private final ArrayDeque<String> queue = new ArrayDeque<>();
+        private boolean writing;
+        private boolean closed;
+    }
+
+    private static final String KEEP_ALIVE = new String("keep-alive");
 
     @Override
     public RealtimeStream open(UUID workspaceId, UUID userId, UUID sessionId, Instant expiresAt) {
         long timeout = Math.max(1, Duration.between(clock.instant(), expiresAt).toMillis());
-        Stream stream = new Stream(UUID.randomUUID(), workspaceId, userId, sessionId, new SseEmitter(timeout));
+        Stream stream = new Stream(UUID.randomUUID(), workspaceId, userId, sessionId, new SseEmitter(timeout), new Outbox());
         stream.emitter().onTimeout(stream.emitter()::complete);
         stream.emitter().onCompletion(() -> ended(stream));
         stream.emitter().onError(error -> ended(stream));
@@ -139,11 +167,17 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
     @Scheduled(fixedDelayString = "${app.realtime.keep-alive-interval:15s}", initialDelayString = "${app.realtime.keep-alive-interval:15s}")
     public void keepAlive() {
         for (Stream stream : select(stream -> true)) {
-            try {
-                stream.emitter().send(SseEmitter.event().comment("keep-alive"));
-            } catch (IOException | IllegalStateException exception) {
-                fail(stream, exception);
-            }
+            enqueue(stream, KEEP_ALIVE);
+        }
+    }
+
+    /**
+     * Queues an already serialized message on every stream of the workspace, in the order of the calls: the event log
+     * calls it while holding the workspace's lock, so the streams get its events in version order.
+     */
+    void deliverSerialized(UUID workspaceId, String json) {
+        for (Stream stream : select(stream -> stream.workspaceId().equals(workspaceId))) {
+            enqueue(stream, json);
         }
     }
 
@@ -163,10 +197,58 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
         }
         String json = jsonMapper.writeValueAsString(message);
         for (Stream stream : targets) {
+            enqueue(stream, json);
+        }
+    }
+
+    private void enqueue(Stream stream, String data) {
+        boolean start;
+        synchronized (stream.outbox()) {
+            Outbox outbox = stream.outbox();
+            if (outbox.closed) {
+                return;
+            }
+            if (outbox.queue.size() >= maxQueued) {
+                outbox.closed = true;
+                outbox.queue.clear();
+                start = false;
+            } else {
+                outbox.queue.add(data);
+                start = !outbox.writing;
+                outbox.writing = true;
+            }
+        }
+        if (start) {
+            delivery.execute(() -> write(stream));
+        } else if (stream.outbox().closed) {
+            fail(stream, new IllegalStateException("more than " + maxQueued + " messages waiting"));
+        }
+    }
+
+    /** Writes the stream's queue until it is empty; only one of these runs per stream at a time. */
+    private void write(Stream stream) {
+        Outbox outbox = stream.outbox();
+        while (true) {
+            String next;
+            synchronized (outbox) {
+                next = outbox.closed ? null : outbox.queue.poll();
+                if (next == null) {
+                    outbox.writing = false;
+                    return;
+                }
+            }
             try {
-                stream.emitter().send(SseEmitter.event().data(json, MediaType.APPLICATION_JSON));
+                stream.emitter().send(next == KEEP_ALIVE
+                        ? SseEmitter.event().comment(KEEP_ALIVE)
+                        : SseEmitter.event().data(next, MediaType.APPLICATION_JSON));
             } catch (IOException | IllegalStateException exception) {
+                synchronized (outbox) {
+                    outbox.closed = true;
+                    outbox.queue.clear();
+                    outbox.writing = false;
+                }
                 fail(stream, exception);
+                return;
             }
         }
     }

@@ -101,6 +101,14 @@ app:
     keep-alive-interval: ${PRUMO_REALTIME_KEEP_ALIVE_INTERVAL:15s}
     sweeper:
       enabled: ${PRUMO_REALTIME_SWEEPER_ENABLED:true}
+    events:
+      buffer-size: ${PRUMO_REALTIME_EVENTS_BUFFER_SIZE:1000}
+      max-buffer-chars: ${PRUMO_REALTIME_EVENTS_MAX_BUFFER_CHARS:1000000}
+      retention: ${PRUMO_REALTIME_EVENTS_RETENTION:10m}
+      max-replay: ${PRUMO_REALTIME_EVENTS_MAX_REPLAY:200}
+      max-event-chars: ${PRUMO_REALTIME_EVENTS_MAX_EVENT_CHARS:32768}
+      max-queued-per-stream: ${PRUMO_REALTIME_EVENTS_MAX_QUEUED_PER_STREAM:500}
+      prune-interval: ${PRUMO_REALTIME_EVENTS_PRUNE_INTERVAL:1m}
 
 server:
   # Local only by default. The front end reaches the backend from the same machine; use 0.0.0.0 only if something else must.

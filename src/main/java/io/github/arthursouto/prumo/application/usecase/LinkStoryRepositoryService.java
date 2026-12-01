@@ -8,18 +8,23 @@ import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
+import java.util.List;
+
 public class LinkStoryRepositoryService implements LinkStoryRepositoryUseCase {
 
     private final StoryLookup stories;
     private final StoryRepositoryPort storyRepository;
     private final ConnectedRepositoryPort repositoryPort;
+    private final WorkspaceEvents events;
 
     public LinkStoryRepositoryService(StoryLookup stories,
                                       StoryRepositoryPort storyRepository,
-                                      ConnectedRepositoryPort repositoryPort) {
+                                      ConnectedRepositoryPort repositoryPort,
+                                      WorkspaceEvents events) {
         this.stories = stories;
         this.storyRepository = storyRepository;
         this.repositoryPort = repositoryPort;
+        this.events = events;
     }
 
     @Override
@@ -35,6 +40,9 @@ public class LinkStoryRepositoryService implements LinkStoryRepositoryUseCase {
             story.linkRepository(command.repositoryId());
         }
 
-        return storyRepository.save(story);
+        UserStory saved = storyRepository.save(story);
+        events.batch(command.workspaceId(), Actor.user(command.userId())).storyUpdated(saved, List.of("repository")).publish();
+
+        return saved;
     }
 }

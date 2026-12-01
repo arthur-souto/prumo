@@ -51,6 +51,7 @@ public class PullRequestSyncer {
     private final ConnectedRepositoryPort repositoryPort;
     private final WorkspaceRepositoryPort workspaceRepository;
     private final Clock clock;
+    private final WorkspaceEvents events;
 
     public PullRequestSyncer(GithubConnectionRepositoryPort connectionRepository,
                              TokenCipherPort cipher,
@@ -61,7 +62,8 @@ public class PullRequestSyncer {
                              BoardRepositoryPort boardRepository,
                              ConnectedRepositoryPort repositoryPort,
                              WorkspaceRepositoryPort workspaceRepository,
-                             Clock clock) {
+                             Clock clock,
+                             WorkspaceEvents events) {
         this.connectionRepository = connectionRepository;
         this.cipher = cipher;
         this.github = github;
@@ -72,6 +74,7 @@ public class PullRequestSyncer {
         this.repositoryPort = repositoryPort;
         this.workspaceRepository = workspaceRepository;
         this.clock = clock;
+        this.events = events;
     }
 
     public void sync(ConnectedRepository repository) {
@@ -105,14 +108,17 @@ public class PullRequestSyncer {
             return;
         }
 
+        WorkspaceEvents.Batch batch = events.batch(repository.getWorkspaceId(), Actor.GITHUB);
+
         if (!page.notModified()) {
             Board board = boardRepository.findByWorkspaceId(repository.getWorkspaceId()).orElse(null);
 
-            page.items().forEach(remote -> apply(repository, board, remote));
+            page.items().forEach(remote -> apply(repository, board, remote, batch));
         }
 
         repository.markSynced(clock.instant(), page.notModified() ? repository.getEtag() : page.etag());
         repositoryPort.save(repository);
+        batch.publish();
     }
 
     private void fail(ConnectedRepository repository, String code) {
@@ -124,7 +130,7 @@ public class PullRequestSyncer {
      * A key in the branch or title may name a subtask or a story. A subtask hit puts the pull request on the
      * subtask (and so on its story); a story hit alone keeps it on the story, as before.
      */
-    private void apply(ConnectedRepository repository, Board board, RemotePullRequest remote) {
+    private void apply(ConnectedRepository repository, Board board, RemotePullRequest remote, WorkspaceEvents.Batch events) {
         Set<String> keys = StoryKeys.extract(remote.branch(), remote.title());
 
         if (keys.isEmpty()) {
@@ -170,16 +176,24 @@ public class PullRequestSyncer {
                             remote.updatedAt()
                     ));
 
-            storyRepository.savePullRequest(subtasks.isEmpty() ? tracked : tracked.forSubtask(subtasks.get(0).getId()));
+            PullRequest saved = subtasks.isEmpty() ? tracked : tracked.forSubtask(subtasks.get(0).getId());
+            storyRepository.savePullRequest(saved);
+
+            if (!existing.map(saved::equals).orElse(false)) {
+                events.storyUpdated(story, List.of("pullRequests"));
+                if (!subtasks.isEmpty()) {
+                    events.subtaskUpdated(subtasks.get(0), List.of("pullRequests"));
+                }
+            }
 
             if (!changed || board == null || !board.isAutomationEnabled()) {
                 continue;
             }
 
             if (subtasks.isEmpty()) {
-                automate(board, story, remote.state());
+                automate(board, story, remote.state(), events);
             } else {
-                subtasks.forEach(subtask -> automate(board, subtask, remote.state()));
+                subtasks.forEach(subtask -> automate(board, subtask, remote.state(), events));
             }
         }
     }
@@ -189,31 +203,31 @@ public class PullRequestSyncer {
      * in progress, but only when it is in review and no other pull request of the subtask is still open: a closed
      * attempt must not undo a subtask that is finished, nor one whose other pull request is still being reviewed.
      */
-    private void automate(Board board, Subtask subtask, PullRequestState state) {
+    private void automate(Board board, Subtask subtask, PullRequestState state, WorkspaceEvents.Batch events) {
         switch (state) {
-            case OPEN -> workflow.changeStatus(board, subtask, SubtaskStatus.IN_REVIEW, Actor.GITHUB);
-            case MERGED -> workflow.changeStatus(board, subtask, SubtaskStatus.DONE, Actor.GITHUB);
+            case OPEN -> workflow.changeStatus(board, subtask, SubtaskStatus.IN_REVIEW, Actor.GITHUB, events);
+            case MERGED -> workflow.changeStatus(board, subtask, SubtaskStatus.DONE, Actor.GITHUB, events);
             case CLOSED -> {
                 if (subtask.getStatus() == SubtaskStatus.IN_REVIEW
                         && !anyOpen(storyRepository.findPullRequestsBySubtaskId(subtask.getId()))) {
-                    workflow.changeStatus(board, subtask, SubtaskStatus.IN_PROGRESS, Actor.GITHUB);
+                    workflow.changeStatus(board, subtask, SubtaskStatus.IN_PROGRESS, Actor.GITHUB, events);
                 }
             }
         }
     }
 
     /** The same rule for a story that no subtask took part in: the card moves between the review and progress columns. */
-    private void automate(Board board, UserStory story, PullRequestState state) {
+    private void automate(Board board, UserStory story, PullRequestState state, WorkspaceEvents.Batch events) {
         switch (state) {
-            case OPEN -> workflow.moveStory(board, story, ColumnKind.IN_REVIEW, Actor.GITHUB);
-            case MERGED -> workflow.moveStory(board, story, ColumnKind.DONE, Actor.GITHUB);
+            case OPEN -> workflow.moveStory(board, story, ColumnKind.IN_REVIEW, Actor.GITHUB, events);
+            case MERGED -> workflow.moveStory(board, story, ColumnKind.DONE, Actor.GITHUB, events);
             case CLOSED -> {
                 boolean inReview = board.ofKind(ColumnKind.IN_REVIEW)
                         .map(column -> column.getId().equals(story.getColumnId()))
                         .orElse(false);
 
                 if (inReview && !anyOpen(storyRepository.findPullRequestsOfStoryWithoutSubtask(story.getId()))) {
-                    workflow.moveStory(board, story, ColumnKind.IN_PROGRESS, Actor.GITHUB);
+                    workflow.moveStory(board, story, ColumnKind.IN_PROGRESS, Actor.GITHUB, events);
                 }
             }
         }

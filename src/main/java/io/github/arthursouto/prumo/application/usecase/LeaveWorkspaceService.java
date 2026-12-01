@@ -11,11 +11,13 @@ public class LeaveWorkspaceService implements LeaveWorkspaceUseCase {
     private final WorkspaceAccess access;
     private final WorkspaceRepositoryPort workspaceRepository;
     private final Presences presences;
+    private final WorkspaceEvents events;
 
-    public LeaveWorkspaceService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, Presences presences) {
+    public LeaveWorkspaceService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, Presences presences, WorkspaceEvents events) {
         this.access = access;
         this.workspaceRepository = workspaceRepository;
         this.presences = presences;
+        this.events = events;
     }
 
     @Override
@@ -23,6 +25,6 @@ public class LeaveWorkspaceService implements LeaveWorkspaceUseCase {
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember left = workspace.leave(command.userId());
 
-        MemberDeparture.record(workspaceRepository, presences, workspace.getId(), left.getUserId(), command.userId());
+        MemberDeparture.record(workspaceRepository, presences, events, workspace.getId(), left.getUserId(), command.userId());
     }
 }

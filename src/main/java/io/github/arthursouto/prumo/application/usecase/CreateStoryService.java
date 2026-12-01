@@ -23,17 +23,20 @@ public class CreateStoryService implements CreateStoryUseCase {
     private final BoardRepositoryPort boardRepository;
     private final StoryRepositoryPort storyRepository;
     private final ActivityLog activity;
+    private final WorkspaceEvents events;
 
     public CreateStoryService(WorkspaceAccess access,
                               BoardProvisioner boards,
                               BoardRepositoryPort boardRepository,
                               StoryRepositoryPort storyRepository,
-                              ActivityLog activity) {
+                              ActivityLog activity,
+                              WorkspaceEvents events) {
         this.activity = activity;
         this.access = access;
         this.boards = boards;
         this.boardRepository = boardRepository;
         this.storyRepository = storyRepository;
+        this.events = events;
     }
 
     @Override
@@ -62,6 +65,8 @@ public class CreateStoryService implements CreateStoryUseCase {
         ));
 
         activity.record(workspace.getId(), created.getId(), Actor.user(command.userId()), ActivityType.STORY_CREATED, null, created.getTitle());
+
+        events.batch(workspace.getId(), Actor.user(command.userId())).storyCreated(created).publish();
 
         return created;
     }
