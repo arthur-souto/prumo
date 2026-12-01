@@ -1,20 +1,28 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.prumo.application.port.in.CreateInviteUseCase;
+import io.github.arthursouto.prumo.application.port.in.LeaveWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceMemberUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.CreateInviteCommand;
+import io.github.arthursouto.prumo.application.port.in.command.LeaveWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ListInvitesQuery;
+import io.github.arthursouto.prumo.application.port.in.command.ListWorkspaceMembersQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ReissueInviteCommand;
+import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceMemberCommand;
 import io.github.arthursouto.prumo.application.port.in.command.RevokeInviteCommand;
 import io.github.arthursouto.prumo.application.port.in.result.InviteView;
 import io.github.arthursouto.prumo.application.port.in.result.IssuedInvite;
+import io.github.arthursouto.prumo.application.port.in.result.MemberView;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.workspace.InviteState;
+import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +68,12 @@ class MemberControllerTest {
     @Mock
     private RevokeInviteUseCase revokeInvite;
 
+    @Mock
+    private RemoveWorkspaceMemberUseCase removeMember;
+
+    @Mock
+    private LeaveWorkspaceUseCase leaveWorkspace;
+
     private MockMvc mockMvc;
     private final UUID userId = UUID.randomUUID();
     private final UUID workspaceId = UUID.randomUUID();
@@ -69,7 +83,7 @@ class MemberControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new MemberController(listMembers, createInvite, listInvites, reissueInvite, revokeInvite))
+                .standaloneSetup(new MemberController(listMembers, createInvite, listInvites, reissueInvite, revokeInvite, removeMember, leaveWorkspace))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -159,5 +173,72 @@ class MemberControllerTest {
 
         mockMvc.perform(delete(invites() + "/" + view.id()).principal(principal())).andExpect(status().isConflict());
         mockMvc.perform(get(invites()).principal(principal())).andExpect(status().isForbidden());
+    }
+
+    private String members() {
+        return "/api/v1/workspaces/" + workspaceId + "/members";
+    }
+
+    @Test
+    void listShowsTheEmailAndTheJoinDate() throws Exception {
+        MemberView ada = new MemberView(userId, "Ada", null, WorkspaceRole.ADMIN, "ada@example.com", Instant.parse("2026-11-20T10:00:00Z"));
+        when(listMembers.execute(new ListWorkspaceMembersQuery(userId, workspaceId))).thenReturn(List.of(ada));
+
+        mockMvc.perform(get(members()).principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(userId.toString()))
+                .andExpect(jsonPath("$[0].role").value("ADMIN"))
+                .andExpect(jsonPath("$[0].email").value("ada@example.com"))
+                .andExpect(jsonPath("$[0].joinedAt").value("2026-11-20T10:00:00Z"));
+    }
+
+    @Test
+    void removeAndLeaveAnswerNoContent() throws Exception {
+        UUID memberId = UUID.randomUUID();
+
+        mockMvc.perform(delete(members() + "/" + memberId).principal(principal())).andExpect(status().isNoContent());
+        mockMvc.perform(delete(members() + "/me").principal(principal())).andExpect(status().isNoContent());
+
+        verify(removeMember).execute(new RemoveWorkspaceMemberCommand(userId, workspaceId, memberId));
+        verify(leaveWorkspace).execute(new LeaveWorkspaceCommand(userId, workspaceId));
+    }
+
+    @Test
+    void removeMapsTheRulesToStatusCodesWithAStableCode() throws Exception {
+        UUID memberId = UUID.randomUUID();
+        doThrow(new ForbiddenException("Only owners and admins can remove members"))
+                .doThrow(new ForbiddenException(Workspace.OWNER_PROTECTED, "The owner of the workspace cannot be removed"))
+                .doThrow(new ResourceNotFoundException("Member not found"))
+                .doThrow(new ConflictException(Workspace.LAST_ADMIN, "The workspace needs at least one owner or admin"))
+                .when(removeMember).execute(new RemoveWorkspaceMemberCommand(userId, workspaceId, memberId));
+
+        mockMvc.perform(delete(members() + "/" + memberId).principal(principal()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").doesNotExist());
+        mockMvc.perform(delete(members() + "/" + memberId).principal(principal()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OWNER_PROTECTED"));
+        mockMvc.perform(delete(members() + "/" + memberId).principal(principal())).andExpect(status().isNotFound());
+        mockMvc.perform(delete(members() + "/" + memberId).principal(principal()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LAST_ADMIN"));
+    }
+
+    @Test
+    void leavingAsTheOwnerIsAConflictThatSaysWhy() throws Exception {
+        doThrow(new ConflictException(Workspace.OWNER_CANNOT_LEAVE, "The owner cannot leave the workspace"))
+                .when(leaveWorkspace).execute(new LeaveWorkspaceCommand(userId, workspaceId));
+
+        mockMvc.perform(delete(members() + "/me").principal(principal()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWNER_CANNOT_LEAVE"))
+                .andExpect(jsonPath("$.detail").value("The owner cannot leave the workspace"));
+    }
+
+    @Test
+    void anIdThatIsNotAUuidIsABadRequest() throws Exception {
+        mockMvc.perform(delete(members() + "/not-a-uuid").principal(principal())).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(removeMember);
     }
 }

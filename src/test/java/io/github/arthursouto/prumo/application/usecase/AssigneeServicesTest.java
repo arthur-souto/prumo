@@ -84,7 +84,7 @@ class AssigneeServicesTest {
     }
 
     @Test
-    void listsMembersWithTheirProfile() {
+    void listsMembersWithTheirProfileEmailAndJoinDate() {
         User owner = User.registerExternal("Ada", "ada@example.com", "https://img/ada.png");
         when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
         when(userRepository.findById(memberId)).thenReturn(Optional.empty());
@@ -95,6 +95,9 @@ class AssigneeServicesTest {
         assertThat(members).hasSize(1);
         assertThat(members.get(0).name()).isEqualTo("Ada");
         assertThat(members.get(0).avatarUrl()).isEqualTo("https://img/ada.png");
+        assertThat(members.get(0).email()).isEqualTo("ada@example.com");
+        assertThat(members.get(0).joinedAt()).isEqualTo(workspace.getMembers().stream()
+                .filter(member -> member.getUserId().equals(ownerId)).findFirst().orElseThrow().getCreatedAt());
     }
 
     @Test

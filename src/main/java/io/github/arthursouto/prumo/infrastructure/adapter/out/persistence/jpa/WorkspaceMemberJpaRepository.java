@@ -2,6 +2,9 @@ package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa;
 
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceMemberEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -14,4 +17,8 @@ public interface WorkspaceMemberJpaRepository extends JpaRepository<WorkspaceMem
     List<WorkspaceMemberEntity> findByWorkspaceId(UUID workspaceId);
 
     List<WorkspaceMemberEntity> findByWorkspaceIdIn(Collection<UUID> workspaceIds);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from WorkspaceMemberEntity m where m.workspaceId = :workspaceId and m.userId = :userId")
+    int deleteByWorkspaceIdAndUserId(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId);
 }

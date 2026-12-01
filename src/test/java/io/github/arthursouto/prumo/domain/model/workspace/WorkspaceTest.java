@@ -2,9 +2,13 @@ package io.github.arthursouto.prumo.domain.model.workspace;
 
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
+import io.github.arthursouto.prumo.domain.exceptions.DomainException;
+import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,5 +103,113 @@ class WorkspaceTest {
         Workspace workspace = Workspace.create("Acme", "acme", null, UUID.randomUUID());
 
         assertThatThrownBy(() -> workspace.getMembers().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    private static final Instant JOINED = Instant.parse("2026-12-01T12:00:00Z");
+
+    private record Team(Workspace workspace, UUID owner, UUID admin, UUID member) {
+    }
+
+    private static Team team() {
+        UUID owner = UUID.randomUUID();
+        UUID admin = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        Workspace workspace = Workspace.create("Acme", "acme", null, owner);
+        workspace.addMember(admin, WorkspaceRole.ADMIN, JOINED);
+        workspace.addMember(member, WorkspaceRole.MEMBER, JOINED);
+        return new Team(workspace, owner, admin, member);
+    }
+
+    private static List<UUID> memberIds(Workspace workspace) {
+        return workspace.getMembers().stream().map(WorkspaceMember::getUserId).toList();
+    }
+
+    @Test
+    void ownersAndAdminsRemoveMembersAndOtherAdmins() {
+        Team team = team();
+        UUID otherAdmin = UUID.randomUUID();
+        team.workspace().addMember(otherAdmin, WorkspaceRole.ADMIN, JOINED);
+
+        WorkspaceMember removed = team.workspace().removeMember(team.admin(), team.member());
+        team.workspace().removeMember(team.owner(), otherAdmin);
+
+        assertThat(removed.getUserId()).isEqualTo(team.member());
+        assertThat(memberIds(team.workspace())).containsExactlyInAnyOrder(team.owner(), team.admin());
+        assertThat(team.workspace().hasMember(team.member())).isFalse();
+    }
+
+    @Test
+    void aMemberCannotRemoveAnyone() {
+        Team team = team();
+        UUID colleague = UUID.randomUUID();
+        team.workspace().addMember(colleague, WorkspaceRole.MEMBER, JOINED);
+
+        assertThatThrownBy(() -> team.workspace().removeMember(team.member(), colleague)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> team.workspace().removeMember(team.member(), team.admin())).isInstanceOf(ForbiddenException.class);
+        assertThat(team.workspace().getMembers()).hasSize(4);
+    }
+
+    @Test
+    void nobodyRemovesTheOwner() {
+        Team team = team();
+
+        assertThatThrownBy(() -> team.workspace().removeMember(team.admin(), team.owner()))
+                .isInstanceOf(ForbiddenException.class)
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.OWNER_PROTECTED);
+        assertThat(team.workspace().hasMember(team.owner())).isTrue();
+    }
+
+    @Test
+    void removingSomeoneWhoIsNotAMemberIsNotFound() {
+        Team team = team();
+
+        assertThatThrownBy(() -> team.workspace().removeMember(team.admin(), UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void membersAndAdminsLeaveButTheOwnerCannot() {
+        Team team = team();
+
+        team.workspace().leave(team.member());
+        team.workspace().leave(team.admin());
+
+        assertThat(memberIds(team.workspace())).containsExactly(team.owner());
+        assertThatThrownBy(() -> team.workspace().leave(team.owner()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Delete the workspace instead")
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.OWNER_CANNOT_LEAVE);
+        assertThatThrownBy(() -> team.workspace().leave(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void removingYourselfFollowsTheRulesOfLeaving() {
+        Team team = team();
+
+        team.workspace().removeMember(team.member(), team.member());
+
+        assertThat(team.workspace().hasMember(team.member())).isFalse();
+        assertThatThrownBy(() -> team.workspace().removeMember(team.owner(), team.owner()))
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.OWNER_CANNOT_LEAVE);
+    }
+
+    @Test
+    void theLastOwnerOrAdminCannotLeaveOrBeRemoved() {
+        UUID owner = UUID.randomUUID();
+        UUID admin = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        Workspace workspace = Workspace.restore(UUID.randomUUID(), "Acme", "acme", null, null, owner, List.of(
+                WorkspaceMember.restore(UUID.randomUUID(), UUID.randomUUID(), admin, WorkspaceRole.ADMIN, JOINED),
+                WorkspaceMember.restore(UUID.randomUUID(), UUID.randomUUID(), member, WorkspaceRole.MEMBER, JOINED)
+        ), JOINED, JOINED);
+
+        assertThatThrownBy(() -> workspace.leave(admin))
+                .isInstanceOf(ConflictException.class)
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.LAST_ADMIN);
+        assertThatThrownBy(() -> workspace.removeMember(admin, admin))
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.LAST_ADMIN);
+
+        workspace.removeMember(admin, member);
+
+        assertThat(memberIds(workspace)).containsExactly(admin);
     }
 }

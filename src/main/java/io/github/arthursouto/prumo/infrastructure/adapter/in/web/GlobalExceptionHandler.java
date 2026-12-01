@@ -48,7 +48,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ForbiddenException.class)
     public ProblemDetail handleForbidden(ForbiddenException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+        return withCode(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage()), exception);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -122,7 +122,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        return withCode(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage()), exception);
     }
 
     @ExceptionHandler(BusinessRuleException.class)
@@ -206,4 +206,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error;
     }
 
+    /** Adds the stable {@code code} a domain rule may carry, so clients can tell rules apart without parsing the detail. */
+    private static ProblemDetail withCode(ProblemDetail problem, DomainException exception) {
+        if (exception.getCode() != null) {
+            problem.setProperty("code", exception.getCode());
+        }
+        return problem;
+    }
 }

@@ -25,11 +25,36 @@ import java.util.UUID;
 @RequestMapping("/api/v1/workspaces/{workspaceId}/members")
 public interface MemberApi {
 
-    @Operation(summary = "List the members of a workspace", security = @SecurityRequirement(name = "bearerAuth"))
+    @Operation(summary = "List the members of a workspace",
+            description = "Name, e-mail, role and join date of each member. Any member sees the others' e-mail; "
+                    + "someone outside the workspace gets 404.",
+            security = @SecurityRequirement(name = "bearerAuth"))
     @GetMapping
     List<MemberResponse> list(
             @Parameter(hidden = true) Authentication authentication,
             @PathVariable UUID workspaceId
+    );
+
+    @Operation(summary = "Leave the workspace",
+            description = "The caller stops being a member. 409 with code OWNER_CANNOT_LEAVE for the owner (ownership cannot be "
+                    + "transferred yet; delete the workspace instead) and LAST_ADMIN when no owner or admin would remain.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @DeleteMapping("/me")
+    ResponseEntity<Void> leave(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId
+    );
+
+    @Operation(summary = "Remove a member",
+            description = "Owners and admins remove members and admins. 403 for a member, and with code OWNER_PROTECTED for the owner; "
+                    + "404 when the target is not a member; 409 with code LAST_ADMIN when no owner or admin would remain. "
+                    + "Passing your own id is the same as leaving.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @DeleteMapping("/{userId}")
+    ResponseEntity<Void> remove(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID userId
     );
 
     @Operation(summary = "Invite someone to the workspace",

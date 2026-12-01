@@ -17,4 +17,11 @@ public interface WorkspaceRepositoryPort {
     boolean existsBySlug(String slug);
 
     void deleteById(UUID id);
+
+    /**
+     * Deletes one membership: only that row, whatever else changed in the workspace since it was read. {@link #save}
+     * never deletes members, so a member taken out of the aggregate must be removed here. Removing a membership that
+     * is already gone changes nothing. The user, and what they wrote in the workspace, stay.
+     */
+    void removeMember(UUID workspaceId, UUID userId);
 }

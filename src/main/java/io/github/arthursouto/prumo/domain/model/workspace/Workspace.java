@@ -2,6 +2,8 @@ package io.github.arthursouto.prumo.domain.model.workspace;
 
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
+import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -10,6 +12,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class Workspace {
+
+    public static final String OWNER_PROTECTED = "OWNER_PROTECTED";
+    public static final String OWNER_CANNOT_LEAVE = "OWNER_CANNOT_LEAVE";
+    public static final String LAST_ADMIN = "LAST_ADMIN";
 
     private final UUID id;
     private String name;
@@ -106,10 +112,58 @@ public final class Workspace {
         return member;
     }
 
+    public WorkspaceMember removeMember(UUID actorId, UUID targetId) {
+        if (actorId.equals(targetId)) {
+            return leave(actorId);
+        }
+        if (!canEdit(actorId)) {
+            throw new ForbiddenException("Only owners and admins can remove members");
+        }
+
+        WorkspaceMember target = memberOf(targetId);
+        if (target.getRole() == WorkspaceRole.OWNER) {
+            throw new ForbiddenException(OWNER_PROTECTED, "The owner of the workspace cannot be removed");
+        }
+
+        return detach(target);
+    }
+
+    public WorkspaceMember leave(UUID userId) {
+        WorkspaceMember member = memberOf(userId);
+        if (member.getRole() == WorkspaceRole.OWNER) {
+            throw new ConflictException(OWNER_CANNOT_LEAVE,
+                    "The owner cannot leave the workspace, because ownership cannot be transferred yet. Delete the workspace instead");
+        }
+
+        return detach(member);
+    }
+
+    private WorkspaceMember detach(WorkspaceMember member) {
+        boolean adminRemains = members.stream()
+                .filter(other -> !other.getUserId().equals(member.getUserId()))
+                .anyMatch(other -> isAdmin(other.getRole()));
+        if (!adminRemains) {
+            throw new ConflictException(LAST_ADMIN, "The workspace needs at least one owner or admin, so its last one cannot leave or be removed");
+        }
+
+        members.remove(member);
+
+        return member;
+    }
+
+    private WorkspaceMember memberOf(UUID userId) {
+        return members.stream()
+                .filter(member -> member.getUserId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
+    }
+
+    private static boolean isAdmin(WorkspaceRole role) {
+        return role == WorkspaceRole.OWNER || role == WorkspaceRole.ADMIN;
+    }
+
     public boolean canEdit(UUID userId) {
-        return roleOf(userId)
-                .filter(role -> role == WorkspaceRole.OWNER || role == WorkspaceRole.ADMIN)
-                .isPresent();
+        return roleOf(userId).filter(Workspace::isAdmin).isPresent();
     }
 
     public boolean canDelete(UUID userId) {

@@ -21,7 +21,7 @@ public class ListWorkspaceMembersService implements ListWorkspaceMembersUseCase 
     public List<MemberView> execute(ListWorkspaceMembersQuery query) {
         return access.member(query.userId(), query.workspaceId()).getMembers().stream()
                 .flatMap(member -> userRepository.findById(member.getUserId()).stream()
-                        .map(user -> new MemberView(user.getId(), user.getName(), user.getAvatarUrl(), member.getRole())))
+                        .map(user -> new MemberView(user.getId(), user.getName(), user.getAvatarUrl(), member.getRole(), user.getEmail(), member.getCreatedAt())))
                 .toList();
     }
 }
