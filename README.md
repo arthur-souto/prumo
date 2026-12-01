@@ -36,6 +36,7 @@
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
+- **Cowork (tempo real):** cada aba aberta num workspace recebe as novidades dele ao vivo por um canal SSE autenticado, só para membros, que reconecta sozinho e nunca quebra a tela se cair. Veja [docs/cowork.md](docs/cowork.md).
 - **Português e inglês**, tema claro e escuro.
 
 ### Histórias em Markdown, de ida e volta com a IA
