@@ -294,38 +294,55 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 
 ## Backlog da v2
 
-O que ficou de fora da v1 do quadro ao vivo, já no formato que a aba "Markdown" do "Criar história" aceita (cole um bloco por história). Ficam para quando houver o gatilho descrito em cada uma; o "quem está editando o quê" é o PRU-60 e não se repete aqui.
+O que ficou de fora da v1 do quadro ao vivo, no formato que a aba "Markdown" do "Criar história" aceita (um bloco por história). Cada uma tem o gatilho que a puxa para a frente. O "quem está editando o quê" é o PRU-60 e não se repete aqui.
 
 ````markdown
 # Log de eventos do quadro ao vivo que sobrevive a reinícios
 
-- **Prioridade:** Média
-- **Etiquetas:** cowork, v2, backend
+- **Priority:** Medium
+- **Points:** 5
+- **Labels:** cowork, v2, backend
 
-## Descrição
+## Description
 
-Hoje o log de eventos vive na memória do backend e nasce com uma época nova a cada início: todas as abas recarregam o quadro uma vez depois de cada deploy ou reinício. Guardar o log (Postgres, numa tabela `workspace_events` com poda por retenção, ou Redis) mantém a época e as versões entre reinícios, e o reenvio da reconexão passa a funcionar também depois deles. Gatilho: reinícios frequentes ou quadros grandes demais para recarregar.
+Como membro de um workspace, quero que meu quadro continue ao vivo depois de um deploy ou reinício do backend, para que eu não precise recarregar o quadro inteiro toda vez que o servidor reinicia.
 
-## Critérios de aceite
+Hoje o log de eventos vive na memória e nasce com uma época nova a cada início, então todas as abas recarregam o quadro uma vez depois de cada reinício. Guardar o log (Postgres, numa tabela `workspace_events` com poda por retenção, ou Redis) mantém a época e as versões entre reinícios. Gatilho: reinícios frequentes ou quadros grandes demais para recarregar.
+
+## Acceptance criteria
 
 - [ ] A época e a versão de cada workspace continuam depois de reiniciar o backend
 - [ ] Uma aba que reconecta depois de um reinício recebe os eventos que perdeu, sem recarregar o quadro
 - [ ] O log respeita o mesmo limite de tamanho, de retenção e de reenvio da v1, agora em disco
 - [ ] Publicar continua sob o sequenciador do workspace e na ordem das versões
 - [ ] Os testes de ordem, reenvio e `resync` da v1 passam contra o novo log
+
+## Subtasks
+
+- [ ] Escolher o armazenamento (Postgres ou Redis)
+  Comparar custo de escrita sob o lock do workspace, poda por retenção e operação. Registrar a decisão em `docs/cowork.md`.
+- [ ] Implementar o adaptador do `WorkspaceEventPort` com o log persistente
+  Época e versão por workspace sobrevivem ao reinício; mesmos limites de buffer, caracteres e retenção da v1.
+- [ ] Reenviar eventos depois de um reinício
+  O `join` lê do log persistente em vez da memória; `resync` só quando o buffer não cobre o buraco.
+- [ ] Rodar os testes de ordem, reenvio e `resync` contra o novo log
+- [ ] Atualizar a documentação (remover "o log não sobrevive a um reinício")
 ````
 
 ````markdown
 # Quadro ao vivo com várias instâncias do backend
 
-- **Prioridade:** Média
-- **Etiquetas:** cowork, v2, backend, infra
+- **Priority:** Medium
+- **Points:** 8
+- **Labels:** cowork, v2, backend, infra
 
-## Descrição
+## Description
 
-O log de eventos, as conexões e a presença ficam na memória de uma instância: com duas instâncias, cada uma só entrega a quem está conectado nela e cada uma teria versões próprias. Pôr um meio compartilhado atrás das mesmas portas (`WorkspaceEventPort`, `RealtimePublisherPort`, `PresenceRegistryPort`): Redis (`INCR` para a versão e pub/sub para distribuir) ou Postgres (`LISTEN/NOTIFY`). Gatilho: a segunda instância do backend.
+Como membro de um workspace, quero que o quadro ao vivo funcione igual com várias instâncias do backend, para que o app possa crescer sem que cada pessoa só veja quem está conectado na mesma instância.
 
-## Critérios de aceite
+Hoje o log de eventos, as conexões e a presença ficam na memória de uma instância: com duas, cada uma só entrega a quem está conectado nela e cada uma teria versões próprias. Pôr um meio compartilhado atrás das mesmas portas (`WorkspaceEventPort`, `RealtimePublisherPort`, `PresenceRegistryPort`): Redis (`INCR` para a versão e pub/sub para distribuir) ou Postgres (`LISTEN/NOTIFY`). Gatilho: a segunda instância do backend.
+
+## Acceptance criteria
 
 - [ ] Uma mudança feita numa instância chega às abas conectadas nas outras, na ordem das versões
 - [ ] A versão de um workspace é única entre as instâncias e cresce sem buracos
@@ -333,19 +350,34 @@ O log de eventos, as conexões e a presença ficam na memória de uma instância
 - [ ] O contrato com o front (cabeçalho dos eventos, `workspace.sync`, reenvio) não muda
 - [ ] Um teste de integração com duas instâncias confirma a ordem e o reenvio entre elas
 - [ ] A documentação deixa de listar "uma instância só" como limite
+
+## Subtasks
+
+- [ ] Escolher o meio compartilhado (Redis ou Postgres)
+  Versão única por workspace entre instâncias e distribuição dos eventos. Registrar a decisão em `docs/cowork.md`.
+- [ ] Implementar o `WorkspaceEventPort` compartilhado
+  Sequenciador entre instâncias, com o mesmo contrato de versão e época.
+- [ ] Distribuir as mensagens de presença e dos eventos entre as instâncias
+  Implementação compartilhada de `RealtimePublisherPort` e `PresenceRegistryPort`.
+- [ ] Teste de integração com duas instâncias
+  Ordem, reenvio na reconexão e presença entre elas.
+- [ ] Atualizar a documentação e a seção de operação
 ````
 
 ````markdown
 # Conflito em edições simultâneas da mesma história
 
-- **Prioridade:** Média
-- **Etiquetas:** cowork, v2, front, backend
+- **Priority:** Medium
+- **Points:** 8
+- **Labels:** cowork, v2, backend, frontend
 
-## Descrição
+## Description
 
-Hoje, se duas pessoas editam o mesmo campo ao mesmo tempo, vale quem salvar por último, sem aviso. Detectar o conflito com uma versão (ou o `updatedAt`) enviada na edição, responder 409 quando a história mudou desde que foi aberta e mostrar o que mudou, deixando a pessoa escolher entre manter o dela, aceitar o do colega ou mesclar. Combina com o "quem está editando o quê" (PRU-60).
+Como membro de um workspace, quero ser avisado quando um colega alterou a história que estou editando, para que meu salvamento não apague a mudança dele sem eu perceber.
 
-## Critérios de aceite
+Hoje, se duas pessoas editam o mesmo campo ao mesmo tempo, vale quem salvar por último, sem aviso. A edição passa a enviar a versão (ou o `updatedAt`) da história que a pessoa viu; se ela mudou desde então, o servidor responde 409 e a tela mostra o que mudou, deixando escolher entre manter o dela, aceitar o do colega ou mesclar. Combina com o "quem está editando o quê" (PRU-60).
+
+## Acceptance criteria
 
 - [ ] A edição envia a versão da história que a pessoa viu
 - [ ] Se a história mudou desde então, o servidor responde 409 sem gravar
@@ -353,22 +385,46 @@ Hoje, se duas pessoas editam o mesmo campo ao mesmo tempo, vale quem salvar por 
 - [ ] Campos diferentes editados ao mesmo tempo não geram conflito
 - [ ] O rascunho de quem editava não se perde ao receber o conflito
 - [ ] Testes cobrem edição sem conflito, com conflito e em campos diferentes
+
+## Subtasks
+
+- [ ] Backend: versão na história e verificação na edição
+  Campo de versão (ou `updatedAt`) comparado na gravação; 409 sem gravar quando mudou.
+- [ ] Backend: dizer quais campos mudaram desde a versão enviada
+  Para campos diferentes não conflitarem e para a tela mostrar o valor do colega.
+- [ ] Front: enviar a versão e tratar o 409
+  Guardar a versão ao abrir a história e atualizar depois de cada salvamento ou evento ao vivo.
+- [ ] Front: tela de resolução do conflito
+  Valor do colega, valor da pessoa e escolha entre manter, aceitar ou mesclar; o rascunho não se perde.
+- [ ] Testes: sem conflito, com conflito e em campos diferentes
 ````
 
 ````markdown
 # Ordem estável quando duas histórias vão para a mesma posição ao mesmo tempo
 
-- **Prioridade:** Baixa
-- **Etiquetas:** cowork, v2, backend
+- **Priority:** Low
+- **Points:** 3
+- **Labels:** cowork, v2, backend
 
-## Descrição
+## Description
 
-Dois moves simultâneos para a mesma posição calculam o rank a partir da mesma leitura da coluna e podem gravar o mesmo rank. A ordem continua determinística (rank, depois id) e os eventos refletem a ordem do banco, mas a posição final pode não ser a que cada pessoa viu ao soltar o card. Serializar a escolha do rank por coluna (transação com trava na coluna, ou nova tentativa quando o rank colide) para que cada move ocupe uma posição própria.
+Como membro de um workspace, quero que o card que soltei fique na posição em que o soltei, mesmo que um colega solte outro na mesma posição ao mesmo tempo, para que a ordem da coluna seja previsível.
 
-## Critérios de aceite
+Hoje dois moves simultâneos para a mesma posição calculam o rank a partir da mesma leitura da coluna e podem gravar o mesmo rank. A ordem continua determinística (rank, depois id) e os eventos refletem a ordem do banco, mas a posição final pode não ser a que cada pessoa viu ao soltar. Serializar a escolha do rank por coluna (transação com trava na coluna, ou nova tentativa quando o rank colide) para que cada move ocupe uma posição própria.
+
+## Acceptance criteria
 
 - [ ] Dois moves simultâneos para a mesma posição terminam com ranks diferentes
 - [ ] A ordem final é a da ordem em que os moves foram gravados
 - [ ] Um teste de integração com moves concorrentes confirma ranks únicos na coluna
 - [ ] O tempo de um move não passa de forma perceptível do atual
+
+## Subtasks
+
+- [ ] Escolher a estratégia (trava na coluna ou nova tentativa)
+  Medir o custo no `MoveStoryService` e registrar a decisão.
+- [ ] Implementar a escolha de rank sem colisão
+  Ranks únicos por coluna, inclusive no rebalanceamento.
+- [ ] Teste de integração com moves concorrentes para a mesma posição
+- [ ] Atualizar `docs/cowork.md` (remover a ressalva do rank igual)
 ````
