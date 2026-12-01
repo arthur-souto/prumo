@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Gestão de projetos para times de software, com o GitHub dentro do fluxo.</strong><br>
-  Quadro Kanban, sprints com burndown e velocity, subtarefas que viram branches e pull requests que movem o card sozinhos.
+  Quadro Kanban, sprints com burndown e velocity, subtarefas que viram branches, pull requests que movem o card sozinhos e histórias em Markdown, prontas para ir e voltar de uma IA.
 </p>
 
 <p align="center">
@@ -21,11 +21,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/imagens/quadro.png" alt="Quadro Kanban do Prumo no tema escuro, com a sprint ativa no topo e cards mostrando subtarefas, pontos, prioridade e PRs" width="100%">
+  <img src="docs/imagens/quadro.png" alt="Quadro Kanban do Prumo no tema claro, com a sprint 2 ativa no topo, filtros e cards mostrando sprint, subtarefas, pontos, prioridade, PRs e responsável" width="100%">
 </p>
 
 ## Destaques
 
+- **Histórias em Markdown:** um clique copia a história inteira (campos, descrição, critérios de aceite, subtarefas com branch e PRs), pronta para colar numa IA; dá para vê-la renderizada ou como código, como no GitHub; e dá para criar uma história completa, com critérios e subtarefas, colando Markdown a partir de um modelo.
 - **Quadro Kanban** com arrastar e soltar, colunas configuráveis, filtros por sprint, prioridade, label e responsável, e busca com sugestões.
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
@@ -34,6 +35,25 @@
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
 - **Português e inglês**, tema claro e escuro.
+
+### Histórias em Markdown, de ida e volta com a IA
+
+Copie a história inteira (campos, descrição, critérios de aceite, subtarefas com branch e PRs) com um clique e cole numa IA. O que ela devolver, no mesmo formato, vira uma história nova, já com critérios e subtarefas. Veja os detalhes em [User stories e quadro Kanban](#user-stories-e-quadro-kanban).
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/imagens/markdown-visualizar.png" alt="Janela PRU-38 em Markdown com as abas Visualizar e Código, mostrando a história renderizada: campos, descrição, critérios de aceite como caixas de seleção e subtarefas com a branch, e o botão Copiar como Markdown">
+      <p align="center"><sub><b>Ver e copiar</b>: a história renderizada ou como código, como no GitHub, pronta para colar numa IA.</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/imagens/markdown-criar-historia.png" alt="Janela Criar história na aba Markdown, com o modelo preenchido (título, prioridade, pontos, labels, descrição, critérios e subtarefas) e o resumo Cria Título da história com 3 critérios e 2 subtarefas">
+      <p align="center"><sub><b>Criar por Markdown</b>: parta do modelo ou cole uma história; critérios e subtarefas vêm juntos.</sub></p>
+    </td>
+  </tr>
+</table>
+
+### Mais telas
 
 <table>
   <tr>
@@ -64,16 +84,6 @@
     <td width="50%">
       <img src="docs/imagens/evidencia-ampliada.png" alt="Evidência ampliada mostrando um print do quadro, com autor, data, tamanho, setas de navegação, Abrir original, lixeira e o seletor Comprova o critério de aceite">
       <p align="center"><sub><b>Evidência ampliada</b>: autor, navegação e o vínculo com um critério de aceite.</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/imagens/convite.png" alt="Página do convite com o workspace, o papel Membro, quem convidou, a validade do link e o botão Aceitar convite">
-      <p align="center"><sub><b>Convite</b>: quem abre o link vê o workspace, o papel e até quando ele vale.</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/imagens/membros-e-papeis.png" alt="Card Membros com as pessoas do workspace, suas fotos e papéis, e o que cada papel pode fazer, com o papel de quem vê destacado">
-      <p align="center"><sub><b>Membros e papéis</b>: quem está no workspace e o que cada papel pode fazer.</sub></p>
     </td>
   </tr>
 </table>
@@ -203,6 +213,40 @@ Cada workspace tem um quadro criado no primeiro acesso, com as colunas *To Do*, 
 | `PUT /stories/{key}/move` | Move para uma coluna entre dois vizinhos (`afterStoryId`/`beforeStoryId`); grava só o card movido |
 
 A ordem dos cards usa rank fracionário em base 62 (`Rank`), então mover um card não reescreve os outros; se um rank esgotar, a coluna é reequilibrada. Qualquer membro trabalha com histórias; estrutura do quadro exige `OWNER`/`ADMIN`. Quem não é membro recebe 404. No front, o quadro fica em `/workspaces/{id}/board` (arrastar e soltar, diálogo de detalhe, filtros e busca). Os cards mostram descrição, responsável, progresso das subtarefas (`2/5`) e indicador de PR.
+
+No diálogo da história, o botão **Copiar como Markdown** (também no menu "•••") copia a história inteira para a área de transferência: chave e título, prioridade, pontos, coluna, responsável, sprint, labels e repositório, a descrição como foi escrita, os critérios de aceite como lista de tarefas (`- [x]`), cada subtarefa com status, branch, PRs e descrição, e os PRs ligados só à história. Seções vazias ficam de fora, e o texto usa o que está na tela, inclusive edições ainda não salvas. É feito no front, sem endpoint novo; as subtarefas são lidas na hora do clique, e se não carregarem o texto avisa em vez de dizer que não há nenhuma. A cópia começa ainda no clique (com um `ClipboardItem` que espera o texto), porque alguns navegadores, como o Safari, bloqueiam a área de transferência depois de uma requisição. Se o navegador não deixar copiar (por exemplo, com o front aberto pelo IP da rede em http, onde não existe API de área de transferência), abre uma janela com o texto já selecionado para copiar com Ctrl+C.
+
+O botão **Ver como Markdown** (ícone ao lado, e também no menu "•••") abre o mesmo texto em duas abas, como no GitHub: **Visualizar**, renderizado, e **Código**, o Markdown cru, com o botão de copiar.
+
+Para **criar uma história por Markdown**, use a aba **Markdown** de *Criar história*. Ela já vem com um modelo; o formato é o mesmo da cópia, então dá para colar de volta uma história copiada (ou o que uma IA escreveu a partir dela):
+
+```markdown
+# Título da história
+
+- **Prioridade:** Média
+- **Pontos:** 3
+- **Labels:** backend, frontend
+
+## Descrição
+
+Como [tipo de usuário], quero [objetivo], para [benefício].
+
+## Critérios de aceite
+
+- [ ] Primeiro critério de aceite
+- [ ] Segundo critério de aceite
+- [ ] Terceiro critério de aceite
+
+## Subtarefas
+
+- [ ] Primeira subtarefa
+  Detalhes opcionais, recuados com dois espaços. Aceita Markdown.
+- [ ] Segunda subtarefa
+```
+
+O título é o cabeçalho `#` (uma chave como `PRU-12:` no começo é descartada). Prioridade, pontos e labels vão na lista logo abaixo; os nomes dos campos, das seções, das prioridades e dos status valem em português ou inglês. Critérios marcados com `[x]` já entram concluídos. Coluna, responsável, sprint, branches e PRs são ignorados, porque pertencem a uma história que já existe; qualquer outra seção `##` entra na descrição. A janela mostra o que vai ser criado ("Cria … com 3 critérios e 2 subtarefas") e tem a aba de pré-visualização. A história é criada com os critérios numa só chamada (`POST /stories`) e as subtarefas em seguida, uma a uma; se alguma falhar, a história fica e um aviso diz quantas faltaram. Tudo isso é do front, sem endpoint novo.
+
+O Markdown do Prumo (descrições, comentários e essas visualizações) segue o GitHub Flavored Markdown (`remark-gfm`): listas de tarefas, tabelas, texto riscado e links automáticos.
 
 ### Subtarefas
 
