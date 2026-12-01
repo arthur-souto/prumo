@@ -19,6 +19,8 @@ type BoardColumnProps = {
   allCount: number;
   filtering: boolean;
   landedId: string | null;
+  /** Cards a colleague just changed (a short highlight) or created (a fade in). */
+  highlights?: Record<string, "changed" | "appeared">;
   dragDisabled: boolean;
   canManage: boolean;
   /** Whether the footer offers to create a story here (not for viewers). */
@@ -40,6 +42,7 @@ export function BoardColumn({
   allCount,
   filtering,
   landedId,
+  highlights = {},
   dragDisabled,
   canManage,
   canCreate,
@@ -91,7 +94,7 @@ export function BoardColumn({
       <SortableContext items={stories.map((story) => story.id)} strategy={verticalListSortingStrategy}>
         <ul ref={setNodeRef} className={styles.cards}>
           {stories.map((story) => (
-            <StoryCard key={story.id} story={story} sprint={story.sprintId ? sprints.get(story.sprintId) : undefined} assignee={members.find((member) => member.id === story.assigneeId)} status={column.name} disabled={dragDisabled} landed={landedId === story.id} onOpen={onOpen} />
+            <StoryCard key={story.id} story={story} sprint={story.sprintId ? sprints.get(story.sprintId) : undefined} assignee={members.find((member) => member.id === story.assigneeId)} status={column.name} disabled={dragDisabled} landed={landedId === story.id || highlights[story.id] === "changed"} appeared={highlights[story.id] === "appeared"} onOpen={onOpen} />
           ))}
           {stories.length === 0 ? <li className={styles.emptyColumn}>{filtering ? t("board.noMatchColumn") : t("board.emptyColumn")}</li> : null}
         </ul>

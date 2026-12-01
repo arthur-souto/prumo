@@ -415,6 +415,11 @@ export const en = {
     alsoViewingOne: "{names} is also viewing this story",
     alsoViewingMany: "{names} are also viewing this story",
   },
+  live: {
+    storyDeletedBy: "{name} deleted this story.",
+    storyDeleted: "This story was deleted.",
+    commentDeleted: "The comment you were editing was deleted.",
+  },
   board: {
     formTab: "Form",
     markdownTab: "Markdown",

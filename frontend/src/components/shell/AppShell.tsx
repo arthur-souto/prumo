@@ -16,7 +16,7 @@ const COLLAPSE_KEY = "prumo_sidebar_collapsed";
 const WORKSPACE_PATH = /^\/workspaces\/([^/]+)(?:\/([^/]+))?/;
 
 type AppShellProps = {
-  user: { name: string; email: string; avatarUrl?: string | null };
+  user: { id?: string; name: string; email: string; avatarUrl?: string | null };
   workspaces: WorkspaceRef[];
   children: ReactNode;
 };
@@ -108,7 +108,7 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
   }
 
   return (
-    <Live workspaceId={workspace?.id}>
+    <Live workspaceId={workspace?.id} userId={user.id}>
       <div className={`${styles.app} ${collapsed ? styles.collapsed : ""} ${menuOpen ? styles.menuOpen : ""} ${styles.appFill}`}>
         <Topbar
           user={user}
@@ -141,11 +141,11 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
  * Inside a workspace, the whole shell (the top bar's presence avatars included) shares one real-time channel and one
  * presence state for this tab; elsewhere there is none.
  */
-function Live({ workspaceId, children }: { workspaceId?: string; children: ReactNode }) {
+function Live({ workspaceId, userId, children }: { workspaceId?: string; userId?: string; children: ReactNode }) {
   if (!workspaceId) return <>{children}</>;
 
   return (
-    <RealtimeProvider key={workspaceId} workspaceId={workspaceId}>
+    <RealtimeProvider key={workspaceId} workspaceId={workspaceId} userId={userId ?? null}>
       <PresenceProvider workspaceId={workspaceId}>{children}</PresenceProvider>
     </RealtimeProvider>
   );

@@ -14,12 +14,14 @@ import { readEvents, type RealtimeMessage } from "./sse";
  */
 export type RealtimeStatus = "idle" | "connecting" | "open" | "reconnecting" | "closed";
 
-type Handler = (payload: unknown) => void;
+type Handler = (payload: unknown, message: RealtimeMessage) => void;
 
 type RealtimeContextValue = {
   status: RealtimeStatus;
-  /** Identifies this tab on the channel; heartbeats send it too. */
+  /** Identifies this tab on the channel; heartbeats and changes send it too. */
   sessionId: string;
+  /** The person signed in, when the shell knows it. */
+  userId: string | null;
   subscribe: (type: string, handler: Handler) => () => void;
 };
 
@@ -53,7 +55,7 @@ function sleep(ms: number, signal: AbortSignal) {
  * Progressive enhancement: if the channel never works, nothing breaks; the page just has no live data. Only the
  * status is exposed; showing it is up to the screens.
  */
-export function RealtimeProvider({ workspaceId, children }: { workspaceId: string; children: ReactNode }) {
+export function RealtimeProvider({ workspaceId, userId = null, children }: { workspaceId: string; userId?: string | null; children: ReactNode }) {
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [sessionId] = useState(newSessionId);
   const handlers = useRef(new Map<string, Set<Handler>>());
@@ -72,7 +74,7 @@ export function RealtimeProvider({ workspaceId, children }: { workspaceId: strin
     function deliver(message: RealtimeMessage) {
       for (const handler of handlers.current.get(message.type) ?? []) {
         try {
-          handler(message.payload);
+          handler(message.payload, message);
         } catch {
           /* one broken handler must not stop the others or the stream */
         }
@@ -122,6 +124,7 @@ export function RealtimeProvider({ workspaceId, children }: { workspaceId: strin
     () => ({
       status,
       sessionId,
+      userId,
       subscribe(type, handler) {
         const set = handlers.current.get(type) ?? new Set<Handler>();
         set.add(handler);
@@ -131,14 +134,17 @@ export function RealtimeProvider({ workspaceId, children }: { workspaceId: strin
         };
       },
     }),
-    [status, sessionId],
+    [status, sessionId, userId],
   );
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }
 
-/** Calls `handler` with the payload of every message of `type`. Outside a workspace, does nothing. */
-export function useRealtime<T = unknown>(type: string, handler: (payload: T) => void) {
+/**
+ * Calls `handler` with the payload of every message of `type`, and the whole message (for the live board's header).
+ * Outside a workspace, does nothing.
+ */
+export function useRealtime<T = unknown>(type: string, handler: (payload: T, message: RealtimeMessage) => void) {
   const context = useContext(RealtimeContext);
   const latest = useRef(handler);
 
@@ -150,13 +156,37 @@ export function useRealtime<T = unknown>(type: string, handler: (payload: T) => 
 
   useEffect(() => {
     if (!subscribe) return;
-    return subscribe(type, (payload) => latest.current(payload as T));
+    return subscribe(type, (payload, message) => latest.current(payload as T, message));
   }, [subscribe, type]);
+}
+
+/** Like `useRealtime`, for several types with one handler (they keep the order they arrived in). */
+export function useRealtimeTypes(types: readonly string[], handler: (message: RealtimeMessage) => void) {
+  const context = useContext(RealtimeContext);
+  const latest = useRef(handler);
+
+  useEffect(() => {
+    latest.current = handler;
+  });
+
+  const subscribe = context?.subscribe;
+  const key = types.join(",");
+
+  useEffect(() => {
+    if (!subscribe) return;
+    const unsubscribe = key.split(",").map((type) => subscribe(type, (_payload, message) => latest.current(message)));
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [subscribe, key]);
 }
 
 /** The state of the channel, for an indicator. */
 export function useRealtimeStatus(): RealtimeStatus {
   return useContext(RealtimeContext)?.status ?? "idle";
+}
+
+/** The person signed in, or null when unknown (outside a workspace). */
+export function useRealtimeUser(): string | null {
+  return useContext(RealtimeContext)?.userId ?? null;
 }
 
 /** This tab's id on the channel, or null outside a workspace. */

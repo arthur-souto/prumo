@@ -167,6 +167,25 @@
   }
 }
 
+/* A card a colleague just created: it fades in, with the same ring as a card that landed. */
+.appeared {
+  animation: appeared 1s ease-out;
+}
+
+@keyframes appeared {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 0 var(--border-width-thick) var(--border-focus);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landed,
+  .appeared {
+    animation: none;
+  }
+}
+
 .overlay {
   box-shadow: var(--shadow-overlay);
   cursor: grabbing;
