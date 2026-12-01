@@ -8,9 +8,6 @@ import { dateLocale } from "@/i18n/core";
 import { formatDate } from "@/lib/workspace-types";
 import { can } from "@/lib/permissions";
 import { BoardSettings } from "./BoardSettings";
-import { MemberInvites } from "./MemberInvites";
-import { MembersCard } from "./MembersCard";
-import { MembersTable } from "./MembersTable";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { WorkspaceSettings } from "./WorkspaceSettings";
 import styles from "./workspace.module.css";
@@ -29,7 +26,7 @@ export async function generateMetadata({ params }: WorkspacePageProps): Promise<
 export default async function WorkspacePage({ params, searchParams }: WorkspacePageProps) {
   const { id } = await params;
   const { refreshed } = await searchParams;
-  const user = await requireUser(`/workspaces/${id}`, refreshed);
+  await requireUser(`/workspaces/${id}`, refreshed);
   const [workspace, board] = await Promise.all([getWorkspace(id), getBoard(id)]);
   const { t, locale } = await getT();
 
@@ -74,11 +71,6 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             canEdit={can(workspace.permissions, "MANAGE_WORKSPACE")}
           />
 
-          <MembersTable workspaceId={workspace.id} workspaceName={workspace.name} userId={user.id} role={workspace.role} />
-
-          <MembersCard role={workspace.role} />
-
-          {can(workspace.permissions, "MANAGE_MEMBERS") ? <MemberInvites workspaceId={workspace.id} /> : null}
         </div>
     </WorkspaceShell>
   );

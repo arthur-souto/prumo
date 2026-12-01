@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import { getT } from "@/i18n/server";
 import styles from "./workspace.module.css";
 
-export type WorkspaceSection = "board" | "backlog" | "sprints" | "repositories" | "workspaceSettings";
+export type WorkspaceSection = "board" | "backlog" | "sprints" | "repositories" | "members" | "workspaceSettings";
 
 const TITLES = {
   board: "nav.board",
   backlog: "nav.backlog",
   sprints: "nav.sprints",
   repositories: "nav.repositories",
+  members: "nav.members",
   workspaceSettings: "nav.workspaceSettings",
 } as const;
 
