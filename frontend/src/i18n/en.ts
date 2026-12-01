@@ -415,7 +415,18 @@ export const en = {
     alsoViewingOne: "{names} is also viewing this story",
     alsoViewingMany: "{names} are also viewing this story",
   },
+  connection: {
+    connected: "Live",
+    reconnecting: "Reconnecting…",
+    offline: "Offline",
+    announce: {
+      connected: "Back online. The board is live again.",
+      reconnecting: "Connection lost. Reconnecting…",
+      offline: "Offline. Colleagues' changes will show after you reload the page.",
+    },
+  },
   live: {
+    stale: "The connection dropped, so this board may be out of date. It catches up as soon as the connection is back.",
     storyDeletedBy: "{name} deleted this story.",
     storyDeleted: "This story was deleted.",
     commentDeleted: "The comment you were editing was deleted.",

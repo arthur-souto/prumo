@@ -4,6 +4,7 @@ import { ChevronRight, Menu, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ConnectionStatus } from "@/components/presence/ConnectionStatus";
 import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { StorySuggestions, useStorySuggestions } from "@/components/search/StorySuggestions";
 import { Button } from "@/components/ui/Button";
@@ -154,6 +155,7 @@ export function Topbar({ user, workspaceId, role, canCreate = true, crumbs, onOp
       <div className={styles.topbarRight}>
         {workspaceId ? (
           <span className={styles.presence}>
+            <ConnectionStatus />
             <PresenceAvatars />
           </span>
         ) : null}

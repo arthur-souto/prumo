@@ -221,7 +221,7 @@ export function BoardView({
     [members, clearStoryKey, toast, t],
   );
 
-  const { resetPosition } = useLiveBoard({
+  const { resetPosition, stale } = useLiveBoard({
     base,
     initialSync: initialBoard.sync,
     setBoard,
@@ -478,6 +478,7 @@ export function BoardView({
         </div>
       </div>
 
+      {stale ? <Alert tone="info">{t("live.stale")}</Alert> : null}
       {syncProblems.map((problem) => (
         <Alert key={problem}>{problem}</Alert>
       ))}

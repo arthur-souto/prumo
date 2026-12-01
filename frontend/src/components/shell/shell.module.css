@@ -435,6 +435,7 @@
 
 .presence {
   display: inline-flex;
+  align-items: center;
 }
 
 /* On a phone the top bar has no room left: who is online shows from small tablets up. */
