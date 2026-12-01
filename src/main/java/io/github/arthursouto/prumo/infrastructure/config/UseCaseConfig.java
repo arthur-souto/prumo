@@ -45,6 +45,7 @@ import io.github.arthursouto.prumo.application.port.in.GetUserIdentitiesUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetVelocityUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.IssueTokensUseCase;
+import io.github.arthursouto.prumo.application.port.in.LeaveWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkOAuthIdentityUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkStoryRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListAccessibleRepositoriesUseCase;
@@ -69,6 +70,7 @@ import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveGithubTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceAvatarUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceMemberUseCase;
 import io.github.arthursouto.prumo.application.port.in.RenameColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReorderColumnsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
@@ -172,6 +174,7 @@ import io.github.arthursouto.prumo.application.usecase.InviteAccess;
 import io.github.arthursouto.prumo.application.usecase.InviteTokens;
 import io.github.arthursouto.prumo.application.usecase.InviteViews;
 import io.github.arthursouto.prumo.application.usecase.IssueTokensService;
+import io.github.arthursouto.prumo.application.usecase.LeaveWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.LinkOAuthIdentityService;
 import io.github.arthursouto.prumo.application.usecase.LinkStoryRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.ListAccessibleRepositoriesService;
@@ -197,6 +200,7 @@ import io.github.arthursouto.prumo.application.usecase.ReissueInviteService;
 import io.github.arthursouto.prumo.application.usecase.RemoveAvatarService;
 import io.github.arthursouto.prumo.application.usecase.RemoveGithubTokenService;
 import io.github.arthursouto.prumo.application.usecase.RemoveWorkspaceAvatarService;
+import io.github.arthursouto.prumo.application.usecase.RemoveWorkspaceMemberService;
 import io.github.arthursouto.prumo.application.usecase.RenameColumnService;
 import io.github.arthursouto.prumo.application.usecase.ReorderColumnsService;
 import io.github.arthursouto.prumo.application.usecase.RepositoryConnector;
@@ -751,6 +755,16 @@ public class UseCaseConfig {
     @Bean
     ListWorkspaceMembersUseCase listWorkspaceMembersUseCase(WorkspaceAccess access, UserRepositoryPort userRepository) {
         return new ListWorkspaceMembersService(access, userRepository);
+    }
+
+    @Bean
+    RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
+        return new RemoveWorkspaceMemberService(access, workspaceRepository);
+    }
+
+    @Bean
+    LeaveWorkspaceUseCase leaveWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
+        return new LeaveWorkspaceService(access, workspaceRepository);
     }
 
     @Bean

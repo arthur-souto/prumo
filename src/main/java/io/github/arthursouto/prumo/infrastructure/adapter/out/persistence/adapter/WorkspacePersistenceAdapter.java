@@ -95,6 +95,12 @@ public class WorkspacePersistenceAdapter implements WorkspaceRepositoryPort {
     }
 
     @Override
+    @Transactional
+    public void removeMember(UUID workspaceId, UUID userId) {
+        memberRepository.deleteByWorkspaceIdAndUserId(workspaceId, userId);
+    }
+
+    @Override
     public boolean existsBySlug(String slug) {
         return workspaceRepository.existsBySlug(slug);
     }

@@ -9,4 +9,8 @@ public class ConflictException extends DomainException {
         super(message);
     }
 
+    public ConflictException(String code, String message) {
+        super(code, message);
+    }
+
 }
