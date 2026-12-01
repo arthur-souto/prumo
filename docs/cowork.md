@@ -50,6 +50,15 @@ O que um membro muda no quadro chega aos outros membros com o workspace aberto, 
 - histórias que ficam sem responsável quando alguém sai do workspace;
 - o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar ou encerrar sprint) vira um aviso único para recarregar o quadro.
 
+**Na tela:**
+
+- O card que um colega moveu vai para o lugar certo (logo abaixo da história que ficou acima dele), com um contorno rápido. Um card novo aparece com um fade, no fim da coluna. Uma história editada é buscada uma vez e atualizada no lugar. As animações somem com "reduzir movimento" ligado.
+- O progresso das subtarefas no card muda na hora; com a história aberta, a lista de subtarefas é lida de novo.
+- Comentários novos, editados e excluídos aparecem na história (ou na subtarefa) aberta. O que você está digitando não é tocado: o rascunho de um comentário novo e o texto do comentário que você está editando ficam como estão. Se o comentário que você edita for excluído em outro lugar, o editor fecha com um aviso curto.
+- Se a história que você está vendo for excluída por outra pessoa, ela fecha com um aviso que diz quem excluiu ("Ana excluiu esta história."). Mudanças comuns não geram aviso.
+- **Arrastando um card**, os eventos que chegam esperam e são aplicados quando você solta. Nenhum card se mexe debaixo do ponteiro.
+- **Mudanças de coluna, de configuração, de sprint e em massa** recarregam o quadro inteiro.
+
 **O que não é ao vivo:** evidências, sprints fora iniciar e encerrar (criar, editar, excluir), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
 
 ### Eventos
@@ -103,6 +112,15 @@ A aba que fez a mudança já a mostra. Para não aplicá-la de novo, cada mudan�
 - O `sendJson` e o `uploadFile` do front mandam o cabeçalho enquanto há um canal aberto; o proxy do Next repassa ao backend só esse cabeçalho, e só se for um UUID.
 - No backend, um filtro (`RequestOrigin.Filter`) guarda o valor na requisição se for um UUID; qualquer outra coisa é ignorada.
 - É só uma dica para o navegador: nunca identifica ninguém nem autoriza nada. Mudanças da sincronização do GitHub (agendada ou pedida por alguém) vão com `origin` nulo, para todas as abas.
+- **Exceção:** um `story.moved` com o `origin` da aba, mas que ela não fez com as próprias mãos, é aplicado. Por exemplo, a história que o servidor leva para Done quando a última subtarefa é concluída por essa aba. Aplicar um evento já visível não muda nada na tela.
+
+### No cliente
+
+O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.ts` aplicam os eventos:
+
+- **Posição.** A aba guarda a época e a última versão aplicada, a partir do `sync` do quadro. A versão seguinte é aplicada; uma versão já vista é descartada; um buraco, ou outra época, recarrega o quadro, que traz a nova posição. Eventos que chegam durante a recarga esperam e depois passam pela mesma regra.
+- **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se o `updatedAt` dela não for mais antigo.
+- **Sem canal, nada muda.** Se o canal não abrir, o quadro funciona como antes, sem dados ao vivo.
 
 ## Arquitetura
 
@@ -170,7 +188,7 @@ O `RealtimeProvider` (em `src/lib/realtime`) abre a conexão de cada aba enquant
 - **401:** tenta de novo uma vez, na hora; a requisição passa pelo `src/proxy.ts`, que renova a sessão. Se vier 401 de novo, para.
 - **403 ou 404:** para de vez.
 - **Sem canal, tudo funciona.** Se a conexão nunca abrir, o quadro e o resto funcionam como antes, sem erro na tela; só não há dados ao vivo. O estado da conexão é exposto (`useRealtimeStatus()`), mas por enquanto não aparece na tela.
-- **API:** `useRealtime(type, handler)` recebe as mensagens de um tipo; `useRealtimeStatus()` dá o estado (`connecting`, `open`, `reconnecting`, `closed`); `useRealtimeSession()` dá o id da aba.
+- **API:** `useRealtime(type, handler)` recebe as mensagens de um tipo (o payload e a mensagem inteira, com o cabeçalho dos eventos do quadro); `useRealtimeTypes(types, handler)` faz o mesmo para vários tipos na ordem em que chegam; `useRealtimeStatus()` dá o estado (`connecting`, `open`, `reconnecting`, `closed`); `useRealtimeSession()` dá o id da aba.
 - **Presença:**
   - O `PresenceProvider` monta a lista de quem está online a partir do snapshot e das mensagens `presence.*`, e manda o heartbeat da aba:
     - a cada 10 s;
@@ -227,6 +245,8 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `InMemoryPresenceRegistryTest`, `SseEmitterRegistryTest` | Concorrência (muitas abas ao mesmo tempo entram uma vez só, o limite de heartbeats nunca é ultrapassado), contadores que não se acumulam, limites de conexões e fechamento por pessoa |
 | `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId` e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
 | `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, e uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou |
+| `board-events.test` | As regras de ordem (aplica a seguinte, descarta repetidas e antigas, recarrega em buraco e em outra época), o move com `afterStoryId` sem duplicar card, a história buscada que não sobrescreve uma mais nova, progresso, comentários no escopo certo e `mine` |
+| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
 | `proxy.test`, `client.test` | O id da aba vai em toda mudança enquanto há canal, e o proxy repassa só esse cabeçalho, só se for UUID e nunca em leituras |
 | `LiveBoardEventsTest`, `WorkspaceEventsTest` | Cada tipo de mudança publica o evento certo, como última instrução e nada num caminho que falha; `afterStoryId` do move; progresso da subtarefa; comentário com e sem o texto; a regra de mais de 20 histórias; quem sai só é anunciado depois de ter as conexões fechadas |
 | `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
