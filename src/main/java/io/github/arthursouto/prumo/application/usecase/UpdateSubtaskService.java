@@ -5,6 +5,7 @@ import io.github.arthursouto.prumo.application.port.in.command.UpdateSubtaskComm
 import io.github.arthursouto.prumo.application.port.in.result.SubtaskView;
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 public class UpdateSubtaskService implements UpdateSubtaskUseCase {
 
@@ -18,7 +19,7 @@ public class UpdateSubtaskService implements UpdateSubtaskUseCase {
 
     @Override
     public SubtaskView execute(UpdateSubtaskCommand command) {
-        Subtask subtask = lookup.asMember(command.userId(), command.workspaceId(), command.key());
+        Subtask subtask = lookup.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
 
         subtask.update(command.title().strip(), Checklists.text(command.description()));
 

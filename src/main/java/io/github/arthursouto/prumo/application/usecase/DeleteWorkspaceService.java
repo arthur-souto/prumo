@@ -5,8 +5,9 @@ import io.github.arthursouto.prumo.application.port.in.command.DeleteWorkspaceCo
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
-import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.List;
@@ -37,8 +38,8 @@ public class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
                 .filter(found -> found.hasMember(command.userId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
 
-        if (!workspace.canDelete(command.userId())) {
-            throw new ForbiddenException("Only the owner can delete a workspace");
+        if (!workspace.can(command.userId(), Permission.DELETE_WORKSPACE)) {
+            throw new PermissionDeniedException(Permission.DELETE_WORKSPACE.name());
         }
 
         List<String> keys = evidenceRepository.findKeysOfWorkspace(workspace.getId());

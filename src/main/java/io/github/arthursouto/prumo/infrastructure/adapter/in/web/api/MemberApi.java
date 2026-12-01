@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.api;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.ChangeMemberRoleRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.CreateInviteRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.InviteResponse;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.IssuedInviteResponse;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -57,9 +59,23 @@ public interface MemberApi {
             @PathVariable UUID userId
     );
 
+    @Operation(summary = "Change a member's role",
+            description = "Owners and admins give a member the role ADMIN, MEMBER or VIEWER; it holds from the member's next request. "
+                    + "403 with code PERMISSION_DENIED without the MANAGE_MEMBERS permission, and with code OWNER_PROTECTED for the owner; "
+                    + "404 when the target is not a member; 409 with code LAST_ADMIN when no owner or admin would remain; 422 for OWNER. "
+                    + "The member's current role changes nothing.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @PutMapping("/{userId}/role")
+    MemberResponse changeRole(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody ChangeMemberRoleRequest request
+    );
+
     @Operation(summary = "Invite someone to the workspace",
             description = "Returns the token of the link once; only its hash is stored. The link is valid for app.invites.ttl (7 days by default) "
-                    + "and works once. 403 for a member, 409 when the e-mail already belongs to a member or has an open invite, 422 for OWNER.",
+                    + "and works once. 403 without the MANAGE_MEMBERS permission, 409 when the e-mail already belongs to a member or has an open invite, 422 for OWNER.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/invites")
     ResponseEntity<IssuedInviteResponse> invite(

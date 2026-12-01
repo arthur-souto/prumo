@@ -2,6 +2,7 @@ package io.github.arthursouto.prumo.application.usecase;
 
 import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceInvite;
 
 import java.util.UUID;
@@ -18,7 +19,7 @@ public class InviteAccess {
     }
 
     public WorkspaceInvite managed(UUID userId, UUID workspaceId, UUID inviteId) {
-        access.editor(userId, workspaceId);
+        access.require(userId, workspaceId, Permission.MANAGE_MEMBERS);
 
         return inviteRepository.findById(inviteId)
                 .filter(invite -> invite.getWorkspaceId().equals(workspaceId))

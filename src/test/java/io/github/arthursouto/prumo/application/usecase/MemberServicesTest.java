@@ -1,13 +1,19 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.application.port.in.command.ChangeMemberRoleCommand;
 import io.github.arthursouto.prumo.application.port.in.command.LeaveWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceMemberCommand;
+import io.github.arthursouto.prumo.application.port.in.result.MemberView;
+import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
+import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
+import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
+import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
-import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
-import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.domain.model.user.User;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceMember;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
@@ -45,6 +51,10 @@ class MemberServicesTest {
     private Workspace workspace;
     private RemoveWorkspaceMemberService remove;
     private LeaveWorkspaceService leave;
+    private ChangeMemberRoleService changeRole;
+
+    @Mock
+    private UserRepositoryPort userRepository;
 
     @BeforeEach
     void setUp() {
@@ -55,6 +65,7 @@ class MemberServicesTest {
         WorkspaceAccess access = new WorkspaceAccess(workspaceRepository);
         remove = new RemoveWorkspaceMemberService(access, workspaceRepository);
         leave = new LeaveWorkspaceService(access, workspaceRepository);
+        changeRole = new ChangeMemberRoleService(access, workspaceRepository, userRepository);
     }
 
     @Test
@@ -139,5 +150,48 @@ class MemberServicesTest {
                 .isInstanceOf(ConflictException.class);
 
         verify(workspaceRepository, never()).removeMember(any(), any(), any());
+    }
+
+    @Test
+    void anAdminChangesARoleAndOnlyThatMembershipIsUpdated() {
+        when(userRepository.findById(memberId)).thenReturn(Optional.of(User.registerExternal("Zoe", "zoe@example.com", null)));
+
+        MemberView view = changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.VIEWER));
+
+        assertThat(view.role()).isEqualTo(WorkspaceRole.VIEWER);
+        assertThat(view.email()).isEqualTo("zoe@example.com");
+        verify(workspaceRepository).changeRole(workspace.getId(), memberId, WorkspaceRole.VIEWER);
+        verify(workspaceRepository, never()).save(any());
+    }
+
+    @Test
+    void theSameRoleWritesNothing() {
+        when(userRepository.findById(memberId)).thenReturn(Optional.of(User.registerExternal("Zoe", "zoe@example.com", null)));
+
+        changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.MEMBER));
+
+        verify(workspaceRepository, never()).changeRole(any(), any(), any());
+    }
+
+    @Test
+    void aMemberCannotChangeRolesAndAStrangerGetsNotFound() {
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(memberId, workspace.getId(), memberId, WorkspaceRole.ADMIN)))
+                .isInstanceOf(PermissionDeniedException.class);
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(memberId, workspace.getId(), UUID.randomUUID(), WorkspaceRole.ADMIN)))
+                .isInstanceOf(PermissionDeniedException.class);
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(UUID.randomUUID(), workspace.getId(), memberId, WorkspaceRole.ADMIN)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(workspaceRepository, never()).changeRole(any(), any(), any());
+    }
+
+    @Test
+    void refusedChangesWriteNothing() {
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), ownerId, WorkspaceRole.ADMIN)))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.OWNER)))
+                .isInstanceOf(BusinessRuleException.class);
+
+        verify(workspaceRepository, never()).changeRole(any(), any(), any());
     }
 }

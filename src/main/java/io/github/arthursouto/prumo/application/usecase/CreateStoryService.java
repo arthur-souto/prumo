@@ -11,6 +11,7 @@ import io.github.arthursouto.prumo.domain.model.board.ColumnKind;
 import io.github.arthursouto.prumo.domain.model.board.Rank;
 import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.List;
@@ -37,7 +38,7 @@ public class CreateStoryService implements CreateStoryUseCase {
 
     @Override
     public UserStory execute(CreateStoryCommand command) {
-        Workspace workspace = access.member(command.userId(), command.workspaceId());
+        Workspace workspace = access.require(command.userId(), command.workspaceId(), Permission.EDIT_STORIES);
         Board board = boards.ensure(workspace);
         BoardColumn column = command.columnId() == null
                 ? board.ofKind(ColumnKind.TODO).orElseGet(board::first)

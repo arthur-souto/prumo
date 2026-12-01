@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -26,7 +27,7 @@ public class AssignStoryService implements AssignStoryUseCase {
 
     @Override
     public UserStory execute(AssignStoryCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
         UUID before = story.getAssigneeId();
 
         if (command.assigneeId() == null) {

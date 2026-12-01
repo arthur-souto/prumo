@@ -5,10 +5,11 @@ import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceEntity;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceMemberEntity;
-import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.WorkspaceJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStoryJpaRepository;
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.WorkspaceJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.WorkspaceMemberJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.mapper.WorkspaceMapper;
 import org.springframework.core.NestedExceptionUtils;
@@ -112,6 +113,12 @@ public class WorkspacePersistenceAdapter implements WorkspaceRepositoryPort {
         unassigned.forEach(storyId -> activityRepository.save(historyOf.apply(storyId)));
 
         return unassigned;
+    }
+
+    @Override
+    @Transactional
+    public void changeRole(UUID workspaceId, UUID userId, WorkspaceRole role) {
+        memberRepository.updateRole(workspaceId, userId, role);
     }
 
     @Override

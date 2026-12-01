@@ -3,8 +3,9 @@ package io.github.arthursouto.prumo.application.usecase;
 import io.github.arthursouto.prumo.application.port.in.UpdateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
-import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 public class UpdateWorkspaceService implements UpdateWorkspaceUseCase {
@@ -21,8 +22,8 @@ public class UpdateWorkspaceService implements UpdateWorkspaceUseCase {
                 .filter(found -> found.hasMember(command.userId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
 
-        if (!workspace.canEdit(command.userId())) {
-            throw new ForbiddenException("Only owners and admins can edit a workspace");
+        if (!workspace.can(command.userId(), Permission.MANAGE_WORKSPACE)) {
+            throw new PermissionDeniedException(Permission.MANAGE_WORKSPACE.name());
         }
 
         workspace.update(

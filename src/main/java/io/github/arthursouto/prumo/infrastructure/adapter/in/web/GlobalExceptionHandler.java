@@ -11,6 +11,7 @@ import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.DomainException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -48,7 +49,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ForbiddenException.class)
     public ProblemDetail handleForbidden(ForbiddenException exception) {
-        return withCode(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage()), exception);
+        ProblemDetail problem = withCode(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage()), exception);
+
+        if (exception instanceof PermissionDeniedException denied) {
+            problem.setProperty("permission", denied.getPermission());
+        }
+
+        return problem;
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

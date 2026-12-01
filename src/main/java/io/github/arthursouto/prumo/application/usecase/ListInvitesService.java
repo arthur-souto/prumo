@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.ListInvitesQuery;
 import io.github.arthursouto.prumo.application.port.in.result.InviteView;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.time.Clock;
 import java.util.List;
@@ -24,7 +25,7 @@ public class ListInvitesService implements ListInvitesUseCase {
 
     @Override
     public List<InviteView> execute(ListInvitesQuery query) {
-        access.editor(query.userId(), query.workspaceId());
+        access.require(query.userId(), query.workspaceId(), Permission.MANAGE_MEMBERS);
 
         return views.views(inviteRepository.findOpenByWorkspaceId(query.workspaceId()), clock.instant());
     }

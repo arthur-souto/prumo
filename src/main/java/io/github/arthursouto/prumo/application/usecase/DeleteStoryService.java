@@ -7,6 +7,7 @@ import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.util.List;
 
@@ -30,7 +31,7 @@ public class DeleteStoryService implements DeleteStoryUseCase {
 
     @Override
     public void execute(DeleteStoryCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.DELETE_STORIES);
         List<Evidence> evidences = evidenceRepository.findOfStory(story.getId());
 
         storyRepository.deleteById(story.getId());

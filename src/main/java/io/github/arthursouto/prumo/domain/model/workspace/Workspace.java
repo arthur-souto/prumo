@@ -3,6 +3,7 @@ package io.github.arthursouto.prumo.domain.model.workspace;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 
 import java.time.Instant;
@@ -117,8 +118,8 @@ public final class Workspace {
         if (actorId.equals(targetId)) {
             return leave(actorId);
         }
-        if (!canEdit(actorId)) {
-            throw new ForbiddenException("Only owners and admins can remove members");
+        if (!can(actorId, Permission.MANAGE_MEMBERS)) {
+            throw new PermissionDeniedException(Permission.MANAGE_MEMBERS.name());
         }
 
         WorkspaceMember target = memberOf(targetId);
@@ -139,17 +140,47 @@ public final class Workspace {
         return detach(member);
     }
 
+    public RoleChange changeRole(UUID actorId, UUID targetId, WorkspaceRole role) {
+        if (!can(actorId, Permission.MANAGE_MEMBERS)) {
+            throw new PermissionDeniedException(Permission.MANAGE_MEMBERS.name());
+        }
+
+        WorkspaceMember target = memberOf(targetId);
+        if (target.getRole() == WorkspaceRole.OWNER) {
+            throw new ForbiddenException(OWNER_PROTECTED, "The role of the owner of the workspace cannot be changed");
+        }
+        if (role == WorkspaceRole.OWNER) {
+            throw new BusinessRuleException("A workspace has a single owner");
+        }
+
+        RoleChange change = new RoleChange(targetId, target.getRole(), role);
+        if (!change.changed()) {
+            return change;
+        }
+        if (isAdmin(target.getRole()) && !isAdmin(role)) {
+            requireAnotherAdmin(target);
+        }
+
+        target.changeRole(role);
+
+        return change;
+    }
+
     private WorkspaceMember detach(WorkspaceMember member) {
+        requireAnotherAdmin(member);
+        members.remove(member);
+
+        return member;
+    }
+
+    private void requireAnotherAdmin(WorkspaceMember member) {
         boolean adminRemains = members.stream()
                 .filter(other -> !other.getUserId().equals(member.getUserId()))
                 .anyMatch(other -> isAdmin(other.getRole()));
         if (!adminRemains) {
-            throw new ConflictException(LAST_ADMIN, "The workspace needs at least one owner or admin, so its last one cannot leave or be removed");
+            throw new ConflictException(LAST_ADMIN,
+                    "The workspace needs at least one owner or admin, so its last one cannot leave, be removed or lose the role");
         }
-
-        members.remove(member);
-
-        return member;
     }
 
     private WorkspaceMember memberOf(UUID userId) {

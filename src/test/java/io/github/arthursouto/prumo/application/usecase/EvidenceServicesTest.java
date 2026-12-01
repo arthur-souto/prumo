@@ -17,11 +17,12 @@ import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
-import io.github.arthursouto.prumo.application.port.out.result.OptimizedImage;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.result.OptimizedImage;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
@@ -71,6 +72,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -442,14 +444,27 @@ class EvidenceServicesTest {
     }
 
     @Test
-    void deletingTheStoryRemovesTheFilesOfItsEvidences() {
+    void anAdminDeletesTheStoryAndTheFilesOfItsEvidences() {
         uploaded(memberId, null);
         uploaded(ownerId, criterion.id());
 
-        new DeleteStoryService(stories, storyRepository, evidenceRepository, storage).execute(new DeleteStoryCommand(memberId, workspace.getId(), "PRU-1"));
+        new DeleteStoryService(stories, storyRepository, evidenceRepository, storage).execute(new DeleteStoryCommand(adminId, workspace.getId(), "PRU-1"));
 
         verify(storyRepository).deleteById(story.getId());
         assertThat(storage.keys()).isEmpty();
+    }
+
+    @Test
+    void aMemberEditsTheStoryButCannotDeleteItNorItsEvidenceFiles() {
+        uploaded(memberId, null);
+        DeleteStoryService delete = new DeleteStoryService(stories, storyRepository, evidenceRepository, storage);
+
+        assertThatThrownBy(() -> delete.execute(new DeleteStoryCommand(memberId, workspace.getId(), "PRU-1")))
+                .isInstanceOfSatisfying(PermissionDeniedException.class,
+                        denied -> assertThat(denied.getPermission()).isEqualTo("DELETE_STORIES"));
+
+        verify(storyRepository, never()).deleteById(any());
+        assertThat(storage.keys()).hasSize(1);
     }
 
     /** A plain map, standing in for the database; the database itself is covered by EvidenceIT. */

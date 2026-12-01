@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.ChangeMemberRoleUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.LeaveWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
@@ -7,6 +8,7 @@ import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCa
 import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceMemberUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
+import io.github.arthursouto.prumo.application.port.in.command.ChangeMemberRoleCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateInviteCommand;
 import io.github.arthursouto.prumo.application.port.in.command.LeaveWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ListInvitesQuery;
@@ -20,6 +22,7 @@ import io.github.arthursouto.prumo.application.port.in.result.MemberView;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.workspace.InviteState;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
@@ -47,6 +50,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -74,6 +78,9 @@ class MemberControllerTest {
     @Mock
     private LeaveWorkspaceUseCase leaveWorkspace;
 
+    @Mock
+    private ChangeMemberRoleUseCase changeRole;
+
     private MockMvc mockMvc;
     private final UUID userId = UUID.randomUUID();
     private final UUID workspaceId = UUID.randomUUID();
@@ -83,7 +90,7 @@ class MemberControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new MemberController(listMembers, createInvite, listInvites, reissueInvite, revokeInvite, removeMember, leaveWorkspace))
+                .standaloneSetup(new MemberController(listMembers, createInvite, listInvites, reissueInvite, revokeInvite, removeMember, leaveWorkspace, changeRole))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -240,5 +247,63 @@ class MemberControllerTest {
         mockMvc.perform(delete(members() + "/not-a-uuid").principal(principal())).andExpect(status().isBadRequest());
 
         verifyNoInteractions(removeMember);
+    }
+
+    @Test
+    void changingARoleAnswersTheMemberWithTheNewRole() throws Exception {
+        UUID memberId = UUID.randomUUID();
+        when(changeRole.execute(new ChangeMemberRoleCommand(userId, workspaceId, memberId, WorkspaceRole.VIEWER)))
+                .thenReturn(new MemberView(memberId, "Zoe", null, WorkspaceRole.VIEWER, "zoe@example.com", Instant.parse("2026-12-01T12:00:00Z")));
+
+        mockMvc.perform(put(members() + "/" + memberId + "/role").principal(principal())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"VIEWER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(memberId.toString()))
+                .andExpect(jsonPath("$.role").value("VIEWER"));
+    }
+
+    @Test
+    void aRoleChangeNeedsAKnownRole() throws Exception {
+        UUID memberId = UUID.randomUUID();
+
+        mockMvc.perform(put(members() + "/" + memberId + "/role").principal(principal())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(members() + "/" + memberId + "/role").principal(principal())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"SUPERUSER\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(changeRole);
+    }
+
+    @Test
+    void aMissingPermissionIsAForbiddenWithAStableCodeAndThePermission() throws Exception {
+        when(changeRole.execute(any())).thenThrow(new PermissionDeniedException("MANAGE_MEMBERS"));
+
+        mockMvc.perform(put(members() + "/" + UUID.randomUUID() + "/role").principal(principal())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PERMISSION_DENIED"))
+                .andExpect(jsonPath("$.permission").value("MANAGE_MEMBERS"))
+                .andExpect(jsonPath("$.detail").value("Your role in this workspace does not have the MANAGE_MEMBERS permission"));
+    }
+
+    @Test
+    void roleChangeRulesMapToTheirStatusCodes() throws Exception {
+        when(changeRole.execute(any()))
+                .thenThrow(new ForbiddenException(Workspace.OWNER_PROTECTED, "The role of the owner of the workspace cannot be changed"))
+                .thenThrow(new ConflictException(Workspace.LAST_ADMIN, "The workspace needs at least one owner or admin"))
+                .thenThrow(new BusinessRuleException("A workspace has a single owner"));
+        String path = members() + "/" + UUID.randomUUID() + "/role";
+
+        mockMvc.perform(put(path).principal(principal()).contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OWNER_PROTECTED"))
+                .andExpect(jsonPath("$.permission").doesNotExist());
+        mockMvc.perform(put(path).principal(principal()).contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LAST_ADMIN"));
+        mockMvc.perform(put(path).principal(principal()).contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"OWNER\"}"))
+                .andExpect(status().isUnprocessableEntity());
     }
 }

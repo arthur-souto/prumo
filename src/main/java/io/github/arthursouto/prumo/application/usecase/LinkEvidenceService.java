@@ -9,6 +9,7 @@ import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 /** Any member can tie an evidence to a criterion, as any member can check a criterion off. */
 public class LinkEvidenceService implements LinkEvidenceUseCase {
@@ -33,7 +34,7 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
 
     @Override
     public EvidenceView execute(LinkEvidenceCommand command) {
-        Evidence evidence = evidences.visibleTo(command.userId(), command.workspaceId(), command.evidenceId());
+        Evidence evidence = evidences.editableBy(command.userId(), command.workspaceId(), command.evidenceId());
         UserStory story = storyRepository.findById(evidence.getStoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Story not found"));
 

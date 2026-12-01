@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.UUID;
@@ -25,11 +26,17 @@ public class EvidenceAccess {
         return find(workspaceId, evidenceId);
     }
 
+    public Evidence editableBy(UUID userId, UUID workspaceId, UUID evidenceId) {
+        access.require(userId, workspaceId, Permission.EDIT_STORIES);
+
+        return find(workspaceId, evidenceId);
+    }
+
     public Evidence removableBy(UUID userId, UUID workspaceId, UUID evidenceId) {
-        Workspace workspace = access.member(userId, workspaceId);
+        Workspace workspace = access.require(userId, workspaceId, Permission.EDIT_STORIES);
         Evidence evidence = find(workspaceId, evidenceId);
 
-        if (!evidence.isUploadedBy(userId) && !workspace.canEdit(userId)) {
+        if (!evidence.isUploadedBy(userId) && !workspace.can(userId, Permission.MANAGE_WORKSPACE)) {
             throw new ForbiddenException("Only the author or a workspace owner or admin can remove this evidence");
         }
 

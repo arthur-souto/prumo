@@ -7,6 +7,7 @@ import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceInvite;
 
@@ -43,7 +44,7 @@ public class CreateInviteService implements CreateInviteUseCase {
 
     @Override
     public IssuedInvite execute(CreateInviteCommand command) {
-        Workspace workspace = access.editor(command.userId(), command.workspaceId());
+        Workspace workspace = access.require(command.userId(), command.workspaceId(), Permission.MANAGE_MEMBERS);
         String email = normalize(command.email());
 
         if (email != null) {

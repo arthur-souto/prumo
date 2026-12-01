@@ -14,6 +14,7 @@ import io.github.arthursouto.prumo.domain.model.board.Board;
 import io.github.arthursouto.prumo.domain.model.github.ConnectedRepository;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 public class CreateSubtaskService implements CreateSubtaskUseCase {
@@ -50,7 +51,7 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
 
     @Override
     public SubtaskView execute(CreateSubtaskCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.storyKey());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.storyKey(), Permission.EDIT_STORIES);
         ConnectedRepository repository = null;
         String branch = null;
 
@@ -68,7 +69,7 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
             }
         }
 
-        Workspace workspace = lookup.workspace(command.userId(), command.workspaceId());
+        Workspace workspace = lookup.workspace(command.userId(), command.workspaceId(), Permission.EDIT_STORIES);
         Board board = boards.ensure(workspace);
         int number = boardRepository.allocateStoryNumber(workspace.getId());
         int position = subtaskRepository.findAllByStoryId(story.getId()).size();

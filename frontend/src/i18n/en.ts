@@ -643,8 +643,8 @@ export const en = {
     yourRole: "Your role",
     can: {
       OWNER: "Everything in the workspace, including deleting it. There is a single owner.",
-      ADMIN: "Manages the workspace: settings, picture, columns, sprints, GitHub repositories and invites. Cannot delete the workspace.",
-      MEMBER: "Works on the board: creates, edits and moves stories and subtasks, comments, adds evidences and creates branches. Does not change settings, sprints or invites.",
+      ADMIN: "Manages the workspace: settings, picture, columns, sprints, GitHub repositories, invites and roles, and deletes stories. Cannot delete the workspace.",
+      MEMBER: "Works on the board: creates, edits and moves stories and subtasks, comments, adds evidences and creates branches. Does not delete stories nor change settings, sprints or invites.",
       VIEWER: "Reads everything in the workspace, but does not create, edit, comment or upload anything. Can leave the workspace.",
     },
   },

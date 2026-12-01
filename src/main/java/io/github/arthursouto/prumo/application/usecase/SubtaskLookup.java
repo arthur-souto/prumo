@@ -7,6 +7,7 @@ import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.story.PullRequest;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.List;
@@ -25,12 +26,16 @@ public class SubtaskLookup {
         this.storyRepository = storyRepository;
     }
 
-    public Workspace workspace(UUID userId, UUID workspaceId) {
-        return access.member(userId, workspaceId);
+    public Workspace workspace(UUID userId, UUID workspaceId, Permission permission) {
+        return access.require(userId, workspaceId, permission);
     }
 
     public Subtask asMember(UUID userId, UUID workspaceId, String key) {
-        access.member(userId, workspaceId);
+        return require(userId, workspaceId, key, Permission.VIEW);
+    }
+
+    public Subtask require(UUID userId, UUID workspaceId, String key, Permission permission) {
+        access.require(userId, workspaceId, permission);
 
         return subtaskRepository.findByWorkspaceIdAndKey(workspaceId, key.toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new ResourceNotFoundException("Subtask not found"));
