@@ -26,3 +26,9 @@
   height: 2.75rem;
   font-size: var(--font-size-lg);
 }
+
+.xl {
+  width: 4rem;
+  height: 4rem;
+  font-size: var(--font-size-2xl);
+}

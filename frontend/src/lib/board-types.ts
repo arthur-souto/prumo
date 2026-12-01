@@ -138,6 +138,7 @@ export type ActivityEntry = {
   source: ChangeSource;
   actorId: string | null;
   actorName: string | null;
+  actorAvatarUrl: string | null;
   subtaskKey: string | null;
   from: string | null;
   to: string | null;

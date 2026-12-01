@@ -32,6 +32,7 @@ final class BoardFixtures {
                 base.getName(),
                 base.getSlug(),
                 base.getDescription(),
+                null,
                 ownerId,
                 members,
                 base.getCreatedAt(),

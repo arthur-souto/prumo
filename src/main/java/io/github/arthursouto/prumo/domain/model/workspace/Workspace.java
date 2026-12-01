@@ -15,6 +15,7 @@ public final class Workspace {
     private String name;
     private final String slug;
     private String description;
+    private String avatarUrl;
     private final UUID ownerId;
     private final List<WorkspaceMember> members;
     private final Instant createdAt;
@@ -24,6 +25,7 @@ public final class Workspace {
                        String name,
                        String slug,
                        String description,
+                       String avatarUrl,
                        UUID ownerId,
                        List<WorkspaceMember> members,
                        Instant createdAt,
@@ -32,6 +34,7 @@ public final class Workspace {
         this.name = name;
         this.slug = slug;
         this.description = description;
+        this.avatarUrl = avatarUrl;
         this.ownerId = ownerId;
         this.members = new ArrayList<>(members);
         this.createdAt = createdAt;
@@ -48,6 +51,7 @@ public final class Workspace {
                 name,
                 slug,
                 description,
+                null,
                 ownerId,
                 List.of(owner),
                 now,
@@ -59,6 +63,7 @@ public final class Workspace {
                                     String name,
                                     String slug,
                                     String description,
+                                    String avatarUrl,
                                     UUID ownerId,
                                     List<WorkspaceMember> members,
                                     Instant createdAt,
@@ -68,6 +73,7 @@ public final class Workspace {
                 name,
                 slug,
                 description,
+                avatarUrl,
                 ownerId,
                 members,
                 createdAt,
@@ -78,6 +84,11 @@ public final class Workspace {
     public void update(String name, String description) {
         this.name = name;
         this.description = description;
+        this.updatedAt = Instant.now();
+    }
+
+    public void changeAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
         this.updatedAt = Instant.now();
     }
 
@@ -130,6 +141,10 @@ public final class Workspace {
 
     public String getDescription() {
         return description;
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
     }
 
     public UUID getOwnerId() {

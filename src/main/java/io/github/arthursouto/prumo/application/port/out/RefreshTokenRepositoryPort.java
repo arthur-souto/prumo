@@ -15,4 +15,7 @@ public interface RefreshTokenRepositoryPort {
     void rotate(RefreshToken current, RefreshToken next);
 
     void revokeFamily(UUID familyId, Instant revokedAt);
+
+    /** Ends every session of the user, as after a password change. */
+    void revokeAllOfUser(UUID userId, Instant revokedAt);
 }

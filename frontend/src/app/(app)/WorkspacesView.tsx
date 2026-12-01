@@ -79,7 +79,7 @@ export function WorkspacesView({ workspaces }: { workspaces: WorkspaceRow[] }) {
                 <li key={workspace.id}>
                   <Link href={`/workspaces/${workspace.id}/board`} className={styles.card}>
                     <span className={styles.cardHead}>
-                      <WorkspaceIcon id={workspace.id} name={workspace.name} />
+                      <WorkspaceIcon id={workspace.id} name={workspace.name} src={workspace.avatarUrl} />
                       <span className={styles.cardName}>{workspace.name}</span>
                       <Lozenge tone={workspace.role === "OWNER" ? "blue" : "neutral"}>{t(`workspaces.roles.${workspace.role}`)}</Lozenge>
                     </span>

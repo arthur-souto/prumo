@@ -29,6 +29,9 @@ public class WorkspaceEntity {
 
     private String description;
 
+    @Column(name = "avatar_url")
+    private String avatarUrl;
+
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 

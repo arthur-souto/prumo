@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Lozenge } from "@/components/ui/Lozenge";
 import { requireUser } from "@/lib/session";
-import { getBoard, getWorkspace } from "@/lib/workspaces";
+import { getBoard, getWorkspace, listMembers } from "@/lib/workspaces";
 import { getT } from "@/i18n/server";
 import { dateLocale } from "@/i18n/core";
 import { formatDate } from "@/lib/workspace-types";
 import { BoardSettings } from "./BoardSettings";
 import { MemberInvites } from "./MemberInvites";
+import { MembersCard } from "./MembersCard";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { WorkspaceSettings } from "./WorkspaceSettings";
 import styles from "./workspace.module.css";
@@ -26,8 +27,8 @@ export async function generateMetadata({ params }: WorkspacePageProps): Promise<
 export default async function WorkspacePage({ params, searchParams }: WorkspacePageProps) {
   const { id } = await params;
   const { refreshed } = await searchParams;
-  await requireUser(`/workspaces/${id}`, refreshed);
-  const [workspace, board ] = await Promise.all([getWorkspace(id), getBoard(id)]);
+  const user = await requireUser(`/workspaces/${id}`, refreshed);
+  const [workspace, board, members] = await Promise.all([getWorkspace(id), getBoard(id), listMembers(id)]);
   const { t, locale } = await getT();
 
   if (!workspace || !board) {
@@ -57,6 +58,7 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             id={workspace.id}
             name={workspace.name}
             description={workspace.description}
+            avatarUrl={workspace.avatarUrl}
             canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
             canDelete={workspace.role === "OWNER"}
           />
@@ -69,6 +71,8 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             hasStories={board.stories.length > 0}
             canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
           />
+
+          <MembersCard members={members} userId={user.id} role={workspace.role} />
 
           {workspace.role === "OWNER" || workspace.role === "ADMIN" ? <MemberInvites workspaceId={workspace.id} /> : null}
         </div>

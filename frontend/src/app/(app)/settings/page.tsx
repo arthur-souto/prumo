@@ -4,6 +4,8 @@ import { getGithubConnection } from "@/lib/workspaces";
 import { getT } from "@/i18n/server";
 import styles from "../workspaces/[id]/workspace.module.css";
 import { GithubTokenSettings } from "./GithubTokenSettings";
+import { PasswordSettings } from "./PasswordSettings";
+import { ProfileSettings } from "./ProfileSettings";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -16,16 +18,18 @@ type SettingsPageProps = {
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
   const { refreshed } = await searchParams;
-  await requireUser("/settings", refreshed);
+  const user = await requireUser("/settings", refreshed);
   const connection = await getGithubConnection();
   const { t } = await getT();
 
   return (
-<div className={styles.page}>
-        <h1 className={styles.title}>{t("settings.title")}</h1>
-        <div className={styles.grid}>
-          <GithubTokenSettings connection={connection} />
-        </div>
+    <div className={styles.page}>
+      <h1 className={styles.title}>{t("settings.title")}</h1>
+      <div className={styles.grid}>
+        <ProfileSettings name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
+        <PasswordSettings hasPassword={user.hasPassword} />
+        <GithubTokenSettings connection={connection} />
       </div>
+    </div>
   );
 }

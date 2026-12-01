@@ -1,14 +1,17 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.CreateWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.DeleteWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.GetWorkspaceQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ListWorkspacesQuery;
+import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceAvatarCommand;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateWorkspaceCommand;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -27,12 +31,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -57,6 +64,12 @@ class WorkspaceControllerTest {
     @Mock
     private DeleteWorkspaceUseCase deleteWorkspace;
 
+    @Mock
+    private ChangeWorkspaceAvatarUseCase changeAvatar;
+
+    @Mock
+    private RemoveWorkspaceAvatarUseCase removeAvatar;
+
     private MockMvc mockMvc;
     private final UUID userId = UUID.randomUUID();
 
@@ -68,7 +81,9 @@ class WorkspaceControllerTest {
                         listWorkspaces,
                         getWorkspace,
                         updateWorkspace,
-                        deleteWorkspace
+                        deleteWorkspace,
+                        changeAvatar,
+                        removeAvatar
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -190,6 +205,42 @@ class WorkspaceControllerTest {
 
         mockMvc.perform(delete("/api/v1/workspaces/" + id).principal(principal()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void thePictureIsUploadedAsMultipartAndReturnedInTheWorkspace() throws Exception {
+        Workspace workspace = Workspace.create("Acme", "acme", null, userId);
+        workspace.changeAvatarUrl("/api/v1/avatars/" + UUID.randomUUID());
+        when(changeAvatar.execute(argThat(command -> command.userId().equals(userId) && command.workspaceId().equals(workspace.getId()))))
+                .thenReturn(workspace);
+
+        mockMvc.perform(multipart("/api/v1/workspaces/" + workspace.getId() + "/avatar")
+                        .file(new MockMultipartFile("file", "logo.png", "image/png", new byte[]{1, 2, 3}))
+                        .principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(workspace.getAvatarUrl()))
+                .andExpect(jsonPath("$.role").value("OWNER"));
+    }
+
+    @Test
+    void aMemberCannotChangeThePicture() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(changeAvatar.execute(any())).thenThrow(new ForbiddenException("Only owners and admins can edit this workspace"));
+
+        mockMvc.perform(multipart("/api/v1/workspaces/" + id + "/avatar")
+                        .file(new MockMultipartFile("file", "logo.png", "image/png", new byte[]{1}))
+                        .principal(principal()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void removingThePictureReturnsTheWorkspaceWithoutIt() throws Exception {
+        Workspace workspace = Workspace.create("Acme", "acme", null, userId);
+        when(removeAvatar.execute(new RemoveWorkspaceAvatarCommand(userId, workspace.getId()))).thenReturn(workspace);
+
+        mockMvc.perform(delete("/api/v1/workspaces/" + workspace.getId() + "/avatar").principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").isEmpty());
     }
 
     private UsernamePasswordAuthenticationToken principal() {

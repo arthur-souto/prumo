@@ -13,18 +13,22 @@ import java.util.List;
 
 /**
  * The database drops everything in the workspace with it; the evidence files are removed here, after the workspace is
- * gone. A file that cannot be removed does not fail the request: the orphan cleanup removes it later.
+ * gone, and so is its picture. A file that cannot be removed does not fail the request: the orphan cleanup removes it
+ * later.
  */
 public class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
 
     private final WorkspaceRepositoryPort workspaceRepository;
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
+    private final AvatarImages images;
 
-    public DeleteWorkspaceService(WorkspaceRepositoryPort workspaceRepository, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage) {
+    public DeleteWorkspaceService(WorkspaceRepositoryPort workspaceRepository, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage,
+                                  AvatarImages images) {
         this.workspaceRepository = workspaceRepository;
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
+        this.images = images;
     }
 
     @Override
@@ -40,6 +44,7 @@ public class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
         List<String> keys = evidenceRepository.findKeysOfWorkspace(workspace.getId());
 
         workspaceRepository.deleteById(workspace.getId());
+        images.discard(workspace.getAvatarUrl());
 
         for (String key : keys) {
             try {

@@ -131,7 +131,7 @@ export function ActivityFeed({ workspaceId, scope, version }: ActivityFeedProps)
                         <Bot size={14} aria-hidden="true" />
                       </span>
                     ) : (
-                      <Avatar name={entry.actorName ?? t("activity.someone")} seed={entry.actorId ?? undefined} size="sm" />
+                      <Avatar name={entry.actorName ?? t("activity.someone")} seed={entry.actorId ?? undefined} src={entry.actorAvatarUrl} size="sm" />
                     )}
                   </span>
                   <span className={styles.text}>

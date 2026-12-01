@@ -13,4 +13,8 @@ public record CreateInviteRequest(
         @Schema(description = "ADMIN or MEMBER; OWNER is refused with 422", example = "MEMBER")
         @NotNull WorkspaceRole role
 ) {
+
+    public CreateInviteRequest {
+        email = email == null ? null : email.strip();
+    }
 }

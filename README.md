@@ -29,6 +29,7 @@
 - **Quadro Kanban** com arrastar e soltar, colunas configuráveis, filtros por sprint, prioridade, label e responsável, e busca com sugestões.
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
+- **Perfil e papéis:** cada pessoa troca nome, foto e senha em Configurações; donos e admins dão uma foto ao workspace; e todo membro vê quem está no workspace e o que cada papel pode fazer. Veja [docs/perfil.md](docs/perfil.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com o que foi feito por pessoas e pelo GitHub, e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
@@ -169,10 +170,11 @@ Quem já tem conta (por exemplo, criada com senha) vincula o GitHub estando loga
 | `GET /api/v1/workspaces/{id}` | Busca um workspace. Quem não é membro recebe 404 |
 | `PUT /api/v1/workspaces/{id}` | Altera nome e descrição (o slug não muda). `OWNER` e `ADMIN`; `MEMBER` recebe 403 |
 | `DELETE /api/v1/workspaces/{id}` | Exclui o workspace e seus vínculos. Só o `OWNER`; os demais recebem 403 |
+| `POST /api/v1/workspaces/{id}/avatar` | Envia a foto do workspace (multipart `file`, até 2 MB). `OWNER` e `ADMIN`. Remover: `DELETE` no mesmo caminho |
 
 Papéis por workspace: `OWNER`, `ADMIN` e `MEMBER`. Quem não é membro sempre recebe 404, para não revelar que o workspace existe. Excluir um usuário que é dono de workspace é bloqueado pelo banco: o workspace precisa ser excluído antes.
 
-No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, as configurações e a exclusão com confirmação pelo nome.
+No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, os membros com o papel de cada um, as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
 
 ### User stories e quadro Kanban
 
@@ -259,7 +261,7 @@ npm install
 npm run dev
 ```
 
-Telas: `/login`, `/register`, `/` (workspaces), `/settings` (token do GitHub), `/workspaces/{id}` (configurações), `/board`, `/backlog`, `/repositories` e `/subtasks/{key}`. O callback do GitHub é `/auth/callback`, então mantenha `FRONTEND_OAUTH_CALLBACK_URL=http://localhost:3000/auth/callback` no backend (para outro endereço, veja [docs/rede-local.md](docs/rede-local.md)). O front encaminha `/oauth2/*` e `/login/oauth2/*` ao backend, por isso o login com GitHub começa e termina na origem do front.
+Telas: `/login`, `/register`, `/` (workspaces), `/settings` (perfil, senha e token do GitHub), `/workspaces/{id}` (configurações), `/board`, `/backlog`, `/repositories` e `/subtasks/{key}`. O callback do GitHub é `/auth/callback`, então mantenha `FRONTEND_OAUTH_CALLBACK_URL=http://localhost:3000/auth/callback` no backend (para outro endereço, veja [docs/rede-local.md](docs/rede-local.md)). O front encaminha `/oauth2/*` e `/login/oauth2/*` ao backend, por isso o login com GitHub começa e termina na origem do front.
 
 #### Testes do front
 

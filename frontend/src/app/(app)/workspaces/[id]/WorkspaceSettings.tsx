@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PictureField } from "@/components/PictureField";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { Modal } from "@/components/ui/Modal";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextField } from "@/components/ui/TextField";
+import { WorkspaceIcon } from "@/components/ui/WorkspaceIcon";
 import { errorMessage, useT } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
 import modal from "../../modal-form.module.css";
@@ -17,11 +19,12 @@ type WorkspaceSettingsProps = {
   id: string;
   name: string;
   description: string | null;
+  avatarUrl: string | null;
   canEdit: boolean;
   canDelete: boolean;
 };
 
-export function WorkspaceSettings({ id, name, description, canEdit, canDelete }: WorkspaceSettingsProps) {
+export function WorkspaceSettings({ id, name, description, avatarUrl, canEdit, canDelete }: WorkspaceSettingsProps) {
   const router = useRouter();
   const t = useT();
   const [error, setError] = useState<string>();
@@ -82,6 +85,12 @@ export function WorkspaceSettings({ id, name, description, canEdit, canDelete }:
       {canEdit ? (
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>{t("workspace.settings")}</h2>
+          <PictureField
+            url={`/api/workspaces/${id}/avatar`}
+            hasPicture={avatarUrl !== null}
+            label={t("workspace.picture")}
+            preview={<WorkspaceIcon id={id} name={name} src={avatarUrl} size="lg" />}
+          />
           {error ? <Alert>{error}</Alert> : null}
           <form className={styles.form} onSubmit={onSave} key={`${name}-${description}`}>
             <TextField label={t("workspace.name")} name="name" defaultValue={name} maxLength={100} error={fields.name} required />

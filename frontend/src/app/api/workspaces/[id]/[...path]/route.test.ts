@@ -1,0 +1,35 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const proxyToBackend = vi.fn(async () => new Response(null, { status: 200 }));
+vi.mock("@/lib/proxy", () => ({ proxyToBackend }));
+
+const { DELETE, GET, POST } = await import("./route");
+
+function context(id: string, path: string[]) {
+  return { params: Promise.resolve({ id, path }) };
+}
+
+describe("workspace proxy", () => {
+  beforeEach(() => proxyToBackend.mockClear());
+
+  it("forwards the member invite routes", async () => {
+    await GET(new Request("http://localhost/x"), context("w1", ["members", "invites"]));
+    await POST(new Request("http://localhost/x", { method: "POST", body: "{}" }), context("w1", ["members", "invites", "i1", "reissue"]));
+    await DELETE(new Request("http://localhost/x", { method: "DELETE" }), context("w1", ["members", "invites", "i1"]));
+
+    expect(proxyToBackend.mock.calls).toEqual([
+      ["/api/v1/workspaces/w1/members/invites", "GET", undefined],
+      ["/api/v1/workspaces/w1/members/invites/i1/reissue", "POST", {}],
+      ["/api/v1/workspaces/w1/members/invites/i1", "DELETE", undefined],
+    ]);
+  });
+
+  it("refuses unknown roots and odd segments", async () => {
+    const unknown = await GET(new Request("http://localhost/x"), context("w1", ["admin"]));
+    const odd = await GET(new Request("http://localhost/x"), context("w1", ["members", "..%2F"]));
+
+    expect(unknown.status).toBe(404);
+    expect(odd.status).toBe(404);
+    expect(proxyToBackend).not.toHaveBeenCalled();
+  });
+});

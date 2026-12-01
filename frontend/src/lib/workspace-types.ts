@@ -5,6 +5,7 @@ export type Workspace = {
   name: string;
   slug: string;
   description: string | null;
+  avatarUrl: string | null;
   role: WorkspaceRole;
   memberCount: number;
   createdAt: string;

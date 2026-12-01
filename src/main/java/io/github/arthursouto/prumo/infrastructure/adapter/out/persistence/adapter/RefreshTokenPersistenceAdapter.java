@@ -42,4 +42,10 @@ public class RefreshTokenPersistenceAdapter implements RefreshTokenRepositoryPor
     public void revokeFamily(UUID familyId, Instant revokedAt) {
         repository.revokeFamily(familyId, revokedAt);
     }
+
+    @Override
+    @Transactional
+    public void revokeAllOfUser(UUID userId, Instant revokedAt) {
+        repository.revokeAllOfUser(userId, revokedAt);
+    }
 }

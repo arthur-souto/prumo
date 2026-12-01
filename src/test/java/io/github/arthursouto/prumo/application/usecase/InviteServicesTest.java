@@ -88,7 +88,7 @@ class InviteServicesTest {
         newcomer = user("Ada", "ada@example.com");
         other = user("Eve", "eve@example.com");
         Workspace base = Workspace.create("Acme", "acme", null, owner.getId());
-        workspace = Workspace.restore(base.getId(), base.getName(), base.getSlug(), base.getDescription(), owner.getId(),
+        workspace = Workspace.restore(base.getId(), base.getName(), base.getSlug(), base.getDescription(), null, owner.getId(),
                 List.of(base.getMembers().get(0),
                         WorkspaceMember.restore(UUID.randomUUID(), base.getId(), adminId, WorkspaceRole.ADMIN, START),
                         WorkspaceMember.restore(UUID.randomUUID(), base.getId(), memberId, WorkspaceRole.MEMBER, START)),

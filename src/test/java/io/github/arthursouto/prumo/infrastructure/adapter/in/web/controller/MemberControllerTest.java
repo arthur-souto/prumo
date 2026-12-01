@@ -99,6 +99,16 @@ class MemberControllerTest {
     }
 
     @Test
+    void spacesAroundTheEmailDoNotFailTheValidation() throws Exception {
+        when(createInvite.execute(new CreateInviteCommand(userId, workspaceId, "Ada@Example.com", WorkspaceRole.ADMIN)))
+                .thenReturn(new IssuedInvite(view, "plain-token"));
+
+        mockMvc.perform(post(invites()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"  Ada@Example.com \",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void inviteValidatesTheEmailAndRequiresARole() throws Exception {
         mockMvc.perform(post(invites()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"not-an-email\"}"))
