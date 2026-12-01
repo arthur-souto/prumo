@@ -19,7 +19,7 @@ O código não compara papéis, e sim permissões. A matriz abaixo existe num lu
 
 | Permissão | O que cobre | `OWNER` | `ADMIN` | `MEMBER` | `VIEWER` |
 |---|---|---|---|---|---|
-| `VIEW` | Ler tudo: quadro, histórias, subtarefas, comentários, evidências, sprints, membros e repositórios; sair do workspace | Sim | Sim | Sim | Sim |
+| `VIEW` | Ler tudo: quadro, histórias, subtarefas, comentários, evidências, sprints, membros e repositórios; conectar ao canal de tempo real ([cowork.md](cowork.md)); sair do workspace | Sim | Sim | Sim | Sim |
 | `COMMENT` | Comentar, e editar ou apagar os próprios comentários | Sim | Sim | Sim | Não |
 | `EDIT_STORIES` | Criar, editar, mover e atribuir histórias; criar, editar e excluir subtarefas; enviar, ligar e remover as próprias evidências; planejar histórias em sprints; ligar história a repositório, criar branch e sincronizar PRs | Sim | Sim | Sim | Não |
 | `DELETE_STORIES` | Excluir uma história | Sim | Sim | **Não** | Não |

@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.command.ChangeMemberRoleC
 import io.github.arthursouto.prumo.application.port.in.command.LeaveWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceMemberCommand;
 import io.github.arthursouto.prumo.application.port.in.result.MemberView;
+import io.github.arthursouto.prumo.application.port.out.RealtimePublisherPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
@@ -58,6 +59,9 @@ class MemberServicesTest {
     @Mock
     private UserRepositoryPort userRepository;
 
+    @Mock
+    private RealtimePublisherPort publisher;
+
     @BeforeEach
     void setUp() {
         workspace = Workspace.create("Acme", "acme", null, ownerId);
@@ -65,8 +69,8 @@ class MemberServicesTest {
         workspace.addMember(memberId, WorkspaceRole.MEMBER, Instant.parse("2026-12-01T12:00:00Z"));
         when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         WorkspaceAccess access = new WorkspaceAccess(workspaceRepository);
-        remove = new RemoveWorkspaceMemberService(access, workspaceRepository);
-        leave = new LeaveWorkspaceService(access, workspaceRepository);
+        remove = new RemoveWorkspaceMemberService(access, workspaceRepository, publisher);
+        leave = new LeaveWorkspaceService(access, workspaceRepository, publisher);
         changeRole = new ChangeMemberRoleService(access, workspaceRepository, userRepository);
     }
 
@@ -85,6 +89,7 @@ class MemberServicesTest {
         assertThat(entry.actorId()).isEqualTo(adminId);
         assertThat(entry.fromValue()).isEqualTo(memberId.toString());
         assertThat(entry.toValue()).isNull();
+        verify(publisher).close(workspace.getId(), memberId);
     }
 
     @Test
@@ -101,6 +106,7 @@ class MemberServicesTest {
                 .hasFieldOrPropertyWithValue("code", Workspace.LAST_ADMIN);
 
         verify(workspaceRepository, never()).removeMember(any(), any(), any());
+        verify(publisher, never()).close(any(), any());
     }
 
     @Test
@@ -144,6 +150,8 @@ class MemberServicesTest {
 
         verify(workspaceRepository).removeMember(eq(workspace.getId()), eq(memberId), any());
         verify(workspaceRepository).removeMember(eq(workspace.getId()), eq(adminId), any());
+        verify(publisher).close(workspace.getId(), memberId);
+        verify(publisher).close(workspace.getId(), adminId);
     }
 
     @Test

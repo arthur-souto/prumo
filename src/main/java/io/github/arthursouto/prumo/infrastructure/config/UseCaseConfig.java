@@ -63,6 +63,7 @@ import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCa
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.OpenRealtimeChannelUseCase;
 import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.PlanStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseCase;
@@ -109,6 +110,8 @@ import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
 import io.github.arthursouto.prumo.application.port.out.PasswordHasherPort;
+import io.github.arthursouto.prumo.application.port.out.RealtimeChannelPort;
+import io.github.arthursouto.prumo.application.port.out.RealtimePublisherPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SprintRepositoryPort;
@@ -196,6 +199,7 @@ import io.github.arthursouto.prumo.application.usecase.ListWorkspaceMembersServi
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspacesService;
 import io.github.arthursouto.prumo.application.usecase.MoveStoryService;
+import io.github.arthursouto.prumo.application.usecase.OpenRealtimeChannelService;
 import io.github.arthursouto.prumo.application.usecase.OptimizeStoredEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.PlanStoryService;
 import io.github.arthursouto.prumo.application.usecase.PullRequestSyncer;
@@ -777,8 +781,9 @@ public class UseCaseConfig {
     }
 
     @Bean
-    RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
-        return new RemoveWorkspaceMemberService(access, workspaceRepository);
+    RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
+                                                              RealtimePublisherPort publisher) {
+        return new RemoveWorkspaceMemberService(access, workspaceRepository, publisher);
     }
 
     @Bean
@@ -789,8 +794,9 @@ public class UseCaseConfig {
     }
 
     @Bean
-    LeaveWorkspaceUseCase leaveWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
-        return new LeaveWorkspaceService(access, workspaceRepository);
+    LeaveWorkspaceUseCase leaveWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
+                                                              RealtimePublisherPort publisher) {
+        return new LeaveWorkspaceService(access, workspaceRepository, publisher);
     }
 
     @Bean
@@ -1073,5 +1079,10 @@ public class UseCaseConfig {
     @Bean
     PlanStoryUseCase planStoryUseCase(StoryLookup stories, SprintLookup sprints, StoryRepositoryPort storyRepository) {
         return new PlanStoryService(stories, sprints, storyRepository);
+    }
+
+    @Bean
+    OpenRealtimeChannelUseCase openRealtimeChannelUseCase(WorkspaceAccess access, RealtimeChannelPort channel) {
+        return new OpenRealtimeChannelService(access, channel);
     }
 }

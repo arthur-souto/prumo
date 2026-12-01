@@ -90,6 +90,17 @@ app:
       enabled: ${SPRINT_SNAPSHOTS_ENABLED:true}
       interval: ${SPRINT_SNAPSHOTS_INTERVAL:1h}
       initial-delay: ${SPRINT_SNAPSHOTS_INITIAL_DELAY:30s}
+  # Cowork: the real-time channel and presence (docs/cowork.md). In memory, on a single backend instance.
+  realtime:
+    heartbeat-interval: ${PRUMO_REALTIME_HEARTBEAT_INTERVAL:10s}
+    presence-timeout: ${PRUMO_REALTIME_PRESENCE_TIMEOUT:30s}
+    disconnect-grace: ${PRUMO_REALTIME_DISCONNECT_GRACE:5s}
+    sweep-interval: ${PRUMO_REALTIME_SWEEP_INTERVAL:5s}
+    max-streams-per-user: ${PRUMO_REALTIME_MAX_STREAMS_PER_USER:10}
+    max-streams-per-workspace: ${PRUMO_REALTIME_MAX_STREAMS_PER_WORKSPACE:500}
+    keep-alive-interval: ${PRUMO_REALTIME_KEEP_ALIVE_INTERVAL:15s}
+    sweeper:
+      enabled: ${PRUMO_REALTIME_SWEEPER_ENABLED:true}
 
 server:
   # Local only by default. The front end reaches the backend from the same machine; use 0.0.0.0 only if something else must.
