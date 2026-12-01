@@ -54,6 +54,23 @@ Um `OWNER` ou `ADMIN` troca o papel de qualquer membro para `ADMIN`, `MEMBER` ou
 
 Um admin pode rebaixar outro admin, e a si mesmo, como pode removê-los ([membros.md](membros.md)).
 
+## Na tela
+
+A tela lê as permissões do campo `permissions` do workspace (`GET /api/v1/workspaces/{id}`) e consulta só ele, por um único helper `can(permissão)`. Ela não compara papéis. O que a pessoa não pode fazer some ou fica desabilitado com uma explicação:
+
+- **Ao lado da sua foto**, no topo, aparece o seu papel no workspace aberto (Dono, Admin, Membro, Leitor).
+- **Sem `EDIT_STORIES` (leitor):**
+  - o botão **Criar** do topo, os botões **Criar história** do quadro e das colunas, o atalho `c` e o convite para criar a primeira história somem;
+  - não dá para arrastar cards no quadro nem no planejamento, e um aviso diz que o papel é somente leitura;
+  - a história e a subtarefa abrem em modo leitura: campos desabilitados, descrição mostrada já formatada, sem **Salvar** e sem os controles de subtarefas, critérios e evidências;
+  - no backlog, os campos de cada linha ficam desabilitados e não há seleção em massa.
+- **Sem `COMMENT`:** a caixa de novo comentário some, e também editar ou apagar os próprios comentários.
+- **Sem `DELETE_STORIES` (membro e leitor):** **Excluir história** some do menu da história e da barra de ações em massa do backlog.
+- **Sem `MANAGE_WORKSPACE`:** o card de edição do workspace some e o do quadro fica só para leitura; as ferramentas de coluna, de sprint e de repositórios somem.
+- **Sem `MANAGE_MEMBERS`:** o card **Convites** some e os papéis aparecem como selos, sem seletor. A lista de membros continua visível para todos.
+
+Se o papel mudar com a página aberta, a primeira ação recusada volta com 403 `PERMISSION_DENIED`. A tela mostra "Seu papel neste workspace não permite isso" e busca o workspace de novo, e a interface passa a refletir o papel novo.
+
 ## O que mais o dono garante
 
 - O dono não sai nem é removido (veja [membros.md](membros.md)).
