@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 public record CreateInviteRequest(
         @Schema(description = "Optional. When set, only the account with this e-mail can accept", example = "ada@example.com")
         @Email @Size(max = 255) String email,
-        @Schema(description = "ADMIN or MEMBER; OWNER is refused with 422", example = "MEMBER")
+        @Schema(description = "ADMIN, MEMBER or VIEWER; OWNER is refused with 422", example = "MEMBER")
         @NotNull WorkspaceRole role
 ) {
 

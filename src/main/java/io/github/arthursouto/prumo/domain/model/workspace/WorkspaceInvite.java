@@ -54,7 +54,7 @@ public final class WorkspaceInvite {
                                         Instant now,
                                         Instant expiresAt) {
         if (role == WorkspaceRole.OWNER) {
-            throw new BusinessRuleException("An invite can only grant the ADMIN or MEMBER role");
+            throw new BusinessRuleException("An invite can only grant the ADMIN, MEMBER or VIEWER role");
         }
 
         return new WorkspaceInvite(UUID.randomUUID(), workspaceId, email, role, tokenHash, invitedBy,

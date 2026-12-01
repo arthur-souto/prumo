@@ -117,7 +117,7 @@ export type Member = {
   id: string;
   name: string;
   avatarUrl: string | null;
-  role: "OWNER" | "ADMIN" | "MEMBER";
+  role: "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
   /** Visible to the other members of the workspace. */
   email: string;
   joinedAt: string;

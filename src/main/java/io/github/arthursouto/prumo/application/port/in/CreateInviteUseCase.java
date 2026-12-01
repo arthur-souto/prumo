@@ -4,7 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.command.CreateInviteComma
 import io.github.arthursouto.prumo.application.port.in.result.IssuedInvite;
 
 /**
- * An owner or admin invites someone to the workspace as ADMIN or MEMBER.
+ * An owner or admin invites someone to the workspace as ADMIN, MEMBER or VIEWER.
  *
  * <p>The result carries the plain token of the link. It is returned this one time and never stored: the database only
  * keeps its hash, so the link cannot be shown again later (only replaced, see {@link ReissueInviteUseCase}).</p>

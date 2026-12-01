@@ -111,6 +111,7 @@ export const en = {
       OWNER: "Owner",
       ADMIN: "Admin",
       MEMBER: "Member",
+      VIEWER: "Viewer",
     },
   },
   createWorkspace: {
@@ -644,6 +645,7 @@ export const en = {
       OWNER: "Everything in the workspace, including deleting it. There is a single owner.",
       ADMIN: "Manages the workspace: settings, picture, columns, sprints, GitHub repositories and invites. Cannot delete the workspace.",
       MEMBER: "Works on the board: creates, edits and moves stories and subtasks, comments, adds evidences and creates branches. Does not change settings, sprints or invites.",
+      VIEWER: "Reads everything in the workspace, but does not create, edit, comment or upload anything. Can leave the workspace.",
     },
   },
   githubToken: {

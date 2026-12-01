@@ -145,6 +145,29 @@ class WorkspaceInvitePersistenceIT {
     }
 
     @Test
+    void aViewerInviteAndAViewerMemberRoundTripAndEveryOtherRoleIsKept() {
+        WorkspaceInvite invite = invites.save(WorkspaceInvite.issue(workspace.getId(), null, WorkspaceRole.VIEWER, "hash-" + UUID.randomUUID(),
+                adminId, NOW, NOW.plus(Duration.ofDays(7))));
+        UUID viewer = user();
+        UUID admin = user();
+        UUID member = user();
+        Workspace current = workspaces.findById(workspace.getId()).orElseThrow();
+        current.addMember(viewer, WorkspaceRole.VIEWER, NOW);
+        current.addMember(admin, WorkspaceRole.ADMIN, NOW);
+        current.addMember(member, WorkspaceRole.MEMBER, NOW);
+        workspaces.save(current);
+        entityManager.flush();
+        entityManager.clear();
+
+        Workspace loaded = workspaces.findById(workspace.getId()).orElseThrow();
+        assertThat(invites.findById(invite.getId()).orElseThrow().getRole()).isEqualTo(WorkspaceRole.VIEWER);
+        assertThat(loaded.roleOf(viewer)).contains(WorkspaceRole.VIEWER);
+        assertThat(loaded.roleOf(admin)).contains(WorkspaceRole.ADMIN);
+        assertThat(loaded.roleOf(member)).contains(WorkspaceRole.MEMBER);
+        assertThat(loaded.roleOf(adminId)).contains(WorkspaceRole.OWNER);
+    }
+
+    @Test
     void deletingTheWorkspaceRemovesItsInvites() {
         WorkspaceInvite invite = issued(null, "hash-" + UUID.randomUUID());
 

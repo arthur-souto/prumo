@@ -2,7 +2,7 @@ import { getT } from "@/i18n/server";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import styles from "./members.module.css";
 
-const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER"];
+const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
 
 /** What each role can do, with the viewer's highlighted. The people themselves are in MembersTable. */
 export async function MembersCard({ role }: { role: WorkspaceRole }) {
