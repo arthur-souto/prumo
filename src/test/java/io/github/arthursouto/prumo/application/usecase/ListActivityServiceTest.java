@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -91,6 +92,20 @@ class ListActivityServiceTest {
         assertThat(history).extracting(ActivityView::actorName).containsExactly(null, "Ada");
         assertThat(history.get(1).fromLabel()).isEqualTo("To Do");
         assertThat(history.get(1).toLabel()).isEqualTo("In Progress");
+    }
+
+    @Test
+    void eachEntryCarriesThePictureOfThePersonBehindIt() {
+        ada.changeAvatarUrl("/api/v1/avatars/ada");
+        when(activityRepository.findByStoryId(story.getId(), 100)).thenReturn(List.of(
+                entry(null, ChangeSource.GITHUB, ActivityType.STORY_MOVED, "In Progress", "In Review"),
+                entry(ada.getId(), ChangeSource.USER, ActivityType.STORY_MOVED, "To Do", "In Progress"),
+                entry(ada.getId(), ChangeSource.USER, ActivityType.STORY_MOVED, "In Progress", "Done")));
+
+        List<ActivityView> history = service.execute(ListActivityQuery.ofStory(userId, workspace.getId(), "PRU-1"));
+
+        assertThat(history).extracting(ActivityView::actorAvatarUrl).containsExactly(null, "/api/v1/avatars/ada", "/api/v1/avatars/ada");
+        verify(userRepository, times(1)).findById(ada.getId());
     }
 
     @Test

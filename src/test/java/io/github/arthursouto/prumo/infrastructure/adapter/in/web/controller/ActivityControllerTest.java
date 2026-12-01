@@ -54,8 +54,8 @@ class ActivityControllerTest {
         Activity byPerson = Activity.of(workspaceId, UUID.randomUUID(), null, actor, ChangeSource.USER, ActivityType.STORY_MOVED, "To Do", "In Progress");
         Activity byGithub = Activity.of(workspaceId, UUID.randomUUID(), "PRU-13", null, ChangeSource.GITHUB, ActivityType.SUBTASK_STATUS_CHANGED, "TO_DO", "IN_REVIEW");
         when(listActivity.execute(ListActivityQuery.ofStory(userId, workspaceId, "PRU-12"))).thenReturn(List.of(
-                new ActivityView(byGithub, null, "TO_DO", "IN_REVIEW"),
-                new ActivityView(byPerson, "Arthur", "To Do", "In Progress")));
+                new ActivityView(byGithub, null, null, "TO_DO", "IN_REVIEW"),
+                new ActivityView(byPerson, "Arthur", "/api/v1/avatars/a1", "To Do", "In Progress")));
 
         mockMvc.perform(get(base + "/stories/PRU-12/activity").principal(principal()))
                 .andExpect(status().isOk())
@@ -66,6 +66,7 @@ class ActivityControllerTest {
                 .andExpect(jsonPath("$[0].type").value("SUBTASK_STATUS_CHANGED"))
                 .andExpect(jsonPath("$[1].source").value("USER"))
                 .andExpect(jsonPath("$[1].actorName").value("Arthur"))
+                .andExpect(jsonPath("$[1].actorAvatarUrl").value("/api/v1/avatars/a1"))
                 .andExpect(jsonPath("$[1].actorId").value(actor.toString()))
                 .andExpect(jsonPath("$[1].from").value("To Do"))
                 .andExpect(jsonPath("$[1].to").value("In Progress"));
