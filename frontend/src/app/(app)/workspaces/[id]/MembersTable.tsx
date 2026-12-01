@@ -18,7 +18,7 @@ import type { WorkspaceRole } from "@/lib/workspace-types";
 import { formatDate } from "@/lib/workspace-types";
 import styles from "./members.module.css";
 
-const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER"];
+const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
 /** Rules the server explains with a stable code; anything else falls back to the generic messages. */
 const RULES = ["OWNER_PROTECTED", "OWNER_CANNOT_LEAVE", "LAST_ADMIN"] as const;
 

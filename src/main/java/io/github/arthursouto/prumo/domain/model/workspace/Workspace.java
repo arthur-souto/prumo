@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public final class Workspace {
@@ -159,15 +160,23 @@ public final class Workspace {
     }
 
     private static boolean isAdmin(WorkspaceRole role) {
-        return role == WorkspaceRole.OWNER || role == WorkspaceRole.ADMIN;
+        return role.grants(Permission.MANAGE_MEMBERS);
+    }
+
+    public boolean can(UUID userId, Permission permission) {
+        return roleOf(userId).filter(role -> role.grants(permission)).isPresent();
+    }
+
+    public Set<Permission> permissionsOf(UUID userId) {
+        return roleOf(userId).map(WorkspaceRole::permissions).orElseGet(Set::of);
     }
 
     public boolean canEdit(UUID userId) {
-        return roleOf(userId).filter(Workspace::isAdmin).isPresent();
+        return can(userId, Permission.MANAGE_WORKSPACE);
     }
 
     public boolean canDelete(UUID userId) {
-        return roleOf(userId).filter(role -> role == WorkspaceRole.OWNER).isPresent();
+        return can(userId, Permission.DELETE_WORKSPACE);
     }
 
     public Optional<WorkspaceRole> roleOf(UUID userId) {

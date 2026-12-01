@@ -130,7 +130,7 @@ class MemberControllerTest {
                 .andExpect(jsonPath("$.errors.length()").value(2));
 
         mockMvc.perform(post(invites()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"VIEWER\"}"))
+                        .content("{\"role\":\"SUPERUSER\"}"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(createInvite);

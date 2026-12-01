@@ -23,7 +23,7 @@ Só **donos e admins** do workspace criam, listam e revogam convites. Um membro 
 
 Ao criar um convite, você escolhe:
 
-- **O papel:** `MEMBER` ou `ADMIN`. Um workspace tem um único dono, então `OWNER` nunca pode ser dado por convite (a API responde 422).
+- **O papel:** `MEMBER`, `ADMIN` ou `VIEWER` (só leitura; veja [permissoes.md](permissoes.md)). Um workspace tem um único dono, então `OWNER` nunca pode ser dado por convite (a API responde 422).
 - **O e-mail (opcional):**
   - **Sem e-mail**, o convite é de quem tiver o link: a primeira pessoa que aceitar fica com a vaga.
   - **Com e-mail**, só a conta com aquele e-mail pode aceitar. A comparação ignora maiúsculas e espaços nas pontas (`Ada@Example.com ` vale o mesmo que `ada@example.com`).

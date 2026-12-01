@@ -1,4 +1,4 @@
-export type InviteRole = "ADMIN" | "MEMBER";
+export type InviteRole = "ADMIN" | "MEMBER" | "VIEWER";
 
 export type InviteState = "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
 

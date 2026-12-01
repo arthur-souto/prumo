@@ -31,6 +31,7 @@
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
 - **Perfil e papéis:** cada pessoa troca nome, foto e senha em Configurações; donos e admins dão uma foto ao workspace; e todo membro vê quem está no workspace e o que cada papel pode fazer. Veja [docs/perfil.md](docs/perfil.md).
+- **Papéis e permissões:** `OWNER`, `ADMIN`, `MEMBER` e `VIEWER` (só leitura), com uma matriz única de permissões verificada no servidor. Excluir histórias é só para admins. Veja [docs/permissoes.md](docs/permissoes.md).
 - **Membros:** todo membro vê a equipe com e-mail, papel e data de entrada; donos e admins removem pessoas, e qualquer um (menos o dono) pode sair. Quem sai perde o acesso na hora, as histórias dessa pessoa ficam sem responsável (registrado no histórico), e os comentários e evidências continuam com o nome dela. O workspace nunca fica sem dono ou admin. Veja [docs/membros.md](docs/membros.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
@@ -193,7 +194,7 @@ Quem já tem conta (por exemplo, criada com senha) vincula o GitHub estando loga
 | `DELETE /api/v1/workspaces/{id}` | Exclui o workspace e seus vínculos. Só o `OWNER`; os demais recebem 403 |
 | `POST /api/v1/workspaces/{id}/avatar` | Envia a foto do workspace (multipart `file`, até 2 MB). `OWNER` e `ADMIN`. Remover: `DELETE` no mesmo caminho |
 
-Papéis por workspace: `OWNER`, `ADMIN` e `MEMBER`. Quem não é membro sempre recebe 404, para não revelar que o workspace existe. Excluir um usuário que é dono de workspace é bloqueado pelo banco: o workspace precisa ser excluído antes.
+Papéis por workspace: `OWNER`, `ADMIN`, `MEMBER` e `VIEWER` (veja [docs/permissoes.md](docs/permissoes.md)). Quem não é membro sempre recebe 404, para não revelar que o workspace existe. Excluir um usuário que é dono de workspace é bloqueado pelo banco: o workspace precisa ser excluído antes.
 
 No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, os membros (com e-mail, papel e data de entrada, remoção e saída), as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
 

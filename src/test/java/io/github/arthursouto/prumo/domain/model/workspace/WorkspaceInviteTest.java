@@ -48,6 +48,13 @@ class WorkspaceInviteTest {
     }
 
     @Test
+    void anInviteCanMakeSomeoneAViewer() {
+        WorkspaceInvite invite = WorkspaceInvite.issue(workspaceId, null, WorkspaceRole.VIEWER, "hash-v", adminId, NOW, EXPIRY);
+
+        assertThat(invite.getRole()).isEqualTo(WorkspaceRole.VIEWER);
+    }
+
+    @Test
     void itExpiresExactlyAtItsExpiryAndNotBefore() {
         WorkspaceInvite invite = open(null);
 

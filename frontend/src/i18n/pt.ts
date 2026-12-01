@@ -113,6 +113,7 @@ export const pt: Messages = {
       OWNER: "Dono",
       ADMIN: "Admin",
       MEMBER: "Membro",
+      VIEWER: "Leitor",
     },
   },
   createWorkspace: {
@@ -646,6 +647,7 @@ export const pt: Messages = {
       OWNER: "Tudo no workspace, inclusive excluí-lo. Existe um único dono.",
       ADMIN: "Gerencia o workspace: configurações, foto, colunas, sprints, repositórios do GitHub e convites. Não pode excluir o workspace.",
       MEMBER: "Trabalha no quadro: cria, edita e move histórias e subtarefas, comenta, envia evidências e cria branches. Não muda configurações, sprints nem convites.",
+      VIEWER: "Lê tudo no workspace, mas não cria, edita, comenta nem envia nada. Pode sair do workspace.",
     },
   },
   githubToken: {
