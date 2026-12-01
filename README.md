@@ -31,6 +31,7 @@
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
 - **Perfil e papéis:** cada pessoa troca nome, foto e senha em Configurações; donos e admins dão uma foto ao workspace; e todo membro vê quem está no workspace e o que cada papel pode fazer. Veja [docs/perfil.md](docs/perfil.md).
+- **Membros:** todo membro vê a equipe com e-mail, papel e data de entrada; donos e admins removem pessoas, e qualquer um (menos o dono) pode sair. Quem sai perde o acesso na hora, as histórias dessa pessoa ficam sem responsável (registrado no histórico), e os comentários e evidências continuam com o nome dela. O workspace nunca fica sem dono ou admin. Veja [docs/membros.md](docs/membros.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
@@ -194,7 +195,7 @@ Quem já tem conta (por exemplo, criada com senha) vincula o GitHub estando loga
 
 Papéis por workspace: `OWNER`, `ADMIN` e `MEMBER`. Quem não é membro sempre recebe 404, para não revelar que o workspace existe. Excluir um usuário que é dono de workspace é bloqueado pelo banco: o workspace precisa ser excluído antes.
 
-No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, os membros com o papel de cada um, as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
+No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, os membros (com e-mail, papel e data de entrada, remoção e saída), as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
 
 ### User stories e quadro Kanban
 
@@ -209,7 +210,8 @@ Cada workspace tem um quadro criado no primeiro acesso, com as colunas *To Do*, 
 | `GET/PUT/DELETE /stories/{key}` | Detalhe, edição e exclusão |
 | `PATCH /stories/{key}/checklist/{itemId}` | Marca um critério de aceite |
 | `PUT /stories/{key}/assignee` | Define ou remove o responsável (`assigneeId`, um membro do workspace) |
-| `GET /members` | Membros do workspace, com `avatarUrl` (foto do GitHub, quando o usuário entrou por ele) |
+| `GET /members` | Membros do workspace, com `avatarUrl` (foto do GitHub, quando o usuário entrou por ele), `email` e `joinedAt` |
+| `DELETE /members/{userId}`, `DELETE /members/me` | Remove alguém (`OWNER`/`ADMIN`) ou sai do workspace. O dono não sai nem é removido, e sempre sobra um dono ou admin (409 `LAST_ADMIN`). Veja [docs/membros.md](docs/membros.md) |
 | `PUT /stories/{key}/move` | Move para uma coluna entre dois vizinhos (`afterStoryId`/`beforeStoryId`); grava só o card movido |
 
 A ordem dos cards usa rank fracionário em base 62 (`Rank`), então mover um card não reescreve os outros; se um rank esgotar, a coluna é reequilibrada. Qualquer membro trabalha com histórias; estrutura do quadro exige `OWNER`/`ADMIN`. Quem não é membro recebe 404. No front, o quadro fica em `/workspaces/{id}/board` (arrastar e soltar, diálogo de detalhe, filtros e busca). Os cards mostram descrição, responsável, progresso das subtarefas (`2/5`) e indicador de PR.
