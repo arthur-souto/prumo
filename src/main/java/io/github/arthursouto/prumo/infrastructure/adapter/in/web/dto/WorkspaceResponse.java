@@ -13,6 +13,7 @@ public record WorkspaceResponse(
         String name,
         String slug,
         String description,
+        String avatarUrl,
         WorkspaceRole role,
         int memberCount,
         Instant createdAt
@@ -24,6 +25,7 @@ public record WorkspaceResponse(
                 workspace.getName(),
                 workspace.getSlug(),
                 workspace.getDescription(),
+                workspace.getAvatarUrl(),
                 workspace.roleOf(viewerId).orElse(null),
                 workspace.getMembers().size(),
                 workspace.getCreatedAt()

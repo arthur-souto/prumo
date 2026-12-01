@@ -4,7 +4,10 @@ import io.github.arthursouto.prumo.application.port.in.AcceptInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.AssignStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.AuthenticateUserUseCase;
+import io.github.arthursouto.prumo.application.port.in.ChangeAvatarUseCase;
+import io.github.arthursouto.prumo.application.port.in.ChangePasswordUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeSubtaskStatusUseCase;
+import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.CloseSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.ConnectRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateColumnUseCase;
@@ -27,6 +30,7 @@ import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DisconnectRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.EditCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ExchangeOAuthCodeUseCase;
+import io.github.arthursouto.prumo.application.port.in.GetAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetBoardUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetCurrentUserUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceContentUseCase;
@@ -62,7 +66,9 @@ import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseC
 import io.github.arthursouto.prumo.application.port.in.RefreshTokensUseCase;
 import io.github.arthursouto.prumo.application.port.in.RegisterUserUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveGithubTokenUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.RenameColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReorderColumnsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
@@ -76,6 +82,7 @@ import io.github.arthursouto.prumo.application.port.in.SyncAllPullRequestsUseCas
 import io.github.arthursouto.prumo.application.port.in.SyncWorkspacePullRequestsUseCase;
 import io.github.arthursouto.prumo.application.port.in.UnlinkOAuthIdentityUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateBoardSettingsUseCase;
+import io.github.arthursouto.prumo.application.port.in.UpdateProfileUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateSubtaskUseCase;
@@ -85,6 +92,7 @@ import io.github.arthursouto.prumo.application.port.out.AccessTokenIssuerPort;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeCodecPort;
 import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.AvatarRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
@@ -112,8 +120,12 @@ import io.github.arthursouto.prumo.application.usecase.ActivityLog;
 import io.github.arthursouto.prumo.application.usecase.AddCommentService;
 import io.github.arthursouto.prumo.application.usecase.AssignStoryService;
 import io.github.arthursouto.prumo.application.usecase.AuthenticateUserService;
+import io.github.arthursouto.prumo.application.usecase.AvatarImages;
 import io.github.arthursouto.prumo.application.usecase.BoardProvisioner;
+import io.github.arthursouto.prumo.application.usecase.ChangeAvatarService;
+import io.github.arthursouto.prumo.application.usecase.ChangePasswordService;
 import io.github.arthursouto.prumo.application.usecase.ChangeSubtaskStatusService;
+import io.github.arthursouto.prumo.application.usecase.ChangeWorkspaceAvatarService;
 import io.github.arthursouto.prumo.application.usecase.CloseSprintService;
 import io.github.arthursouto.prumo.application.usecase.CommentAccess;
 import io.github.arthursouto.prumo.application.usecase.CommentAuthors;
@@ -141,6 +153,7 @@ import io.github.arthursouto.prumo.application.usecase.EvidenceAccess;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAuthors;
 import io.github.arthursouto.prumo.application.usecase.EvidenceKeys;
 import io.github.arthursouto.prumo.application.usecase.ExchangeOAuthCodeService;
+import io.github.arthursouto.prumo.application.usecase.GetAvatarService;
 import io.github.arthursouto.prumo.application.usecase.GetBoardService;
 import io.github.arthursouto.prumo.application.usecase.GetCurrentUserService;
 import io.github.arthursouto.prumo.application.usecase.GetEvidenceContentService;
@@ -181,7 +194,9 @@ import io.github.arthursouto.prumo.application.usecase.RecordSprintSnapshotsServ
 import io.github.arthursouto.prumo.application.usecase.RefreshTokensService;
 import io.github.arthursouto.prumo.application.usecase.RegisterUserService;
 import io.github.arthursouto.prumo.application.usecase.ReissueInviteService;
+import io.github.arthursouto.prumo.application.usecase.RemoveAvatarService;
 import io.github.arthursouto.prumo.application.usecase.RemoveGithubTokenService;
+import io.github.arthursouto.prumo.application.usecase.RemoveWorkspaceAvatarService;
 import io.github.arthursouto.prumo.application.usecase.RenameColumnService;
 import io.github.arthursouto.prumo.application.usecase.ReorderColumnsService;
 import io.github.arthursouto.prumo.application.usecase.RepositoryConnector;
@@ -202,6 +217,7 @@ import io.github.arthursouto.prumo.application.usecase.SyncAllPullRequestsServic
 import io.github.arthursouto.prumo.application.usecase.SyncWorkspacePullRequestsService;
 import io.github.arthursouto.prumo.application.usecase.UnlinkOAuthIdentityService;
 import io.github.arthursouto.prumo.application.usecase.UpdateBoardSettingsService;
+import io.github.arthursouto.prumo.application.usecase.UpdateProfileService;
 import io.github.arthursouto.prumo.application.usecase.UpdateSprintService;
 import io.github.arthursouto.prumo.application.usecase.UpdateStoryService;
 import io.github.arthursouto.prumo.application.usecase.UpdateSubtaskService;
@@ -210,11 +226,14 @@ import io.github.arthursouto.prumo.application.usecase.UploadEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.WorkspaceAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.util.unit.DataSize;
 
 import java.time.Clock;
 
 @Configuration
 public class UseCaseConfig {
+
+    static final DataSize AVATAR_MAX_SIZE = DataSize.ofMegabytes(2);
 
     @Bean
     RegisterUserUseCase registerUserUseCase(UserRepositoryPort userRepository, PasswordHasherPort passwordHasher) {
@@ -284,6 +303,29 @@ public class UseCaseConfig {
     }
 
     @Bean
+    UpdateProfileUseCase updateProfileUseCase(UserRepositoryPort userRepository) {
+        return new UpdateProfileService(userRepository);
+    }
+
+    @Bean
+    ChangePasswordUseCase changePasswordUseCase(UserRepositoryPort userRepository,
+                                                PasswordHasherPort passwordHasher,
+                                                RefreshTokenRepositoryPort refreshTokenRepository,
+                                                Clock clock) {
+        return new ChangePasswordService(userRepository, passwordHasher, refreshTokenRepository, clock);
+    }
+
+    @Bean
+    ChangeAvatarUseCase changeAvatarUseCase(UserRepositoryPort userRepository, AvatarImages avatarImages) {
+        return new ChangeAvatarService(userRepository, avatarImages);
+    }
+
+    @Bean
+    RemoveAvatarUseCase removeAvatarUseCase(UserRepositoryPort userRepository, AvatarImages avatarImages) {
+        return new RemoveAvatarService(userRepository, avatarImages);
+    }
+
+    @Bean
     IssueTokensUseCase issueTokensUseCase(UserRepositoryPort userRepository,
                                           RefreshTokenRepositoryPort refreshTokenRepository,
                                           AccessTokenIssuerPort accessTokenIssuer,
@@ -347,8 +389,29 @@ public class UseCaseConfig {
     @Bean
     DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository,
                                                   EvidenceRepositoryPort evidenceRepository,
-                                                  EvidenceStoragePort storage) {
-        return new DeleteWorkspaceService(workspaceRepository, evidenceRepository, storage);
+                                                  EvidenceStoragePort storage,
+                                                  AvatarImages avatarImages) {
+        return new DeleteWorkspaceService(workspaceRepository, evidenceRepository, storage, avatarImages);
+    }
+
+    @Bean
+    AvatarImages avatarImages(AvatarRepositoryPort avatarRepository, MediaTypeDetectorPort detector, ImageOptimizerPort optimizer, Clock clock) {
+        return new AvatarImages(avatarRepository, detector, optimizer, clock, AVATAR_MAX_SIZE.toBytes());
+    }
+
+    @Bean
+    GetAvatarUseCase getAvatarUseCase(AvatarRepositoryPort avatarRepository) {
+        return new GetAvatarService(avatarRepository);
+    }
+
+    @Bean
+    ChangeWorkspaceAvatarUseCase changeWorkspaceAvatarUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, AvatarImages avatarImages) {
+        return new ChangeWorkspaceAvatarService(access, workspaceRepository, avatarImages);
+    }
+
+    @Bean
+    RemoveWorkspaceAvatarUseCase removeWorkspaceAvatarUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, AvatarImages avatarImages) {
+        return new RemoveWorkspaceAvatarService(access, workspaceRepository, avatarImages);
     }
 
     @Bean

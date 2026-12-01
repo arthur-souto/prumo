@@ -1,14 +1,18 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
+import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateWorkspaceUseCase;
+import io.github.arthursouto.prumo.application.port.in.command.ChangeWorkspaceAvatarCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.DeleteWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.GetWorkspaceQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ListWorkspacesQuery;
+import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceAvatarCommand;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateWorkspaceCommand;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.api.WorkspaceApi;
@@ -18,7 +22,11 @@ import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.WorkspaceRe
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,17 +39,23 @@ public class WorkspaceController implements WorkspaceApi {
     private final GetWorkspaceUseCase getWorkspace;
     private final UpdateWorkspaceUseCase updateWorkspace;
     private final DeleteWorkspaceUseCase deleteWorkspace;
+    private final ChangeWorkspaceAvatarUseCase changeAvatar;
+    private final RemoveWorkspaceAvatarUseCase removeAvatar;
 
     public WorkspaceController(CreateWorkspaceUseCase createWorkspace,
                                ListWorkspacesUseCase listWorkspaces,
                                GetWorkspaceUseCase getWorkspace,
                                UpdateWorkspaceUseCase updateWorkspace,
-                               DeleteWorkspaceUseCase deleteWorkspace) {
+                               DeleteWorkspaceUseCase deleteWorkspace,
+                               ChangeWorkspaceAvatarUseCase changeAvatar,
+                               RemoveWorkspaceAvatarUseCase removeAvatar) {
         this.createWorkspace = createWorkspace;
         this.listWorkspaces = listWorkspaces;
         this.getWorkspace = getWorkspace;
         this.updateWorkspace = updateWorkspace;
         this.deleteWorkspace = deleteWorkspace;
+        this.changeAvatar = changeAvatar;
+        this.removeAvatar = removeAvatar;
     }
 
     @Override
@@ -89,6 +103,24 @@ public class WorkspaceController implements WorkspaceApi {
         deleteWorkspace.execute(new DeleteWorkspaceCommand(userId(authentication), id));
 
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public WorkspaceResponse changeAvatar(Authentication authentication, UUID id, MultipartFile file) {
+        UUID userId = userId(authentication);
+
+        try {
+            return WorkspaceResponse.from(changeAvatar.execute(new ChangeWorkspaceAvatarCommand(userId, id, file.getInputStream())), userId);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    @Override
+    public WorkspaceResponse removeAvatar(Authentication authentication, UUID id) {
+        UUID userId = userId(authentication);
+
+        return WorkspaceResponse.from(removeAvatar.execute(new RemoveWorkspaceAvatarCommand(userId, id)), userId);
     }
 
     private static UUID userId(Authentication authentication) {

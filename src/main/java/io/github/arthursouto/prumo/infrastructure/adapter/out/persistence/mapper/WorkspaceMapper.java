@@ -18,6 +18,7 @@ public final class WorkspaceMapper {
         entity.setName(workspace.getName());
         entity.setSlug(workspace.getSlug());
         entity.setDescription(workspace.getDescription());
+        entity.setAvatarUrl(workspace.getAvatarUrl());
         entity.setOwnerId(workspace.getOwnerId());
         entity.setCreatedAt(workspace.getCreatedAt());
         entity.setUpdatedAt(workspace.getUpdatedAt());
@@ -50,6 +51,7 @@ public final class WorkspaceMapper {
                 entity.getName(),
                 entity.getSlug(),
                 entity.getDescription(),
+                entity.getAvatarUrl(),
                 entity.getOwnerId(),
                 members.stream().map(WorkspaceMapper::toDomain).toList(),
                 entity.getCreatedAt(),

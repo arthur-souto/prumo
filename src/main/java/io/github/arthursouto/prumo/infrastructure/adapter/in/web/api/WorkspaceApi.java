@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -117,4 +120,14 @@ public interface WorkspaceApi {
     })
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(@Parameter(hidden = true) Authentication authentication, @PathVariable UUID id);
+
+    @Operation(summary = "Change the workspace's picture",
+            description = "Owners and admins. PNG, JPEG or WebP up to 2 MB, checked by the file's content. Too large: 413. Not an accepted image: 415.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping(value = "/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    WorkspaceResponse changeAvatar(@Parameter(hidden = true) Authentication authentication, @PathVariable UUID id, @RequestPart("file") MultipartFile file);
+
+    @Operation(summary = "Remove the workspace's picture", description = "Owners and admins.", security = @SecurityRequirement(name = "bearerAuth"))
+    @DeleteMapping("/{id}/avatar")
+    WorkspaceResponse removeAvatar(@Parameter(hidden = true) Authentication authentication, @PathVariable UUID id);
 }

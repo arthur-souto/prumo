@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationExcep
 import io.github.arthursouto.prumo.application.exceptions.InvalidAuthorizationCodeException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidRefreshTokenException;
 import io.github.arthursouto.prumo.application.exceptions.InviteUnavailableException;
+import io.github.arthursouto.prumo.application.exceptions.WrongPasswordException;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.DomainException;
@@ -79,6 +80,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
         problem.setProperty("code", exception.getReason().name());
+
+        return problem;
+    }
+
+    @ExceptionHandler(WrongPasswordException.class)
+    public ProblemDetail handleWrongPassword(WrongPasswordException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
+        problem.setProperty("errors", List.of(error("currentPassword", exception.getMessage())));
 
         return problem;
     }

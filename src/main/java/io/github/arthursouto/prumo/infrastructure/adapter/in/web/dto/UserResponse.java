@@ -14,6 +14,7 @@ public record UserResponse(
         String email,
         Role role,
         String avatarUrl,
+        @Schema(description = "False for an account that only signs in with GitHub") boolean hasPassword,
         Instant createdAt
 ) {
 
@@ -24,6 +25,7 @@ public record UserResponse(
                 user.getEmail(),
                 user.getRole(),
                 user.getAvatarUrl(),
+                user.hasPassword(),
                 user.getCreatedAt()
         );
     }
