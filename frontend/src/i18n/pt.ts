@@ -417,7 +417,18 @@ export const pt: Messages = {
     alsoViewingOne: "{names} também está vendo esta história",
     alsoViewingMany: "{names} também estão vendo esta história",
   },
+  connection: {
+    connected: "Ao vivo",
+    reconnecting: "Reconectando…",
+    offline: "Offline",
+    announce: {
+      connected: "Conexão de volta. O quadro está ao vivo de novo.",
+      reconnecting: "Conexão perdida. Reconectando…",
+      offline: "Offline. As mudanças dos colegas aparecem quando você recarregar a página.",
+    },
+  },
   live: {
+    stale: "A conexão caiu, então este quadro pode estar desatualizado. Ele se atualiza assim que a conexão voltar.",
     storyDeletedBy: "{name} excluiu esta história.",
     storyDeleted: "Esta história foi excluída.",
     commentDeleted: "O comentário que você estava editando foi excluído.",

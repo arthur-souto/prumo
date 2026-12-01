@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { sendJson } from "@/lib/client";
 import {
   asBoardEvent,
@@ -19,7 +19,13 @@ import {
   type SubtaskChanged,
 } from "@/lib/board-events";
 import type { BoardSync, Story } from "@/lib/board-types";
-import { useRealtime, useRealtimeSession, useRealtimeTypes, useResumeFrom } from "@/lib/realtime/RealtimeProvider";
+import { useRealtime, useRealtimeSession, useRealtimeStatus, useRealtimeTypes, useResumeFrom } from "@/lib/realtime/RealtimeProvider";
+
+/**
+ * After the channel has been down this long, the board warns it may be out of date. Shorter drops say nothing: the
+ * replay on reconnection catches them up anyway. The warning goes away once the board has caught up.
+ */
+export const STALE_BOARD_AFTER_MS = 5_000;
 
 /** What the server says when a stream opens: where the workspace stands, and whether the tab must reload. */
 type WorkspaceSync = { epoch: string; version: number; resync: boolean; replayed: number };
@@ -54,6 +60,8 @@ type LiveBoardOptions = {
  * - **Reconnection.** Every connection carries the board's position, and the server replays what the tab missed right
  *   after `workspace.sync`; those events go through the same order rules. When it cannot (a restart, too many missed,
  *   the buffer no longer has them), `workspace.sync` comes with `resync` and the whole board is read again.
+ * - **Stale.** When a channel that was open stays down for {@link STALE_BOARD_AFTER_MS}, `stale` turns on, until the
+ *   next connection's `workspace.sync` has been applied (its replay, or its reload when it succeeds).
  * - **Created and updated stories** are fetched once (`GET .../stories/{key}`) and kept only if not older than what
  *   the board has. Moves, deletions and subtask progress need no request.
  */
@@ -61,7 +69,7 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
   const session = useRealtimeSession();
   const position = useRef<BoardSync | null>(initialSync ?? null);
   const waiting = useRef<BoardEvent[]>([]);
-  const reloading = useRef(false);
+  const reloading = useRef<Promise<boolean> | null>(null);
   const duringReload = useRef<BoardEvent[]>([]);
   const draggingRef = useRef(dragging);
   const callbacks = useRef({ setBoard, reload, current, onStoryDeleted, onHighlight });
@@ -81,15 +89,18 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
     [base],
   );
 
-  const resync = useCallback(async () => {
-    if (reloading.current) return;
-    reloading.current = true;
-    const sync = await callbacks.current.reload();
-    // a failed reload leaves no position: the next event tries again
-    position.current = sync ?? null;
-    reloading.current = false;
-    const pending = duringReload.current.splice(0);
-    if (sync) pending.forEach((event) => receiveRef.current(event));
+  /** Reads the whole board again (once, however many ask while it runs); true when it worked. */
+  const resync = useCallback(() => {
+    reloading.current ??= (async () => {
+      const sync = await callbacks.current.reload();
+      // a failed reload leaves no position: the next event tries again
+      position.current = sync ?? null;
+      reloading.current = null;
+      const pending = duringReload.current.splice(0);
+      if (sync) pending.forEach((event) => receiveRef.current(event));
+      return Boolean(sync);
+    })();
+    return reloading.current;
   }, []);
 
   const effect = useCallback(
@@ -171,9 +182,31 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
   // a reload in progress has no position yet: the stream then opens without one, and the reload's catches up
   useResumeFrom(() => (reloading.current ? null : position.current));
 
+  const status = useRealtimeStatus();
+  const [stale, setStale] = useState(false);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (status === "open") {
+      wasOpen.current = true;
+      return;
+    }
+    // a channel that never opened is not a board falling behind: the board works without it, as before
+    if (!wasOpen.current) return;
+    const timer = setTimeout(() => setStale(true), STALE_BOARD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   useRealtime<WorkspaceSync>("workspace.sync", (sync) => {
     // without a position (the board never had one, or its last reload failed) there is nothing to replay against
-    if (sync.resync || position.current === null) void resync();
+    if (sync.resync || position.current === null) {
+      void resync().then((ok) => {
+        if (ok) setStale(false);
+      });
+    } else {
+      // the replayed events follow on the stream and are applied as they come
+      setStale(false);
+    }
   });
 
   useRealtimeTypes(BOARD_EVENTS, (message) => {
@@ -186,7 +219,7 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
     position.current = sync ?? null;
   }, []);
 
-  return { resetPosition };
+  return { resetPosition, stale };
 }
 
 /** A move made by this tab's request but not by its hands, such as a story the server moved to Done. */

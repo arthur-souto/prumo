@@ -7,6 +7,7 @@ import { renderWithProviders } from "@/test/render";
 import { RealtimeProvider } from "@/lib/realtime/RealtimeProvider";
 import type { Board, Story } from "@/lib/board-types";
 import { BoardView } from "./BoardView";
+import { STALE_BOARD_AFTER_MS } from "./useLiveBoard";
 
 const BASE = "/api/workspaces/w1";
 const login = story({ key: "PRU-1", title: "Login page", columnId: "todo" });
@@ -54,6 +55,13 @@ const moved = (target: Story, columnId: string, afterStoryId: string | null) => 
   afterStoryId,
   columnSource: "USER",
 });
+
+/** Lets time pass in small steps, so the channel's promises settle in between. */
+async function elapse(ms: number) {
+  for (let left = ms; left > 0; left -= 100) {
+    await act(() => vi.advanceTimersByTimeAsync(Math.min(100, left)));
+  }
+}
 
 describe("BoardView, live", () => {
   afterEach(() => {
@@ -209,6 +217,41 @@ describe("BoardView, live", () => {
     await waitFor(() => expect(requests(channel.fetch, "GET", `${BASE}/board`)).toHaveLength(1));
     await waitFor(() => expect(titles("Done")).toEqual([]));
     expect(titles("To Do")).toEqual(["Login page"]);
+  });
+
+  it("warns that the board may be out of date after a long drop, until it has caught up", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    const { channel } = await live();
+    const warning = "The connection dropped, so this board may be out of date. It catches up as soon as the connection is back.";
+    await elapse(100);
+
+    act(() => channel.down());
+    await elapse(STALE_BOARD_AFTER_MS - 1_000);
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    await elapse(1_500);
+    expect(screen.getByText(warning)).toBeInTheDocument();
+
+    channel.up();
+    await elapse(30_000);
+    channel.push("presence.snapshot", { members: [] });
+    channel.push("workspace.sync", { epoch: "e1", version: 10, resync: false, replayed: 0 });
+    await waitFor(() => expect(screen.queryByText(warning)).not.toBeInTheDocument());
+    vi.useRealTimers();
+  });
+
+  it("never warns when the channel never opened", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubChannel({ status: 404 });
+    renderWithProviders(
+      <RealtimeProvider workspaceId="w1">
+        <BoardView workspaceId="w1" canManageBoard initialBoard={initial} initialRepositories={[]} members={[]} sprints={[]} hasGithubToken={false} />
+      </RealtimeProvider>,
+    );
+
+    await elapse(STALE_BOARD_AFTER_MS * 2);
+    expect(screen.queryByText(/may be out of date/)).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("keeps working as before when the channel never opens", async () => {

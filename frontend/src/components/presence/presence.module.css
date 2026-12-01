@@ -90,3 +90,54 @@
     animation: none;
   }
 }
+
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--lozenge-green-text);
+}
+
+.connection[data-state="reconnecting"] .dot {
+  background: var(--lozenge-yellow-text);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.connection[data-state="offline"] .dot {
+  background: var(--text-subtle);
+}
+
+.connectionLabel {
+  font-weight: var(--font-weight-semibold);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection[data-state="reconnecting"] .dot {
+    animation: none;
+  }
+}
