@@ -11,6 +11,7 @@ import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SprintRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SprintSnapshotRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.query.SprintSearchCriteria;
 import io.github.arthursouto.prumo.application.port.out.result.PageResult;
@@ -48,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -281,15 +283,19 @@ class SprintServicesTest {
 
     @Test
     void onlyAPlannedSprintCanBeDeleted() {
-        DeleteSprintService delete = new DeleteSprintService(lookup, sprintRepository);
+        TestEvents events = new TestEvents();
+        DeleteSprintService delete = new DeleteSprintService(lookup, sprintRepository, events.using(storyRepository, mock(SubtaskRepositoryPort.class)));
         Sprint planned = sprint(SprintState.PLANNED);
         Sprint active = sprint(SprintState.ACTIVE);
 
         delete.execute(new SprintCommand(ownerId, workspace.getId(), planned.getId()));
 
         verify(sprintRepository).delete(planned);
+        // the board reloads once: the stories of the deleted sprint are back in the backlog
+        assertThat(events.types()).containsExactly("board.changed");
         assertThatThrownBy(() -> delete.execute(new SprintCommand(ownerId, workspace.getId(), active.getId())))
                 .isInstanceOf(BusinessRuleException.class);
+        assertThat(events.types()).hasSize(1);
     }
 
     @Test
