@@ -26,6 +26,7 @@ public final class UserStory {
     private final List<PullRequest> pullRequests;
     private final Instant createdAt;
     private Instant updatedAt;
+    private Long version;
 
     private UserStory(UUID id,
                       UUID workspaceId,
@@ -225,6 +226,20 @@ public final class UserStory {
 
     public UUID getSprintId() {
         return sprintId;
+    }
+
+    /**
+     * Used when rebuilding the story from storage, without touching updatedAt. The version is the optimistic-lock token
+     * the story was read with: saving it back succeeds only if the row still has that version.
+     */
+    public UserStory withVersion(Long version) {
+        this.version = version;
+        return this;
+    }
+
+    /** The version the story was read with, or null while it has never been stored. Callers do not change it. */
+    public Long getVersion() {
+        return version;
     }
 
     private void touch() {

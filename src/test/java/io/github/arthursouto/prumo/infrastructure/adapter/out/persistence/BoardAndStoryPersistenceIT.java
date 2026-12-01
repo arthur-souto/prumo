@@ -1,6 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence;
 
 import io.github.arthursouto.prumo.application.exceptions.KeyPrefixTakenException;
+import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.board.Board;
 import io.github.arthursouto.prumo.domain.model.board.BoardColumn;
 import io.github.arthursouto.prumo.domain.model.board.ColumnKind;
@@ -9,6 +10,7 @@ import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.BoardPersistenceAdapter;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.StoryPersistenceAdapter;
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStoryJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStorySearchRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -50,6 +54,9 @@ class BoardAndStoryPersistenceIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private UserStoryJpaRepository storyJpa;
 
     private UUID workspaceId;
 
@@ -176,5 +183,65 @@ class BoardAndStoryPersistenceIT {
 
         assertThat(stories.findAllByWorkspaceId(workspaceId)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM story_labels WHERE story_id = ?", Integer.class, saved.getId())).isZero();
+    }
+
+    // the tests below commit for real (each adapter call is its own transaction), as two requests would
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void theVersionStartsAtZeroAndGrowsWithEveryWrite() {
+        Board board = boards.save(Board.withDefaults(workspaceId, "VER"));
+
+        UserStory created = stories.save(story(board, ColumnKind.TODO, 1, "G"));
+        created.moveTo(board.ofKind(ColumnKind.DONE).orElseThrow().getId(), "V");
+        UserStory moved = stories.save(created);
+        moved.update("Renamed", null, StoryPriority.LOW, null, List.of("api", "web"), List.of());
+        UserStory edited = stories.save(moved);
+
+        assertThat(created.getVersion()).isZero();
+        assertThat(moved.getVersion()).isEqualTo(1L);
+        assertThat(edited.getVersion()).isEqualTo(2L);
+        assertThat(stories.findById(edited.getId()).orElseThrow().getVersion()).isEqualTo(2L);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void savingFromAnOutdatedVersionFailsBeforeTouchingLabelsAndChecklist() {
+        Board board = boards.save(Board.withDefaults(workspaceId, "STA"));
+        UUID id = stories.save(story(board, ColumnKind.TODO, 1, "G")).getId();
+        UserStory mine = stories.findById(id).orElseThrow();
+        UserStory theirs = stories.findById(id).orElseThrow();
+
+        theirs.update("Theirs", null, StoryPriority.HIGH, null, List.of("backend"), List.of(ChecklistItem.create("theirs", true)));
+        stories.save(theirs);
+        mine.update("Mine", null, StoryPriority.LOW, null, List.of("frontend", "ux"), List.of(ChecklistItem.create("mine", false)));
+
+        assertThatThrownBy(() -> stories.save(mine)).isInstanceOf(StoryChangedException.class);
+
+        UserStory stored = stories.findById(id).orElseThrow();
+        assertThat(stored.getTitle()).isEqualTo("Theirs");
+        assertThat(stored.getLabels()).containsExactly("backend");
+        assertThat(stored.getAcceptanceCriteria()).extracting(ChecklistItem::text).containsExactly("theirs");
+        assertThat(stored.getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void unassigningAMembersStoriesAlsoBumpsTheirVersion() {
+        Board board = boards.save(Board.withDefaults(workspaceId, "UNA"));
+        UUID owner = jdbc.queryForObject("SELECT owner_id FROM workspaces WHERE id = ?", UUID.class, workspaceId);
+        UserStory story = story(board, ColumnKind.TODO, 1, "G");
+        story.assignTo(owner);
+        UUID id = stories.save(story).getId();
+        UserStory before = stories.findById(id).orElseThrow();
+
+        assertThat(storyJpa.unassignAll(workspaceId, owner)).containsExactly(id);
+
+        UserStory after = stories.findById(id).orElseThrow();
+        assertThat(after.getAssigneeId()).isNull();
+        assertThat(after.getVersion()).isEqualTo(before.getVersion() + 1);
+        // a copy read before the unassignment can no longer be saved over it
+        before.update("Late", null, StoryPriority.LOW, null, List.of(), List.of());
+        assertThatThrownBy(() -> stories.save(before)).isInstanceOf(StoryChangedException.class);
     }
 }

@@ -38,6 +38,7 @@ public final class StoryMapper {
         entity.setSprintId(story.getSprintId());
         entity.setCreatedAt(story.getCreatedAt());
         entity.setUpdatedAt(story.getUpdatedAt());
+        entity.setVersion(story.getVersion());
         return entity;
     }
 
@@ -119,7 +120,8 @@ public final class StoryMapper {
                         .toList(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
-        ).withAssignee(entity.getAssigneeId()).withSprint(entity.getSprintId()).withColumnSource(entity.getColumnSource());
+        ).withAssignee(entity.getAssigneeId()).withSprint(entity.getSprintId()).withColumnSource(entity.getColumnSource())
+                .withVersion(entity.getVersion());
     }
 
     private static void append(List<StoryChecklistItemEntity> target, UUID storyId, String kind, List<ChecklistItem> items) {

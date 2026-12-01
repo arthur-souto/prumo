@@ -25,7 +25,7 @@ public interface UserStoryJpaRepository extends JpaRepository<UserStoryEntity, U
     long countByWorkspaceId(UUID workspaceId);
 
     @Query(value = """
-            UPDATE user_stories SET assignee_id = NULL, updated_at = now()
+            UPDATE user_stories SET assignee_id = NULL, updated_at = now(), version = version + 1
             WHERE workspace_id = :workspaceId AND assignee_id = :userId
             RETURNING id
             """, nativeQuery = true)
