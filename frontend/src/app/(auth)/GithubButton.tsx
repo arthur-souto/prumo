@@ -1,10 +1,10 @@
 import { GithubIcon } from "@/components/ui/GithubIcon";
 import buttonStyles from "@/components/ui/Button.module.css";
 
-export function GithubButton({ label }: { label: string }) {
+export function GithubButton({ label, next = "/" }: { label: string; next?: string }) {
   return (
     <a
-      href="/api/auth/github"
+      href={next === "/" ? "/api/auth/github" : `/api/auth/github?next=${encodeURIComponent(next)}`}
       className={`${buttonStyles.button} ${buttonStyles.default} ${buttonStyles.full}`}
       style={{ textDecoration: "none" }}
     >

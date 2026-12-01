@@ -4,6 +4,8 @@ import type { TokenPayload } from "./backend";
 
 export const ACCESS_COOKIE = "prumo_at";
 export const REFRESH_COOKIE = "prumo_rt";
+/** Where to go after a GitHub login: the page the person was on (an invite link, for example). */
+export const NEXT_COOKIE = "prumo_next";
 
 const REFRESH_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 const secure = process.env.NODE_ENV === "production";

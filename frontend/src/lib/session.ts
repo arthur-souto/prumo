@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { backendFetch, type CurrentUser } from "./backend";
 import { readAccessToken, readRefreshToken } from "./cookies";
 
+export { safeRedirectPath, withNext } from "./next-path";
+
 export type Session =
   | { kind: "authenticated"; user: CurrentUser }
   | { kind: "expired" }
@@ -21,10 +23,6 @@ export async function getSession(): Promise<Session> {
   }
 
   return (await readRefreshToken()) ? { kind: "expired" } : { kind: "anonymous" };
-}
-
-export function safeRedirectPath(value: string | null) {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
 }
 
 export async function requireUser(path: string, refreshed?: string) {

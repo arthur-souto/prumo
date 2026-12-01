@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import { errorMessage, useT } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
+import { withNext } from "@/lib/next-path";
 import styles from "../AuthForm.module.css";
 
 type RegisterResult = { loggedIn?: boolean };
 
-export function RegisterForm() {
+export function RegisterForm({ next = "/" }: { next?: string }) {
   const router = useRouter();
   const t = useT();
   const [error, setError] = useState<string>();
@@ -32,7 +33,7 @@ export function RegisterForm() {
     });
 
     if (result.ok) {
-      router.replace(result.data?.loggedIn ? "/" : "/login");
+      router.replace(result.data?.loggedIn ? next : withNext("/login", next));
       router.refresh();
       return;
     }
