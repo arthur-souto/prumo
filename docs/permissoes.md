@@ -39,6 +39,21 @@ O código não compara papéis, e sim permissões. A matriz abaixo existe num lu
 - **A permissão é verificada antes de buscar o recurso.** Um leitor que tenta editar uma história que não existe recebe 403, e não 404: ele não pode editar histórias, existam ou não.
 - **O papel vale na hora.** Ele é lido do banco a cada requisição; nenhum token ou sessão guarda o papel. Quem tem o papel trocado já é tratado pelo papel novo na requisição seguinte.
 
+## Como trocar o papel de alguém
+
+Um `OWNER` ou `ADMIN` troca o papel de qualquer membro para `ADMIN`, `MEMBER` ou `VIEWER` com `PUT /api/v1/workspaces/{id}/members/{userId}/role` e o corpo `{ "role": "VIEWER" }`. A resposta é o membro com o papel novo.
+
+| Situação | Resposta |
+|---|---|
+| Quem pede não tem `MANAGE_MEMBERS` (um `MEMBER` ou `VIEWER`, inclusive tentando mudar o próprio papel) | 403 `PERMISSION_DENIED` |
+| A pessoa não é membro do workspace | 404 |
+| Mudar o papel do dono | 403 `OWNER_PROTECTED` |
+| Tornar alguém `OWNER` | 422 |
+| O workspace ficaria sem nenhum `OWNER` ou `ADMIN` | 409 `LAST_ADMIN` |
+| O papel que a pessoa já tem | 200, nada muda |
+
+Um admin pode rebaixar outro admin, e a si mesmo, como pode removê-los ([membros.md](membros.md)).
+
 ## O que mais o dono garante
 
 - O dono não sai nem é removido (veja [membros.md](membros.md)).
