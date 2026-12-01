@@ -4,23 +4,41 @@ import { useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRealtime, useRealtimeSession, useRealtimeStatus } from "./RealtimeProvider";
 
-/** Someone else online in the workspace, and the keys of the stories they have open in any tab. */
-export type PresenceMember = { userId: string; name: string; avatarUrl: string | null; viewing: string[] };
+/** The fields of a story someone can be seen typing in. */
+export type EditingField = "title" | "description";
+
+/** Someone else online in the workspace, the keys of the stories they have open in any tab and what they are typing in. */
+export type PresenceMember = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  viewing: string[];
+  editing: { storyKey: string; field: EditingField }[];
+};
 
 type PresenceValue = {
   /** Everyone else online, sorted by name. Never includes the current user. */
   others: PresenceMember[];
   /** Who else has this story open. */
   viewersOf: (storyKey: string) => PresenceMember[];
+  /** Who else is typing in this field of this story right now. */
+  editorsOf: (storyKey: string, field: EditingField) => PresenceMember[];
+  /**
+   * Says this tab is typing in a field of the open story (null: stopped). Call it as the person types: the claim lapses
+   * by itself after `EDITING_IDLE_MS` without another call, so a field left focused does not look like work in progress.
+   */
+  setEditing: (field: EditingField | null) => void;
 };
 
-const EMPTY: PresenceValue = { others: [], viewersOf: () => [] };
+const EMPTY: PresenceValue = { others: [], viewersOf: () => [], editorsOf: () => [], setEditing: () => undefined };
 const PresenceContext = createContext<PresenceValue>(EMPTY);
 
 /** How often this tab tells the server it is still open; the server's presence timeout must stay well above it. */
 export const HEARTBEAT_INTERVAL_MS = 10_000;
 /** A tab hidden for this long counts as away: it stops its heartbeat until it is visible again. */
 export const HIDDEN_AWAY_AFTER_MS = 2 * 60_000;
+/** Typing in a field counts as editing for this long after the last keystroke. */
+export const EDITING_IDLE_MS = 60_000;
 /** While the channel keeps failing for this long, what we last knew is too old to show. */
 export const STALE_AFTER_MS = 30_000;
 
@@ -28,6 +46,16 @@ const STORY_KEY = /^[A-Za-z][A-Za-z0-9]{1,9}-\d{1,12}$/;
 
 function byName(a: PresenceMember, b: PresenceMember) {
   return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+}
+
+function editingList(value: unknown): PresenceMember["editing"] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const item = entry as { storyKey?: unknown; field?: unknown } | null;
+    return typeof item?.storyKey === "string" && (item.field === "title" || item.field === "description")
+      ? [{ storyKey: item.storyKey, field: item.field }]
+      : [];
+  });
 }
 
 function member(payload: unknown): PresenceMember | null {
@@ -38,6 +66,7 @@ function member(payload: unknown): PresenceMember | null {
     name: value.name,
     avatarUrl: typeof value.avatarUrl === "string" ? value.avatarUrl : null,
     viewing: Array.isArray(value.viewing) ? value.viewing.filter((key): key is string => typeof key === "string") : [],
+    editing: editingList(value.editing),
   };
 }
 
@@ -56,6 +85,8 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
   const param = useSearchParams().get("story");
   const storyKey = param && STORY_KEY.test(param) ? param.toUpperCase() : null;
   const latest = useRef({ storyKey, sessionId });
+  /** The field this tab is typing in, and the timer that ends the claim when the typing stops. */
+  const typing = useRef<{ field: EditingField; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   useRealtime("presence.snapshot", (payload) => {
     const members = (payload as { members?: unknown[] } | null)?.members;
@@ -79,6 +110,12 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
     setOthers((current) => current.map((other) => (other.userId === value?.userId ? { ...other, viewing } : other)));
   });
 
+  useRealtime("presence.editing", (payload) => {
+    const value = payload as { userId?: unknown; editing?: unknown } | null;
+    const editing = editingList(value?.editing);
+    setOthers((current) => current.map((other) => (other.userId === value?.userId ? { ...other, editing } : other)));
+  });
+
   /* A channel that stopped for good, or keeps failing, no longer says who is online. */
   useEffect(() => {
     if (status === "closed") {
@@ -96,9 +133,35 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
     void fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/presence/heartbeat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: session, storyKey: key }),
+      body: JSON.stringify({ sessionId: session, storyKey: key, editing: key ? (typing.current?.field ?? null) : null }),
     }).catch(() => undefined);
   }, [workspaceId]);
+
+  const setEditing = useCallback(
+    (field: EditingField | null) => {
+      const current = typing.current;
+      if (current) clearTimeout(current.timer);
+
+      if (field === null) {
+        typing.current = null;
+        if (current) beat();
+        return;
+      }
+
+      typing.current = {
+        field,
+        timer: setTimeout(() => {
+          typing.current = null;
+          beat();
+        }, EDITING_IDLE_MS),
+      };
+      if (current?.field !== field) beat();
+    },
+    [beat],
+  );
+
+  /* Nothing is left typing when the provider goes away. */
+  useEffect(() => () => clearTimeout(typing.current?.timer), []);
 
   const [away, setAway] = useState(false);
   const live = status !== "closed" && status !== "idle";
@@ -145,8 +208,13 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
         const wanted = key.toUpperCase();
         return others.filter((other) => other.viewing.includes(wanted));
       },
+      editorsOf: (key, field) => {
+        const wanted = key.toUpperCase();
+        return others.filter((other) => other.editing.some((entry) => entry.storyKey === wanted && entry.field === field));
+      },
+      setEditing,
     }),
-    [others],
+    [others, setEditing],
   );
 
   return <PresenceContext.Provider value={value}>{children}</PresenceContext.Provider>;

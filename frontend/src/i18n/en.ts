@@ -414,6 +414,9 @@ export const en = {
     viewingMany: "{names} are viewing this story",
     alsoViewingOne: "{names} is also viewing this story",
     alsoViewingMany: "{names} are also viewing this story",
+    editingOne: "{names} is editing {field}",
+    editingMany: "{names} are editing {field}",
+    fields: { title: "the title", description: "the description" },
   },
   connection: {
     connected: "Live",
