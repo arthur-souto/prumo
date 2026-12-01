@@ -211,7 +211,7 @@ O `RealtimeProvider` (em `src/lib/realtime`) abre a conexão de cada aba enquant
 - **Reconexão sozinha**, com espera exponencial e aleatória (de 1 s até 30 s), para as abas não voltarem todas no mesmo instante. Uma conexão que durou pelo menos 10 s zera a espera.
 - **401:** tenta de novo uma vez, na hora; a requisição passa pelo `src/proxy.ts`, que renova a sessão. Se vier 401 de novo, para.
 - **403 ou 404:** para de vez.
-- **Sem canal, tudo funciona.** Se a conexão nunca abrir, o quadro e o resto funcionam como antes, sem erro na tela; só não há dados ao vivo. O estado da conexão é exposto (`useRealtimeStatus()`), mas por enquanto não aparece na tela.
+- **Sem canal, tudo funciona.** Se a conexão nunca abrir, o quadro e o resto funcionam como antes, sem erro na tela; só não há dados ao vivo. O estado da conexão aparece no indicador ao lado de quem está online (abaixo).
 - **API:** `useRealtime(type, handler)` recebe as mensagens de um tipo (o payload e a mensagem inteira, com o cabeçalho dos eventos do quadro); `useRealtimeTypes(types, handler)` faz o mesmo para vários tipos na ordem em que chegam; `useRealtimeStatus()` dá o estado (`connecting`, `open`, `reconnecting`, `closed`); `useRealtimeSession()` dá o id da aba.
 - **Presença:**
   - O `PresenceProvider` monta a lista de quem está online a partir do snapshot e das mensagens `presence.*`, e manda o heartbeat da aba:
@@ -221,6 +221,14 @@ O `RealtimeProvider` (em `src/lib/realtime`) abre a conexão de cada aba enquant
     - quando a aba volta a ficar visível.
   - Se o canal fechar de vez, ou ficar mais de 30 s tentando reconectar, a lista é esvaziada, para não mostrar presença velha.
   - `usePresence()` dá `others` (todos os outros online) e `viewersOf(chave)` (quem está com uma história aberta).
+- **Indicador da conexão** (`ConnectionStatus`, na barra do topo, antes dos avatares de presença):
+  - `open` → **Ao vivo** (só um ponto verde; o texto fica para leitores de tela e no `title`);
+  - `connecting` e `reconnecting` → **Reconectando…** (ponto amarelo pulsando, sem animação com "reduzir movimento");
+  - `closed` e `idle` → **Offline** (ponto cinza).
+  - Uma mudança só aparece se durar `SHOW_AFTER_MS` (2 s): uma queda rápida não pisca nem é anunciada. A primeira conexão também não é anunciada.
+  - As mudanças são anunciadas numa região `role="status"` (educada), em pt e en.
+  - Em telas pequenas (até 36rem) ele some junto com os avatares, como a presença.
+- **Quadro desatualizado.** Se um canal que já abriu ficar fora por `STALE_BOARD_AFTER_MS` (5 s, em `useLiveBoard.ts`), o quadro mostra um aviso ("este quadro pode estar desatualizado"). Ele some quando a reconexão termina de alcançar o servidor: com o `workspace.sync`, ou, se ele pedir `resync`, quando a recarga der certo. Um canal que nunca abriu não gera aviso: o quadro funciona sem ele, como antes.
 - **Aba em segundo plano.** Uma aba escondida (outra aba à frente, janela minimizada) continua presente por 2 minutos. Depois disso conta como ausente: para de mandar heartbeat e some para os outros em até 30 s. Volta na hora em que a aba fica visível. Um prazo fixo evita que a pessoa suma em momentos aleatórios, quando o navegador decide espaçar os timers de abas em segundo plano.
 
 ## Configuração
@@ -277,4 +285,5 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
 | `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção; ao conectar, snapshot, `workspace.sync` e reenvio nessa ordem, `resync` (outra época, posição à frente, buffer estourado, mais que `maxReplay`) e um evento publicado durante a conexão chegando depois do reenvio |
 | `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente e com a posição do quadro naquele momento, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos e só uma posição bem formada |
+| `ConnectionStatus.test`, `BoardView.live.test` | Os três estados do indicador, nada na tela nem anunciado numa queda curta, anúncio da queda longa e da volta, offline quando o servidor recusa, pt; aviso de quadro desatualizado depois de 5 s fora, que some depois do `workspace.sync`, e nenhum aviso quando o canal nunca abriu |
 | `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba; aba escondida por 2 min para de avisar), avatares na barra do topo de qualquer tela do workspace, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |
