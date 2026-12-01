@@ -773,6 +773,7 @@ export const en = {
     UNAVAILABLE: "GitHub is unavailable right now. Try again shortly.",
     NOT_CONFIGURED: "This server has no encryption key for GitHub tokens. Set PRUMO_ENCRYPTION_KEY.",
     UNEXPECTED: "Something went wrong while syncing.",
+    CONNECTOR_LEFT: "Whoever connected this repository is no longer in the workspace. Disconnect it and connect it again with your token.",
   },
 };
 

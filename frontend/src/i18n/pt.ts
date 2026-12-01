@@ -775,5 +775,6 @@ export const pt: Messages = {
     UNAVAILABLE: "O GitHub está indisponível no momento. Tente novamente em instantes.",
     NOT_CONFIGURED: "Este servidor não tem chave de criptografia para tokens do GitHub. Defina PRUMO_ENCRYPTION_KEY.",
     UNEXPECTED: "Algo deu errado durante a sincronização.",
+    CONNECTOR_LEFT: "Quem conectou este repositório não está mais no workspace. Desconecte e conecte de novo com o seu token.",
   },
 };

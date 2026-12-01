@@ -2,6 +2,8 @@ package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa;
 
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.UserStoryEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -21,4 +23,11 @@ public interface UserStoryJpaRepository extends JpaRepository<UserStoryEntity, U
     List<UserStoryEntity> findByWorkspaceIdAndStoryKeyIn(UUID workspaceId, Collection<String> storyKeys);
 
     long countByWorkspaceId(UUID workspaceId);
+
+    @Query(value = """
+            UPDATE user_stories SET assignee_id = NULL, updated_at = now()
+            WHERE workspace_id = :workspaceId AND assignee_id = :userId
+            RETURNING id
+            """, nativeQuery = true)
+    List<UUID> unassignAll(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId);
 }

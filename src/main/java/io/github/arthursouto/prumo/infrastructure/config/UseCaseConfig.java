@@ -522,6 +522,7 @@ public class UseCaseConfig {
             SubtaskWorkflow workflow,
             BoardRepositoryPort boardRepository,
             ConnectedRepositoryPort repositoryPort,
+            WorkspaceRepositoryPort workspaceRepository,
             Clock clock
     ) {
         return new PullRequestSyncer(
@@ -533,6 +534,7 @@ public class UseCaseConfig {
                 workflow,
                 boardRepository,
                 repositoryPort,
+                workspaceRepository,
                 clock
         );
     }
