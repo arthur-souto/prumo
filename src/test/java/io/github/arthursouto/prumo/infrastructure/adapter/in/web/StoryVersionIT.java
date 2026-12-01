@@ -211,6 +211,53 @@ class StoryVersionIT {
     }
 
     @Test
+    void twoPeopleEditingDifferentFieldsBothKeepTheirChangesAndTheSameFieldIsRefusedWithTheDifferences() throws Exception {
+        Account ana = account();
+        Account bia = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, bia, "MEMBER");
+        JsonNode created = createStory(ana, workspaceId, "Original");
+        String key = created.get("key").asString();
+        String base = "{\"title\":\"Original\",\"description\":null,\"priority\":\"MEDIUM\",\"storyPoints\":null,"
+                + "\"labels\":[\"api\"],\"acceptanceCriteria\":[]}";
+
+        // both open version 0; Bia changes the priority and saves first
+        assertThat(edit(bia, workspaceId, key, "{\"title\":\"Original\",\"priority\":\"HIGH\",\"labels\":[\"api\"],\"version\":0}")
+                .getResponse().getStatus()).isEqualTo(200);
+
+        // Ana changes the title and the description from version 0: merged
+        MvcResult merged = edit(ana, workspaceId, key,
+                "{\"title\":\"Ana's title\",\"description\":\"Ana's text\",\"priority\":\"MEDIUM\",\"labels\":[\"api\"],\"version\":0,\"base\":" + base + "}");
+        JsonNode story = body(merged);
+        assertThat(merged.getResponse().getStatus()).isEqualTo(200);
+        assertThat(story.get("title").asString()).isEqualTo("Ana's title");
+        assertThat(story.get("description").asString()).isEqualTo("Ana's text");
+        assertThat(story.get("priority").asString()).isEqualTo("HIGH");
+        assertThat(story.get("version").asLong()).isEqualTo(2L);
+
+        // Bia, still on version 1, also changes the title: conflict listing only that field, nothing written
+        String baseAfterBia = base.replace("MEDIUM", "HIGH");
+        MvcResult refused = edit(bia, workspaceId, key,
+                "{\"title\":\"Bia's title\",\"priority\":\"HIGH\",\"labels\":[\"api\"],\"version\":1,\"base\":" + baseAfterBia + "}");
+        JsonNode problem = body(refused);
+        assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+        assertThat(problem.get("code").asString()).isEqualTo("STORY_VERSION_CONFLICT");
+        assertThat(problem.get("conflicts").size()).isEqualTo(1);
+        assertThat(problem.get("conflicts").get(0).get("field").asString()).isEqualTo("title");
+        assertThat(problem.get("conflicts").get(0).get("base").asString()).isEqualTo("Original");
+        assertThat(problem.get("conflicts").get(0).get("current").asString()).isEqualTo("Ana's title");
+        assertThat(problem.get("conflicts").get(0).get("mine").asString()).isEqualTo("Bia's title");
+        assertThat(problem.get("current").get("version").asLong()).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT title FROM user_stories WHERE story_key = ? AND workspace_id = ?", String.class, key, workspaceId))
+                .isEqualTo("Ana's title");
+
+        // the history has only the fields each edit really changed
+        assertThat(jdbc.queryForList("SELECT to_value FROM story_activity WHERE story_id = ? AND type = 'STORY_UPDATED' ORDER BY created_at",
+                String.class, UUID.fromString(created.get("id").asString())))
+                .containsExactly("priority", "title,description");
+    }
+
+    @Test
     void anEditWithoutAVersionIsABadRequestAndAViewerIsStillForbidden() throws Exception {
         Account ana = account();
         Account viewer = account();

@@ -8,6 +8,8 @@ import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.ChecklistItem;
+import io.github.arthursouto.prumo.domain.model.story.StoryFields;
+import io.github.arthursouto.prumo.domain.model.story.StoryMerge;
 import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
@@ -17,10 +19,20 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Edits a story's fields. The edit says which version of the story it started from: if the story has changed since, it
- * is not applied and the caller gets a {@link StoryVersionConflictException} with the story as it is now. Losing a race
- * at the moment of saving (someone saved between the read and the write) is handled the same way: the story is read
- * again, up to {@link #MAX_ATTEMPTS} times, and the check starts over against what is stored now.
+ * Edits a story's fields. The edit says which version of the story it started from.
+ *
+ * <ul>
+ *   <li>Still the current version: the edit replaces the fields, as sent.</li>
+ *   <li>An older version, and the edit says the values it started from ({@code base}): it is merged by field with what
+ *       others changed since ({@link StoryMerge}). Fields that only one side changed are kept; if both changed the same
+ *       field differently the edit is refused with the list of those fields and nothing is written.</li>
+ *   <li>An older version without {@code base}: refused, with the story as it is now.</li>
+ * </ul>
+ *
+ * <p>Losing a race at the moment of saving (someone saved between the read and the write) starts over from a fresh
+ * read, up to {@link #MAX_ATTEMPTS} times; the merge is computed again against what is stored by then. The history and
+ * the live event only list the fields the edit really changed, so a merge that adds nothing writes and publishes
+ * nothing.</p>
  */
 public class UpdateStoryService implements UpdateStoryUseCase {
 
@@ -45,14 +57,14 @@ public class UpdateStoryService implements UpdateStoryUseCase {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
 
-            if (!Objects.equals(command.version(), story.getVersion())) {
-                throw new StoryVersionConflictException(story, List.of());
-            }
-
             try {
-                return apply(command, story);
+                if (Objects.equals(command.version(), story.getVersion())) {
+                    return apply(command, story, mine(command, story.getAcceptanceCriteria()));
+                }
+
+                return merged(command, story);
             } catch (StoryChangedException lostTheRace) {
-                // someone saved between the read and the write: read again and check against what is stored now
+                // someone saved between the read and the write: read again and decide against what is stored now
             }
         }
 
@@ -60,17 +72,45 @@ public class UpdateStoryService implements UpdateStoryUseCase {
                 stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES), List.of());
     }
 
-    private UserStory apply(UpdateStoryCommand command, UserStory story) {
+    /** An edit from an outdated version: merged when it brought its base, refused otherwise. */
+    private UserStory merged(UpdateStoryCommand command, UserStory story) {
+        if (command.base() == null) {
+            throw new StoryVersionConflictException(story, List.of());
+        }
+
+        StoryFields theirs = StoryFields.of(story);
+        StoryFields base = fields(command.base().title(), command.base().description(), command.base().priority(),
+                command.base().storyPoints(), command.base().labels(), Checklists.itemsKeepingIds(command.base().acceptanceCriteria()));
+        // an item the editor kept keeps its id when either the stored story or the base knows it
+        List<ChecklistItem> known = new ArrayList<>(theirs.criteria());
+        known.addAll(base.criteria());
+        StoryMerge.Result result = StoryMerge.merge(base, theirs, mine(command, known));
+
+        if (!result.clean()) {
+            throw new StoryVersionConflictException(story, result.conflicts());
+        }
+        if (result.fields().equals(theirs)) {
+            return story;
+        }
+
+        return apply(command, story, result.fields());
+    }
+
+    private static StoryFields mine(UpdateStoryCommand command, List<ChecklistItem> known) {
+        return fields(command.title(), command.description(), command.priority(), command.storyPoints(), command.labels(),
+                Checklists.items(command.acceptanceCriteria(), known));
+    }
+
+    private static StoryFields fields(String title, String description, StoryPriority priority, Integer points,
+                                      List<String> labels, List<ChecklistItem> criteria) {
+        return new StoryFields(title == null ? null : title.strip(), Checklists.text(description),
+                priority == null ? StoryPriority.MEDIUM : priority, points, Checklists.labels(labels), criteria);
+    }
+
+    private UserStory apply(UpdateStoryCommand command, UserStory story, StoryFields fields) {
         Snapshot before = Snapshot.of(story);
 
-        story.update(
-                command.title().strip(),
-                Checklists.text(command.description()),
-                command.priority() == null ? StoryPriority.MEDIUM : command.priority(),
-                command.storyPoints(),
-                Checklists.labels(command.labels()),
-                Checklists.items(command.acceptanceCriteria(), story.getAcceptanceCriteria())
-        );
+        story.update(fields.title(), fields.description(), fields.priority(), fields.points(), fields.labels(), fields.criteria());
 
         UserStory saved = storyRepository.save(story);
         List<String> changed = before.changedFields(saved);
@@ -89,11 +129,11 @@ public class UpdateStoryService implements UpdateStoryUseCase {
                     pointsText(before.points()), pointsText(saved.getStoryPoints()));
         }
 
-        List<String> fields = new ArrayList<>(changed);
+        List<String> applied = new ArrayList<>(changed);
         if (!Objects.equals(before.points(), saved.getStoryPoints())) {
-            fields.add("points");
+            applied.add("points");
         }
-        events.batch(saved.getWorkspaceId(), Actor.user(command.userId())).storyUpdated(saved, fields).publish();
+        events.batch(saved.getWorkspaceId(), Actor.user(command.userId())).storyUpdated(saved, applied).publish();
 
         return saved;
     }

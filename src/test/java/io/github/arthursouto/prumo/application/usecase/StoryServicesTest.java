@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.exceptions.StoryVersionConflictEx
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
+import io.github.arthursouto.prumo.domain.model.story.StoryMerge;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.application.port.in.command.ChecklistInput;
@@ -278,6 +279,104 @@ class StoryServicesTest {
         verify(storyRepository, never()).save(second);
         assertThat(events.all()).isEmpty();
         verify(activityRepository, never()).save(any());
+    }
+
+    private UserStory theirsAt(long version, String title, StoryPriority priority) {
+        UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(version);
+        story.update(title, "Original text", priority, 3, List.of("api"), List.of());
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
+        return story;
+    }
+
+    /** The edit of someone who opened the story at version 4, when it was "Original" with MEDIUM priority. */
+    private UpdateStoryCommand fromVersion4(String title, StoryPriority priority) {
+        return new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, "Original text", priority, 3, List.of("api"), List.of(), 4L,
+                new UpdateStoryCommand.Base("Original", "Original text", StoryPriority.MEDIUM, 3, List.of("api"), List.of()));
+    }
+
+    @Test
+    void anOutdatedEditThatTouchedOtherFieldsThanTheirsIsMergedAndOnlyItsFieldsAreRecorded() {
+        asMember();
+        UserStory story = theirsAt(5, "Theirs", StoryPriority.MEDIUM);
+        when(storyRepository.save(story)).thenAnswer(call -> story.withVersion(6L));
+        TestEvents events = new TestEvents();
+
+        updateService(events).execute(fromVersion4("Original", StoryPriority.HIGH));
+
+        assertThat(story.getTitle()).isEqualTo("Theirs");
+        assertThat(story.getPriority()).isEqualTo(StoryPriority.HIGH);
+        org.mockito.ArgumentCaptor<Activity> recorded = org.mockito.ArgumentCaptor.forClass(Activity.class);
+        verify(activityRepository).save(recorded.capture());
+        assertThat(recorded.getValue().toValue()).isEqualTo("priority");
+        assertThat(events.all()).extracting(event -> ((BoardPayloads.StoryChanged) event.payload()).changed()).containsExactly(List.of("priority"));
+    }
+
+    @Test
+    void anOutdatedEditOfTheSameFieldIsRefusedWithTheThreeValuesAndWritesNothing() {
+        asMember();
+        UserStory story = theirsAt(5, "Theirs", StoryPriority.MEDIUM);
+        TestEvents events = new TestEvents();
+
+        assertThatThrownBy(() -> updateService(events).execute(fromVersion4("Mine", StoryPriority.HIGH)))
+                .isInstanceOfSatisfying(StoryVersionConflictException.class, conflict -> {
+                    assertThat(conflict.getCurrent()).isSameAs(story);
+                    assertThat(conflict.getConflicts()).containsExactly(new StoryMerge.Conflict("title", "Original", "Theirs", "Mine"));
+                });
+
+        assertThat(story.getTitle()).isEqualTo("Theirs");
+        assertThat(story.getPriority()).isEqualTo(StoryPriority.MEDIUM);
+        verify(storyRepository, never()).save(any(UserStory.class));
+        verify(activityRepository, never()).save(any());
+        assertThat(events.all()).isEmpty();
+    }
+
+    @Test
+    void aMergeThatAddsNothingWritesAndPublishesNothing() {
+        asMember();
+        UserStory story = theirsAt(5, "Theirs", StoryPriority.MEDIUM);
+        TestEvents events = new TestEvents();
+
+        UserStory result = updateService(events).execute(fromVersion4("Original", StoryPriority.MEDIUM));
+
+        assertThat(result).isSameAs(story);
+        verify(storyRepository, never()).save(any(UserStory.class));
+        assertThat(events.all()).isEmpty();
+    }
+
+    @Test
+    void losingTheRaceWhileSavingAMergeMergesAgainAgainstTheLatestStory() {
+        asMember();
+        UserStory first = theirsAt(5, "Theirs", StoryPriority.MEDIUM);
+        UserStory second = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(6L);
+        second.update("Original", "Original text", StoryPriority.MEDIUM, 8, List.of("api"), List.of());
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(first), Optional.of(second));
+        when(storyRepository.save(first)).thenThrow(new StoryChangedException());
+        when(storyRepository.save(second)).thenAnswer(call -> second.withVersion(7L));
+
+        updateService(new TestEvents()).execute(fromVersion4("Original", StoryPriority.HIGH));
+
+        assertThat(second.getPriority()).isEqualTo(StoryPriority.HIGH);
+        assertThat(second.getStoryPoints()).isEqualTo(8);
+        assertThat(second.getTitle()).isEqualTo("Original");
+    }
+
+    @Test
+    void anItemTheEditorKeptKeepsItsIdWhenTheMergeAddsAnotherOneOfTheirs() {
+        asMember();
+        ChecklistItem mine = ChecklistItem.create("mine", false);
+        UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(5L);
+        story.update("T", null, StoryPriority.MEDIUM, null, List.of(), List.of(mine, ChecklistItem.create("theirs", false)));
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
+        when(storyRepository.save(story)).thenAnswer(call -> story.withVersion(6L));
+        UpdateStoryCommand command = new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Retitled", null, StoryPriority.MEDIUM, null, List.of(),
+                List.of(new ChecklistInput(mine.id(), "mine", false)), 4L,
+                new UpdateStoryCommand.Base("T", null, StoryPriority.MEDIUM, null, List.of(), List.of(new ChecklistInput(mine.id(), "mine", false))));
+
+        updateService(new TestEvents()).execute(command);
+
+        assertThat(story.getTitle()).isEqualTo("Retitled");
+        assertThat(story.getAcceptanceCriteria()).extracting(ChecklistItem::text).containsExactly("mine", "theirs");
+        assertThat(story.getAcceptanceCriteria().get(0).id()).isEqualTo(mine.id());
     }
 
     @Test

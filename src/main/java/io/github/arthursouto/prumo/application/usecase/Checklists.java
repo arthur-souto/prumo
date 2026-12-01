@@ -36,6 +36,20 @@ final class Checklists {
                 .toList();
     }
 
+    /** The items as sent, keeping every id they carry: for values that were stored once and are sent back as they were. */
+    static List<ChecklistItem> itemsKeepingIds(List<ChecklistInput> inputs) {
+        if (inputs == null) {
+            return List.of();
+        }
+
+        List<ChecklistItem> carried = inputs.stream()
+                .filter(input -> input.id() != null)
+                .map(input -> new ChecklistItem(input.id(), "", false))
+                .toList();
+
+        return items(inputs, carried);
+    }
+
     static List<String> labels(List<String> labels) {
         if (labels == null) {
             return List.of();
