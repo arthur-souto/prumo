@@ -34,6 +34,9 @@ import java.util.function.Predicate;
  * <p>Each stream times out at the expiry of the token that opened it. Past {@code maxStreamsPerUser} (across
  * workspaces) or {@code maxStreamsPerWorkspace}, the oldest stream is closed to make room. A stream that fails to
  * receive is dropped; its browser reconnects and gets a fresh snapshot.</p>
+ *
+ * <p>When the last stream of a browser tab closes, for whatever reason, {@link TabListener#closed} is told, so the
+ * tab's presence can go away after a short grace. A stream replaced by a reconnect of the same tab does not count.</p>
  */
 public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublisherPort {
 
@@ -43,14 +46,24 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
     private final Clock clock;
     private final int maxStreamsPerUser;
     private final int maxStreamsPerWorkspace;
+    private final TabListener tabListener;
     /** Oldest first. Guarded by {@code this}; emitters are always called outside the lock. */
     private final Map<UUID, Stream> streams = new LinkedHashMap<>();
 
-    public SseEmitterRegistry(JsonMapper jsonMapper, Clock clock, int maxStreamsPerUser, int maxStreamsPerWorkspace) {
+    public SseEmitterRegistry(JsonMapper jsonMapper, Clock clock, int maxStreamsPerUser, int maxStreamsPerWorkspace,
+                              TabListener tabListener) {
         this.jsonMapper = jsonMapper;
         this.clock = clock;
         this.maxStreamsPerUser = maxStreamsPerUser;
         this.maxStreamsPerWorkspace = maxStreamsPerWorkspace;
+        this.tabListener = tabListener;
+    }
+
+    /** Told when a browser tab has no stream left in a workspace. */
+    @FunctionalInterface
+    public interface TabListener {
+
+        void closed(UUID workspaceId, UUID userId, UUID sessionId);
     }
 
     private record Stream(UUID id, UUID workspaceId, UUID userId, UUID sessionId, SseEmitter emitter) {
@@ -61,8 +74,8 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
         long timeout = Math.max(1, Duration.between(clock.instant(), expiresAt).toMillis());
         Stream stream = new Stream(UUID.randomUUID(), workspaceId, userId, sessionId, new SseEmitter(timeout));
         stream.emitter().onTimeout(stream.emitter()::complete);
-        stream.emitter().onCompletion(() -> drop(stream));
-        stream.emitter().onError(error -> drop(stream));
+        stream.emitter().onCompletion(() -> ended(stream));
+        stream.emitter().onError(error -> ended(stream));
 
         List<Stream> replaced = new ArrayList<>();
         synchronized (this) {
@@ -170,6 +183,23 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
 
     private synchronized void drop(Stream stream) {
         streams.remove(stream.id(), stream);
+    }
+
+    /** The response of the stream is over: forget it and, if it was the tab's last one, tell the listener. */
+    private void ended(Stream stream) {
+        boolean lastOfTab;
+        synchronized (this) {
+            streams.remove(stream.id(), stream);
+            lastOfTab = streams.values().stream().noneMatch(other -> other.workspaceId().equals(stream.workspaceId())
+                    && other.userId().equals(stream.userId()) && other.sessionId().equals(stream.sessionId()));
+        }
+        if (lastOfTab) {
+            try {
+                tabListener.closed(stream.workspaceId(), stream.userId(), stream.sessionId());
+            } catch (RuntimeException exception) {
+                log.debug("Could not mark the tab of stream {} as disconnected: {}", stream.id(), exception.getMessage());
+            }
+        }
     }
 
     private List<Stream> removeWhere(Predicate<Stream> filter) {

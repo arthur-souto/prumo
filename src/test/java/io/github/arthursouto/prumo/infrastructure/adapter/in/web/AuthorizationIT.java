@@ -237,9 +237,11 @@ class AuthorizationIT {
                     .andExpect(jsonPath("$.permission").value(route.permission().name()));
         }
 
+        // The only writes a viewer may do: leaving, and saying they are online (presence changes no workspace data)
         assertThat(WorkspaceRoutes.ALL.stream().filter(route -> !route.method().equals("GET") && route.permission() == Permission.VIEW))
                 .extracting(Route::key)
-                .containsExactly("DELETE /api/v1/workspaces/{workspaceId}/members/me");
+                .containsExactly("DELETE /api/v1/workspaces/{workspaceId}/members/me",
+                        "POST /api/v1/workspaces/{workspaceId}/presence/heartbeat");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workspaces WHERE id = ?", Integer.class, workspaceId)).isEqualTo(1);
     }
 

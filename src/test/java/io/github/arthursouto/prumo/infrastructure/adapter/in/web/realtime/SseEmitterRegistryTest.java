@@ -21,7 +21,8 @@ class SseEmitterRegistryTest {
     private final UUID workspace = UUID.randomUUID();
 
     private SseEmitterRegistry registry(int perUser, int perWorkspace) {
-        return new SseEmitterRegistry(JsonMapper.builder().build(), clock, perUser, perWorkspace);
+        return new SseEmitterRegistry(JsonMapper.builder().build(), clock, perUser, perWorkspace, (workspaceId, userId, sessionId) -> {
+        });
     }
 
     @Test

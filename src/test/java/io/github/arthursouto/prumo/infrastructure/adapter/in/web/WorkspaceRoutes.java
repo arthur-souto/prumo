@@ -98,7 +98,8 @@ public final class WorkspaceRoutes {
             route("POST", W + "/members/invites/{inviteId}/reissue", Permission.MANAGE_MEMBERS),
             route("DELETE", W + "/members/invites/{inviteId}", Permission.MANAGE_MEMBERS),
 
-            route("GET", W + "/realtime", Permission.VIEW)
+            route("GET", W + "/realtime", Permission.VIEW),
+            route("POST", W + "/presence/heartbeat", Permission.VIEW)
     );
 
     private WorkspaceRoutes() {

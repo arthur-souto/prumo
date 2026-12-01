@@ -11,6 +11,25 @@ Cowork é o que o Prumo mostra ao vivo enquanto a equipe trabalha. A primeira pe
 - **A conexão fecha quando o token vence.** O servidor lê a validade do token uma vez, ao conectar, e fecha a conexão nessa hora. A aba reconecta pelo front, que renova a sessão antes (`src/proxy.ts`). Assim, uma conexão nunca dura mais que o token que a abriu.
 - **Sem banco.** Nada do canal é gravado: tudo fica em memória e some quando o backend reinicia (as abas reconectam sozinhas).
 
+## Presença
+
+Quem está no workspace vê quem mais está online nele e qual história cada pessoa está vendo.
+
+- **Quem aparece:** as outras pessoas com o workspace aberto em alguma aba. Ninguém vê a si mesmo. Quem está em várias abas aparece uma vez só, e "vendo" é a soma das histórias abertas nas abas dela.
+- **Quem vê:** só os membros do workspace, de qualquer papel. O que é compartilhado: id, nome, foto e a chave da história aberta. Nunca o e-mail, nunca o papel.
+- **Heartbeat.** Cada aba avisa o servidor a cada 10 s que continua aberta, e na hora em que abre ou fecha uma história. A participação no workspace é conferida a cada aviso (`VIEW`), sem cache: quem perdeu o acesso para de aparecer.
+- **Quando some.**
+  - A aba que fica 30 s sem avisar sai.
+  - A aba cuja conexão fechou sai depois de uns 5 s, a menos que reconecte ou volte a avisar antes. Assim uma reconexão não faz o avatar piscar.
+  - A pessoa some com a última aba dela.
+  - Quem sai ou é removido do workspace some na hora, e os outros são avisados.
+- **A pessoa é quem está autenticado.** O servidor nunca aceita um id de usuário vindo do cliente. O `sessionId` só identifica a aba, e a chave da história é validada.
+- **Limites.**
+  - Cada aba pode mandar até 10 avisos por intervalo de heartbeat, e cada pessoa até 30 (somando abas e workspaces). O que passar disso é ignorado.
+  - Cada pessoa tem até 10 abas contadas por workspace (sai a mais antiga).
+  - Cada workspace mostra até 500 pessoas.
+- **Logs** só em nível `debug`.
+
 ## Arquitetura
 
 ```mermaid
@@ -33,6 +52,8 @@ sequenceDiagram
     Note over R: casos de uso publicam por RealtimePublisherPort<br/>(broadcast, broadcast exceto alguém, para uma pessoa, fechar)
 ```
 
+A presença em si fica no domínio (`WorkspacePresence`, sem framework), guardada pela porta `PresenceRegistryPort` (adaptador `InMemoryPresenceRegistry`, um lock por workspace). Os casos de uso `SendPresenceHeartbeat`, `DisconnectPresenceSession` (chamado pelo registro quando a última conexão de uma aba fecha) e `ExpirePresence` (rodado pelo `PresenceSweeper` a cada `PRUMO_REALTIME_SWEEP_INTERVAL`) compartilham o `Presences`, que muda o registro e avisa os outros. Sair ou ser removido do workspace passa pelo mesmo `Presences`.
+
 **Por que SSE e não WebSocket.** As mensagens vão quase todas do servidor para o navegador. SSE é HTTP comum: passa pelo route handler do Next com o cookie httpOnly (o token nunca vai para o navegador nem para uma URL) e funciona com proxies que já atendem o app. Um route handler do Next não mantém um WebSocket. O que vai do navegador para o servidor (como o heartbeat de presença) é um `POST` comum.
 
 **Por que o registro de conexões fica em `adapter/in/web/realtime`.** O `SseEmitterRegistry` guarda os `SseEmitter`, que são as respostas das requisições que o adaptador web recebeu. Ele implementa as portas de saída `RealtimeChannelPort` e `RealtimePublisherPort`, e o controller pega com ele o emitter da conexão que o caso de uso abriu. Se ficasse em `adapter/out`, o controller dependeria de um adaptador de saída, o que a FF-ADP-01 proíbe; e o controller também não pode falar com a implementação de um caso de uso (FF-ADP-03). A autorização continua no caso de uso (`WorkspaceAccess`), e o controller não conhece permissões (FF-ADP-04).
@@ -45,10 +66,12 @@ Cada evento SSE traz um JSON `{ "type": "...", "payload": {...} }` no campo `dat
 
 | `type` | Quando | `payload` |
 |---|---|---|
-| `presence.snapshot` | Primeira mensagem de toda conexão | `{ "members": [...] }`: o estado atual |
-| `presence.joined` | Alguém ficou online no workspace | a pessoa |
-| `presence.left` | Alguém ficou offline | a pessoa |
-| `presence.viewing` | As histórias abertas por alguém mudaram | a pessoa e as histórias |
+| `presence.snapshot` | Primeira mensagem de toda conexão | `{ "members": [{ "userId", "name", "avatarUrl", "viewing": ["PRU-1"] }] }`: todos online, menos quem recebe |
+| `presence.joined` | Alguém ficou online no workspace | `{ "userId", "name", "avatarUrl", "viewing": [...] }` |
+| `presence.left` | A última aba de alguém sumiu, ou a pessoa saiu do workspace | `{ "userId" }` |
+| `presence.viewing` | As histórias abertas por alguém mudaram | `{ "userId", "viewing": [...] }` |
+
+As mensagens sobre uma pessoa vão para todos do workspace menos ela.
 
 Nas mensagens só vai o que todo membro já vê: id, nome e foto da pessoa e a chave da história aberta. Nunca e-mail, nunca papel.
 
@@ -57,8 +80,9 @@ Nas mensagens só vai o que todo membro já vê: id, nome e foto da pessoa e a c
 | Rota | O quê |
 |---|---|
 | `GET /api/v1/workspaces/{id}/realtime?sessionId={uuid}` | Abre a conexão (`text/event-stream`). `VIEW`; 404 para quem não é membro; 401 sem token. `sessionId` identifica a aba: uma nova conexão da mesma aba substitui a anterior |
+| `POST /api/v1/workspaces/{id}/presence/heartbeat` | Corpo `{ "sessionId": "<uuid>", "storyKey": "PRU-1" \| null }`, responde 204. `VIEW`; 404 para quem não é membro; 400 se `sessionId` não for UUID ou `storyKey` não tiver o formato de uma chave (`ABC-123`) |
 
-No front, a aba conecta por `GET /api/workspaces/{id}/realtime?sessionId={uuid}`, que repassa a conexão com o token do cookie.
+No front, a aba conecta por `GET /api/workspaces/{id}/realtime?sessionId={uuid}`, que repassa a conexão com o token do cookie, e manda o heartbeat por `POST /api/workspaces/{id}/presence/heartbeat`, pelo proxy comum.
 
 ## No front
 

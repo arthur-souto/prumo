@@ -46,6 +46,13 @@ describe("workspace proxy", () => {
     ]);
   });
 
+  it("forwards the presence heartbeat with its body", async () => {
+    const body = { sessionId: "0b8f8a52-55f2-4b2c-9a4b-6a0f3c7d1e21", storyKey: "PRU-1" };
+    await POST(new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body) }), context("w1", ["presence", "heartbeat"]));
+
+    expect(proxyToBackend.mock.calls).toEqual([["/api/v1/workspaces/w1/presence/heartbeat", "POST", body]]);
+  });
+
   it("refuses unknown roots and odd segments", async () => {
     const unknown = await GET(new Request("http://localhost/x"), context("w1", ["admin"]));
     const odd = await GET(new Request("http://localhost/x"), context("w1", ["members", "..%2F"]));
