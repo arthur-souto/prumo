@@ -1106,8 +1106,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    DeleteSprintUseCase deleteSprintUseCase(SprintLookup sprints, SprintRepositoryPort sprintRepository) {
-        return new DeleteSprintService(sprints, sprintRepository);
+    DeleteSprintUseCase deleteSprintUseCase(SprintLookup sprints, SprintRepositoryPort sprintRepository, WorkspaceEvents workspaceEvents) {
+        return new DeleteSprintService(sprints, sprintRepository, workspaceEvents);
     }
 
     @Bean
