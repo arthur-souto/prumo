@@ -54,6 +54,19 @@ Um `OWNER` ou `ADMIN` troca o papel de qualquer membro para `ADMIN`, `MEMBER` ou
 
 Um admin pode rebaixar outro admin, e a si mesmo, como pode removê-los ([membros.md](membros.md)).
 
+## Histórico de trocas de papel
+
+Cada troca de papel fica registrada na tabela `workspace_activity`, separada do histórico das histórias (`story_activity`). A entrada guarda quem trocou (`actor_id`), de quem (`target_user_id`), o papel anterior e o novo, e quando.
+
+- **Gravada junto com a troca.** O papel e a entrada são salvos na mesma transação: ou os dois ficam, ou nenhum.
+- **Só o que mudou.** Escolher o papel que a pessoa já tem não cria entrada, e uma troca recusada (403, 404, 409, 422) também não.
+- **Leitura só para admins.** `GET /api/v1/workspaces/{id}/activity` exige `MANAGE_MEMBERS`: `MEMBER` e `VIEWER` recebem 403 `PERMISSION_DENIED`, e quem não é do workspace recebe 404. O histórico não aparece em nenhuma outra resposta (lista de workspaces, workspace, membros).
+- **Nomes na hora da leitura.** A resposta traz o nome e a foto atuais de quem trocou e o nome de quem teve o papel trocado. Se a conta foi excluída, o id e o nome vêm `null` e a tela mostra "Uma conta removida".
+- **Até 100 entradas**, da mais nova para a mais antiga, como o histórico de uma história.
+- **Some com o workspace.** Excluir o workspace apaga o histórico dele.
+
+Por enquanto, só trocas de papel entram aqui. Entradas e saídas de membros ficaram de fora.
+
 ## Na tela
 
 A tela lê as permissões do campo `permissions` do workspace (`GET /api/v1/workspaces/{id}`) e consulta só ele, por um único helper `can(permissão)`. Ela não compara papéis. O que a pessoa não pode fazer some ou fica desabilitado com uma explicação:

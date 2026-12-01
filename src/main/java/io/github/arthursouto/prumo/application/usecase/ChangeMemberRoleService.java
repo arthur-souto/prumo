@@ -10,6 +10,7 @@ import io.github.arthursouto.prumo.domain.model.user.User;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.RoleChange;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceMember;
 
 public class ChangeMemberRoleService implements ChangeMemberRoleUseCase {
@@ -30,7 +31,12 @@ public class ChangeMemberRoleService implements ChangeMemberRoleUseCase {
         RoleChange change = workspace.changeRole(command.userId(), command.memberId(), command.role());
 
         if (change.changed()) {
-            workspaceRepository.changeRole(workspace.getId(), change.userId(), change.to());
+            WorkspaceActivity history = WorkspaceActivity.roleChanged(workspace.getId(), command.userId(), change);
+
+            // the person left between reading the workspace and writing the role: nothing was changed nor recorded
+            if (!workspaceRepository.changeRole(workspace.getId(), change.userId(), change.to(), history)) {
+                throw new ResourceNotFoundException("Member not found");
+            }
         }
 
         WorkspaceMember member = workspace.getMembers().stream()

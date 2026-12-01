@@ -213,6 +213,7 @@ Cada workspace tem um quadro criado no primeiro acesso, com as colunas *To Do*, 
 | `PUT /stories/{key}/assignee` | Define ou remove o responsável (`assigneeId`, um membro do workspace) |
 | `GET /members` | Membros do workspace, com `avatarUrl` (foto do GitHub, quando o usuário entrou por ele), `email` e `joinedAt` |
 | `PUT /members/{userId}/role` | Troca o papel de alguém para `ADMIN`, `MEMBER` ou `VIEWER` (`OWNER`/`ADMIN`) |
+| `GET /activity` | Histórico de trocas de papel do workspace, só para `OWNER`/`ADMIN` |
 | `DELETE /members/{userId}`, `DELETE /members/me` | Remove alguém (`OWNER`/`ADMIN`) ou sai do workspace. O dono não sai nem é removido, e sempre sobra um dono ou admin (409 `LAST_ADMIN`). Veja [docs/membros.md](docs/membros.md) |
 | `PUT /stories/{key}/move` | Move para uma coluna entre dois vizinhos (`afterStoryId`/`beforeStoryId`); grava só o card movido |
 

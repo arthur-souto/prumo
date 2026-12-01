@@ -15,6 +15,8 @@ import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.user.User;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivityType;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceMember;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,15 +155,28 @@ class MemberServicesTest {
     }
 
     @Test
-    void anAdminChangesARoleAndOnlyThatMembershipIsUpdated() {
+    void anAdminChangesARoleAndOnlyThatMembershipIsUpdatedWithItsHistoryEntry() {
         when(userRepository.findById(memberId)).thenReturn(Optional.of(User.registerExternal("Zoe", "zoe@example.com", null)));
+        when(workspaceRepository.changeRole(eq(workspace.getId()), eq(memberId), eq(WorkspaceRole.VIEWER), any())).thenReturn(true);
 
         MemberView view = changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.VIEWER));
 
         assertThat(view.role()).isEqualTo(WorkspaceRole.VIEWER);
         assertThat(view.email()).isEqualTo("zoe@example.com");
-        verify(workspaceRepository).changeRole(workspace.getId(), memberId, WorkspaceRole.VIEWER);
+        ArgumentCaptor<WorkspaceActivity> history = ArgumentCaptor.forClass(WorkspaceActivity.class);
+        verify(workspaceRepository).changeRole(eq(workspace.getId()), eq(memberId), eq(WorkspaceRole.VIEWER), history.capture());
+        assertThat(history.getValue()).extracting(WorkspaceActivity::workspaceId, WorkspaceActivity::actorId, WorkspaceActivity::targetUserId,
+                        WorkspaceActivity::type, WorkspaceActivity::fromValue, WorkspaceActivity::toValue)
+                .containsExactly(workspace.getId(), adminId, memberId, WorkspaceActivityType.MEMBER_ROLE_CHANGED, "MEMBER", "VIEWER");
         verify(workspaceRepository, never()).save(any());
+    }
+
+    @Test
+    void aMemberWhoLeftMeanwhileIsNotFoundAndNothingIsRecorded() {
+        when(workspaceRepository.changeRole(any(), any(), any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.VIEWER)))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -170,7 +185,7 @@ class MemberServicesTest {
 
         changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.MEMBER));
 
-        verify(workspaceRepository, never()).changeRole(any(), any(), any());
+        verify(workspaceRepository, never()).changeRole(any(), any(), any(), any());
     }
 
     @Test
@@ -182,7 +197,7 @@ class MemberServicesTest {
         assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(UUID.randomUUID(), workspace.getId(), memberId, WorkspaceRole.ADMIN)))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        verify(workspaceRepository, never()).changeRole(any(), any(), any());
+        verify(workspaceRepository, never()).changeRole(any(), any(), any(), any());
     }
 
     @Test
@@ -192,6 +207,6 @@ class MemberServicesTest {
         assertThatThrownBy(() -> changeRole.execute(new ChangeMemberRoleCommand(adminId, workspace.getId(), memberId, WorkspaceRole.OWNER)))
                 .isInstanceOf(BusinessRuleException.class);
 
-        verify(workspaceRepository, never()).changeRole(any(), any(), any());
+        verify(workspaceRepository, never()).changeRole(any(), any(), any(), any());
     }
 }

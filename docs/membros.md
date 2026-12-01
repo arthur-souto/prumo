@@ -65,6 +65,8 @@ Em **Configurações do workspace** (`/workspaces/{id}`), o card **Membros** mos
 - **O dono** não vê o botão de sair, e sim a explicação de que ainda não dá para transferir o workspace (e que ele pode excluí-lo).
 - **Erros do servidor** aparecem com a mensagem da regra (dono protegido, dono não sai, último dono ou admin, papel sem permissão), e não com um erro genérico. O resultado de uma remoção ou de uma troca de papel também é anunciado para leitores de tela.
 
+Para donos e admins, o card termina com **Alterações recentes**: as últimas trocas de papel, com quem trocou, de quem, de qual papel para qual e quando ("Ana mudou o papel de Bob de Membro para Admin"). A lista é recarregada depois de cada troca feita ali. Membros e leitores não veem essa seção, e a tela nem pede o histórico para eles.
+
 Logo abaixo, o card **O que cada papel pode fazer** explica os papéis e destaca o seu (veja [perfil.md](perfil.md#seu-papel-e-os-membros)).
 
 ## API
@@ -74,6 +76,7 @@ Logo abaixo, o card **O que cada papel pode fazer** explica os papéis e destaca
 | `GET /api/v1/workspaces/{id}/members` | Os membros, com `id`, `name`, `avatarUrl`, `role`, `email` e `joinedAt`. Qualquer membro |
 | `DELETE /api/v1/workspaces/{id}/members/{userId}` | Remove alguém. 204; 403 para `MEMBER`; 403 com `code: OWNER_PROTECTED` para o dono; 404 se a pessoa não é membro; 409 com `code: LAST_ADMIN` |
 | `PUT /api/v1/workspaces/{id}/members/{userId}/role` | Troca o papel (`{ "role": "VIEWER" }`). 200 com o membro; 403 sem `MANAGE_MEMBERS` ou com `code: OWNER_PROTECTED` para o dono; 404; 409 `LAST_ADMIN`; 422 para `OWNER`. Veja [permissoes.md](permissoes.md) |
+| `GET /api/v1/workspaces/{id}/activity` | O histórico administrativo do workspace (trocas de papel), do mais novo para o mais antigo, até 100 entradas. Só `OWNER`/`ADMIN`; 403 `PERMISSION_DENIED` para `MEMBER` e `VIEWER`. Veja [permissoes.md](permissoes.md#histórico-de-trocas-de-papel) |
 | `DELETE /api/v1/workspaces/{id}/members/me` | Sai do workspace. 204; 409 com `code: OWNER_CANNOT_LEAVE` para o dono ou `LAST_ADMIN` |
 
 Os erros seguem o formato `application/problem+json` do resto da API, com `detail` em inglês e um `code` estável para as regras acima, que o front usa para mostrar a mensagem certa.

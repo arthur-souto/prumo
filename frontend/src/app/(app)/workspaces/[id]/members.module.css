@@ -169,3 +169,42 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.history {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border-default);
+}
+
+.historyTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.historyText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.historyTime {
+  color: var(--text-subtlest);
+  font-size: var(--font-size-sm);
+}
