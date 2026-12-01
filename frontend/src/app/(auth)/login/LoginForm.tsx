@@ -9,7 +9,7 @@ import { errorMessage, useT } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
 import styles from "../AuthForm.module.css";
 
-export function LoginForm({ oauthError }: { oauthError?: string }) {
+export function LoginForm({ oauthError, next = "/" }: { oauthError?: string; next?: string }) {
   const router = useRouter();
   const t = useT();
   const [error, setError] = useState<string | undefined>(oauthError);
@@ -27,7 +27,7 @@ export function LoginForm({ oauthError }: { oauthError?: string }) {
     });
 
     if (result.ok) {
-      router.replace("/");
+      router.replace(next);
       router.refresh();
       return;
     }

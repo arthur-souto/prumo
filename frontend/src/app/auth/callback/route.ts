@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { backendFetch, jsonRequest, type TokenPayload } from "@/lib/backend";
-import { writeSession } from "@/lib/cookies";
+import { NEXT_COOKIE, writeSession } from "@/lib/cookies";
+import { safeRedirectPath } from "@/lib/next-path";
 import { redirectTo } from "@/lib/redirect";
 
 function failure(reason: string) {
@@ -31,5 +32,9 @@ export async function GET(request: NextRequest) {
     return failure("oauth_failed");
   }
 
-  return writeSession(redirectTo("/"), (await response.json()) as TokenPayload);
+  const next = safeRedirectPath(request.cookies.get(NEXT_COOKIE)?.value);
+  const destination = writeSession(redirectTo(next), (await response.json()) as TokenPayload);
+  destination.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
+
+  return destination;
 }

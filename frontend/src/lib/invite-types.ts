@@ -23,3 +23,18 @@ export type IssuedInvite = {
 export function inviteLink(origin: string, token: string) {
   return `${origin}/convites/${encodeURIComponent(token)}`;
 }
+
+/** What the invite link shows before login. */
+export type InvitePreview = {
+  workspaceName: string;
+  role: InviteRole;
+  invitedByName: string | null;
+  state: InviteState;
+  expiresAt: string;
+};
+
+export type AcceptedInvite = {
+  workspaceId: string;
+  role: "OWNER" | InviteRole;
+  alreadyMember: boolean;
+};

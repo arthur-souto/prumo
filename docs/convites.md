@@ -75,7 +75,15 @@ Um convite já aceito ou revogado não pode ganhar link novo nem ser revogado de
 
 ## Aceitar um convite
 
-Quem recebe o link abre a página do convite. Sem login, a página já mostra o nome do workspace, o papel e quem convidou. Para aceitar, a pessoa precisa entrar (ou criar a conta) e confirmar.
+Quem recebe o link abre a página do convite (`/convites/<token>`). Sem login, a página já mostra o nome do workspace, o papel, quem convidou e até quando o link vale. Para aceitar:
+
+1. **Sem sessão:** os botões *Entrar* e *Criar uma conta* levam ao login ou ao cadastro com `?next=/convites/<token>`. Depois de entrar (com senha ou com o GitHub) ou de se cadastrar, a pessoa **volta para o convite**. No GitHub, o destino atravessa a ida e volta num cookie curto (`prumo_next`, 10 minutos).
+2. **Com sessão:** a página mostra com qual conta a pessoa entrou e o botão *Aceitar convite*.
+3. **Aceito:** a pessoa vai direto para o quadro do workspace.
+
+Quando o convite não pode ser usado, a página diz por quê e oferece uma saída: voltar ao início (ou aos workspaces) e pedir um novo link a quem convidou. Para um convite de **outro e-mail**, há também o botão *Entrar com outra conta*, que sai da sessão atual e volta para o login já apontando para o convite.
+
+O destino do `next` só aceita caminhos deste site (começando com `/`, sem `//`, barra invertida ou caracteres de controle). Qualquer outra coisa vira `/`.
 
 O que pode acontecer ao aceitar:
 
