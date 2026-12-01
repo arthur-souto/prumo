@@ -1,6 +1,10 @@
 package io.github.arthursouto.prumo.domain.model.workspace;
 
+import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
+import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
+
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +33,7 @@ public final class Workspace {
         this.slug = slug;
         this.description = description;
         this.ownerId = ownerId;
-        this.members = List.copyOf(members);
+        this.members = new ArrayList<>(members);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -77,6 +81,20 @@ public final class Workspace {
         this.updatedAt = Instant.now();
     }
 
+    public WorkspaceMember addMember(UUID userId, WorkspaceRole role, Instant joinedAt) {
+        if (role == WorkspaceRole.OWNER) {
+            throw new BusinessRuleException("A workspace has a single owner");
+        }
+        if (hasMember(userId)) {
+            throw new ConflictException("Already a member of this workspace");
+        }
+
+        WorkspaceMember member = WorkspaceMember.join(id, userId, role, joinedAt);
+        members.add(member);
+
+        return member;
+    }
+
     public boolean canEdit(UUID userId) {
         return roleOf(userId)
                 .filter(role -> role == WorkspaceRole.OWNER || role == WorkspaceRole.ADMIN)
@@ -119,7 +137,7 @@ public final class Workspace {
     }
 
     public List<WorkspaceMember> getMembers() {
-        return members;
+        return List.copyOf(members);
     }
 
     public Instant getCreatedAt() {
