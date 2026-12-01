@@ -14,6 +14,8 @@ class AdaptersTest {
     private static final String CONTROLLER = "org.springframework.stereotype.Controller";
     private static final String REST_CONTROLLER = "org.springframework.web.bind.annotation.RestController";
     private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
+    private static final String PERMISSION = "io.github.arthursouto.prumo.domain.model.workspace.Permission";
+    private static final String WORKSPACE_ROLE = "io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole";
 
     @ArchTest
     static final ArchRule FF_ADP_01 = noClasses()
@@ -35,4 +37,11 @@ class AdaptersTest {
             .should().dependOnClassesThat().resideInAPackage("..application.usecase..")
             .orShould().dependOnClassesThat().areAssignableTo(SPRING_DATA_REPOSITORY)
             .as("FF-ADP-03: controllers talk to port.in, never to use cases or Spring Data repositories");
+
+    @ArchTest
+    static final ArchRule FF_ADP_04 = noClasses()
+            .that().resideInAPackage("..adapter.in.web.controller..")
+            .should().dependOnClassesThat().haveFullyQualifiedName(PERMISSION)
+            .orShould().dependOnClassesThat().haveFullyQualifiedName(WORKSPACE_ROLE)
+            .as("FF-ADP-04: controllers do not decide permissions; authorization lives in the use cases (WorkspaceAccess)");
 }
