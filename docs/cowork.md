@@ -131,3 +131,15 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 - **Limite de conexões do navegador.** Em HTTP/1.1, o navegador abre no máximo cerca de 6 conexões por origem, e cada aba num workspace usa uma o tempo todo. Com muitas abas abertas no mesmo navegador, as outras requisições podem esperar. Em HTTP/2 (o comum atrás de um proxy com HTTPS) o limite é bem maior.
 - **Uma instância só.** As conexões e a presença ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
 - **Canal fora do ar.** Se o canal cair, as abas tentam reconectar em segundo plano, com espera crescente. Quem usa não vê erro: só deixa de ver os dados ao vivo até a conexão voltar.
+
+## Testes
+
+| Teste | O que garante |
+|---|---|
+| `WorkspacePresenceTest` | O modelo de presença: entrar, várias abas como uma pessoa, "vendo" como união, expiração por timeout e por carência, remoção, limites |
+| `PresencesTest`, `OpenRealtimeChannelServiceTest` | Os casos de uso: quem chega, o que vê e quem sai é avisado a todos menos à própria pessoa; snapshot sem a própria pessoa; 404 para quem não é membro; heartbeat acima do limite ignorado antes de qualquer leitura |
+| `InMemoryPresenceRegistryTest`, `SseEmitterRegistryTest` | Concorrência (muitas abas ao mesmo tempo entram uma vez só, o limite de heartbeats nunca é ultrapassado), contadores que não se acumulam, limites de conexões e fechamento por pessoa |
+| `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId` e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
+| `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, e a conexão fecha quando o token vence |
+| `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos |
+| `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba), avatares, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |
