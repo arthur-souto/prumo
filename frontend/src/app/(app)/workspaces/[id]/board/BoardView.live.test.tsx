@@ -184,6 +184,56 @@ describe("BoardView, live", () => {
     expect(await screen.findByText("Ana deleted this story.")).toBeInTheDocument();
   });
 
+  it("with a story open, takes a colleague's edit of another field, and asks which one stays when they edited the same one", async () => {
+    const opened = { ...login, version: 1 };
+    const theirPriority = { ...opened, priority: "HIGH" as const, version: 2, updatedAt: "2030-01-01T00:00:00Z" };
+    const theirTitle = { ...theirPriority, title: "Their title", version: 3, updatedAt: "2030-01-02T00:00:00Z" };
+    const { channel, user } = await live({
+      start: board({ stories: [opened, reset, deploy], sync: { epoch: "e1", version: 10 } }),
+      routes: [
+        ...["subtasks", "comments", "activity", "evidences"].map((section) => ({ method: "GET", path: `${BASE}/stories/PRU-1/${section}`, body: [] })),
+        { method: "GET", path: `${BASE}/stories/PRU-1`, answers: [{ body: theirPriority }, { body: theirTitle }] },
+        {
+          method: "PUT",
+          path: `${BASE}/stories/PRU-1`,
+          answers: [
+            {
+              status: 409,
+              body: {
+                code: "conflict",
+                reason: "STORY_VERSION_CONFLICT",
+                fields: {},
+                conflict: { currentVersion: 3, current: theirTitle, conflicts: [{ field: "title", base: "Login page", current: "Their title", mine: "My title" }] },
+              },
+            },
+            { body: { ...theirTitle, title: "My title", version: 4 } },
+          ],
+        },
+      ],
+    });
+    await user.click(within(column("To Do")).getByRole("button", { name: "Login page" }));
+    await screen.findByRole("dialog", { name: "Story details: PRU-1" });
+
+    const title = screen.getByRole("textbox", { name: "Title" });
+    await user.clear(title);
+    await user.type(title, "My title");
+    act(() => channel.event("story.updated", { storyId: login.id, key: "PRU-1", changed: ["priority"], version: 2 }, { version: 11, userId: "u-ana" }));
+    expect(await screen.findByText(/Someone else changed Priority/)).toBeInTheDocument();
+    expect(title).toHaveValue("My title");
+
+    act(() => channel.event("story.updated", { storyId: login.id, key: "PRU-1", changed: ["title"], version: 3 }, { version: 12, userId: "u-ana" }));
+    await waitFor(() => expect(requests(channel.fetch, "GET", `${BASE}/stories/PRU-1`)).toHaveLength(2));
+    expect(title).toHaveValue("My title");
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Someone changed the same fields" });
+    await user.click(within(dialog).getByRole("radio", { name: /^Mine/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Apply and save" }));
+
+    await waitFor(() => expect(requests(channel.fetch, "PUT", `${BASE}/stories/PRU-1`)).toHaveLength(2));
+    expect(requests(channel.fetch, "PUT", `${BASE}/stories/PRU-1`)[1].body).toMatchObject({ title: "My title", priority: "HIGH", version: 3 });
+  });
+
   it("resumes from its position after a drop: replays what it missed, or reloads when the server says so", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const after: Board = board({ stories: [login], sync: { epoch: "e2", version: 1 } });
