@@ -9,6 +9,10 @@
   user-select: none;
 }
 
+.picture {
+  object-fit: cover;
+}
+
 .sm {
   width: 2rem;
   height: 2rem;

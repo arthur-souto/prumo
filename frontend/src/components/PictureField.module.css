@@ -1,0 +1,38 @@
+.field {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-subtle);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-subtlest);
+}
+
+.error {
+  font-size: var(--font-size-sm);
+  color: var(--text-danger);
+}
+
+.input {
+  display: none;
+}

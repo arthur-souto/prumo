@@ -24,6 +24,8 @@ export type CurrentUser = {
   email: string;
   role: string;
   avatarUrl: string | null;
+  /** False for an account that only signs in with GitHub. */
+  hasPassword: boolean;
 };
 
 export function jsonRequest(body: unknown): RequestInit {

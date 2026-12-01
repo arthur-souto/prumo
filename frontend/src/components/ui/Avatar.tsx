@@ -5,7 +5,7 @@ type AvatarProps = {
   /** Stable key used to pick the colour, so the same person keeps the same colour everywhere. */
   seed?: string;
   src?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 };
 
 function paletteIndex(seed: string) {

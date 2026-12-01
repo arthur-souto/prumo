@@ -31,7 +31,7 @@ import { useT } from "@/i18n/client";
 import styles from "./shell.module.css";
 
 export type NavKey = "home" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "workspaceSettings";
-export type WorkspaceRef = { id: string; name: string };
+export type WorkspaceRef = { id: string; name: string; avatarUrl?: string | null; role?: "OWNER" | "ADMIN" | "MEMBER" };
 
 type SidebarProps = {
   workspaces: WorkspaceRef[];
@@ -67,10 +67,10 @@ export function Sidebar({ workspaces, workspace, active, collapsed, onToggle, on
       <DropdownMenu>
         <DropdownTrigger>
           <button type="button" className={styles.switcher} aria-label={t("sidebar.switchWorkspace")}>
-            {workspace ? <WorkspaceIcon id={workspace.id} name={workspace.name} size="sm" /> : <span className={styles.switcherIcon}><LayoutGrid size={18} aria-hidden="true" /></span>}
+            {workspace ? <WorkspaceIcon id={workspace.id} name={workspace.name} src={workspace.avatarUrl} size="sm" /> : <span className={styles.switcherIcon}><LayoutGrid size={18} aria-hidden="true" /></span>}
             <span className={styles.label}>
               <span className={styles.switcherName}>{workspace?.name ?? t("sidebar.selectWorkspace")}</span>
-              <span className={styles.switcherKind}>{t("sidebar.workspace")}</span>
+              <span className={styles.switcherKind}>{workspace?.role ? t("sidebar.workspaceRole", { role: t(`workspaces.roles.${workspace.role}`) }) : t("sidebar.workspace")}</span>
             </span>
             <ChevronsUpDown size={16} aria-hidden="true" className={`${styles.label} ${styles.switcherChevron}`} />
           </button>
@@ -80,7 +80,7 @@ export function Sidebar({ workspaces, workspace, active, collapsed, onToggle, on
           {workspaces.map((candidate) => (
             <DropdownItem
               key={candidate.id}
-              icon={<WorkspaceIcon id={candidate.id} name={candidate.name} size="sm" />}
+              icon={<WorkspaceIcon id={candidate.id} name={candidate.name} src={candidate.avatarUrl} size="sm" />}
               onSelect={() => router.push(`/workspaces/${candidate.id}/board`)}
             >
               {candidate.name}

@@ -4,6 +4,7 @@ type WorkspaceIconProps = {
   id: string;
   name: string;
   size?: "sm" | "lg";
+  src?: string | null;
 };
 
 function paletteIndex(id: string) {
@@ -14,7 +15,12 @@ function paletteIndex(id: string) {
   return (hash % 6) + 1;
 }
 
-export function WorkspaceIcon({ id, name, size = "sm" }: WorkspaceIconProps) {
+export function WorkspaceIcon({ id, name, size = "sm", src }: WorkspaceIconProps) {
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className={`${styles.icon} ${styles.picture} ${styles[size]}`} src={src} alt="" aria-hidden="true" />;
+  }
+
   return (
     <span className={`${styles.icon} ${styles[size]}`} style={{ background: `var(--avatar-${paletteIndex(id)})` }} aria-hidden="true">
       {name.trim().charAt(0).toUpperCase()}
