@@ -42,7 +42,15 @@ export function board(overrides: Partial<Board> = {}): Board {
 export function member(overrides: Partial<Member> = {}): Member {
   sequence += 1;
 
-  return { id: `member-${sequence}`, name: `Member ${sequence}`, avatarUrl: null, role: "MEMBER", ...overrides };
+  return {
+    id: `member-${sequence}`,
+    name: `Member ${sequence}`,
+    avatarUrl: null,
+    role: "MEMBER",
+    email: `member${sequence}@example.com`,
+    joinedAt: "2026-11-20T10:00:00Z",
+    ...overrides,
+  };
 }
 
 export function sprint(overrides: Partial<Sprint> = {}): Sprint {
