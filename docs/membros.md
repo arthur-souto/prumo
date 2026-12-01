@@ -19,11 +19,34 @@ Todo membro vê quem está no workspace. Donos e admins removem quem não faz ma
 - **O acesso acaba na hora.** A participação é lida do banco a cada requisição; não há cache nem token que guarde o papel. A próxima requisição de quem foi removido ao workspace recebe 404.
 - **A pessoa continua existindo.** Remover alguém apaga só a participação (`workspace_members`), nunca o usuário. Ela continua com a conta e nos outros workspaces.
 
+## O que acontece com o trabalho de quem sai
+
+Remover alguém e sair do workspace fazem a mesma coisa com os dados, numa única transação: ou tudo é gravado, ou nada.
+
+| O quê | O que acontece |
+|---|---|
+| Participação (`workspace_members`) | Apagada. É a única linha removida |
+| Histórias atribuídas à pessoa | Ficam sem responsável, todas de uma vez |
+| Histórico das histórias | Ganha uma entrada `STORY_ASSIGNED` por história desatribuída, de "a pessoa" para "ninguém", feita por quem removeu (ou pela própria pessoa, se ela saiu) |
+| Comentários | Ficam, com a pessoa como autora |
+| Histórico anterior | Fica como estava; o que a pessoa fez continua no nome dela |
+| Evidências | Ficam, com a pessoa como autora |
+| Subtarefas | Nada muda: subtarefas não têm responsável no Prumo |
+| A conta da pessoa | Continua existindo, nos outros workspaces também |
+
+Se a remoção for recusada (403, 404 ou 409), nenhuma história é desatribuída.
+
+## GitHub
+
+Um repositório conectado usa o token de quem o conectou. Quando essa pessoa sai ou é removida, o Prumo **para de usar o token dela** para esse workspace: a sincronização seguinte não chama o GitHub e marca o repositório com o erro `CONNECTOR_LEFT` ("Quem conectou este repositório não está mais no workspace"). Para voltar a sincronizar, um dono ou admin desconecta o repositório e o conecta de novo com o próprio token.
+
+O Prumo não troca o token sozinho por outro membro: isso daria a alguém acesso ao GitHub com a credencial de outra pessoa sem ela saber.
+
 ## Na tela
 
 Em **Configurações do workspace** (`/workspaces/{id}`), o card **Membros** mostra uma tabela com foto, nome, e-mail, papel e data de entrada de cada pessoa (dono, admins e membros, nessa ordem; você aparece marcado com "(você)"). Enquanto carrega, aparecem linhas de esqueleto; se a lista não carregar, há um aviso com **Tentar de novo**.
 
-- **Remover:** donos e admins veem o botão **Remover** em cada linha, menos na do dono e na própria. Antes de remover, uma confirmação diz o nome da pessoa e o que acontece com as histórias dela. Depois, a lista é recarregada.
+- **Remover:** donos e admins veem o botão **Remover** em cada linha, menos na do dono e na própria. Antes de remover, uma confirmação diz o nome da pessoa e que as histórias dela ficam sem responsável. Depois, a lista é recarregada.
 - **Sair do workspace:** no fim do card, para todos menos o dono, com confirmação. Ao sair, você vai para a lista de workspaces (`/`); se não sobrou nenhum, ela mostra o convite para criar um.
 - **O dono** não vê o botão de sair, e sim a explicação de que ainda não dá para transferir o workspace (e que ele pode excluí-lo).
 - **Erros do servidor** aparecem com a mensagem da regra (dono protegido, dono não sai, último dono ou admin), e não com um erro genérico. O resultado de uma remoção também é anunciado para leitores de tela.
