@@ -24,6 +24,18 @@ describe("workspace proxy", () => {
     ]);
   });
 
+  it("forwards listing, removing and leaving members, with no body", async () => {
+    await GET(new Request("http://localhost/x"), context("w1", ["members"]));
+    await DELETE(new Request("http://localhost/x", { method: "DELETE" }), context("w1", ["members", "u2"]));
+    await DELETE(new Request("http://localhost/x", { method: "DELETE" }), context("w1", ["members", "me"]));
+
+    expect(proxyToBackend.mock.calls).toEqual([
+      ["/api/v1/workspaces/w1/members", "GET", undefined],
+      ["/api/v1/workspaces/w1/members/u2", "DELETE", undefined],
+      ["/api/v1/workspaces/w1/members/me", "DELETE", undefined],
+    ]);
+  });
+
   it("refuses unknown roots and odd segments", async () => {
     const unknown = await GET(new Request("http://localhost/x"), context("w1", ["admin"]));
     const odd = await GET(new Request("http://localhost/x"), context("w1", ["members", "..%2F"]));
