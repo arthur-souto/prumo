@@ -175,3 +175,31 @@ describe("Subtasks", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });
+
+describe("Subtasks, live", () => {
+  it("reads the list again when someone else changes a subtask of this story, and not for other stories", async () => {
+    const { stubChannel } = await import("@/test/realtime");
+    const { RealtimeProvider } = await import("@/lib/realtime/RealtimeProvider");
+    const { act } = await import("@testing-library/react");
+    const first = subtask({ key: "PRU-30", title: "Write the tests" });
+    const added = subtask({ key: "PRU-31", title: "Added by Ana" });
+    const channel = stubChannel({
+      routes: [{ method: "GET", path: `${BASE}/stories/PRU-1/subtasks`, answers: [{ body: [first] }, { body: [first, added] }] }],
+    });
+    renderWithProviders(
+      <RealtimeProvider workspaceId="w1">
+        <Subtasks workspaceId="w1" story={parent} repository={repository()} onProgress={vi.fn()} />
+      </RealtimeProvider>,
+    );
+    await screen.findByText("Write the tests");
+    await waitFor(() => expect(requests(channel.fetch, "GET").some((call) => call.url.pathname.endsWith("/realtime"))).toBe(true));
+
+    const event = (storyId: string, version: number) =>
+      channel.event("subtask.created", { subtaskId: added.id, key: "PRU-31", storyId, storyKey: "PRU-1", changed: [], progress: { total: 2, done: 0 } }, { version });
+    act(() => event("another-story", 1));
+    act(() => event(parent.id, 2));
+
+    expect(await screen.findByText("Added by Ana")).toBeInTheDocument();
+    expect(requests(channel.fetch, "GET", `${BASE}/stories/PRU-1/subtasks`)).toHaveLength(2);
+  });
+});

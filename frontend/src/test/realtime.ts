@@ -1,10 +1,13 @@
 import { vi } from "vitest";
+import { router, type Route } from "./fetch";
 
 /**
  * Stands in for the backend of the real-time channel: GET .../realtime answers an event stream the test writes to with
- * {@link channel.push}, and POST .../presence/heartbeat answers 204 and is recorded. Anything else fails loudly.
+ * {@link channel.push}, and POST .../presence/heartbeat answers 204 and is recorded. Anything else goes to `routes`
+ * (as in mockFetch), and fails loudly when no route matches.
  */
-export function stubChannel({ status = 200 }: { status?: number } = {}) {
+export function stubChannel({ status = 200, routes = [] }: { status?: number; routes?: Route[] } = {}) {
+  const other = router(routes);
   const encoder = new TextEncoder();
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
   const heartbeats: { sessionId: string; storyKey: string | null }[] = [];
@@ -31,7 +34,7 @@ export function stubChannel({ status = 200 }: { status?: number } = {}) {
       return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
     }
 
-    throw new Error(`Unexpected ${init?.method ?? "GET"} ${url.pathname}`);
+    return other(input, init);
   });
 
   vi.stubGlobal("fetch", spy);
@@ -42,6 +45,12 @@ export function stubChannel({ status = 200 }: { status?: number } = {}) {
     /** Sends one message on the open stream. */
     push(type: string, payload: unknown) {
       stream?.enqueue(encoder.encode(`data:${JSON.stringify({ type, payload })}\n\n`));
+    },
+    /** Sends one live board event, with its header. */
+    event(type: string, payload: unknown, header: { version: number; epoch?: string; origin?: string | null; userId?: string | null }) {
+      const { version, epoch = "e1", origin = null, userId = "u-ana" } = header;
+      const message = { type, epoch, version, at: "2026-12-01T12:00:00Z", origin, actor: { userId, source: userId ? "USER" : "GITHUB" }, payload };
+      stream?.enqueue(encoder.encode(`data:${JSON.stringify(message)}\n\n`));
     },
     /** The server goes away: the open stream ends and every reconnection fails until {@link channel.up}. */
     down() {
