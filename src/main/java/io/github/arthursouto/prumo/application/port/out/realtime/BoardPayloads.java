@@ -25,6 +25,8 @@ public final class BoardPayloads {
     public static final String COMMENT_UPDATED = "comment.updated";
     public static final String COMMENT_DELETED = "comment.deleted";
     public static final String BOARD_CHANGED = "board.changed";
+    /** Sent on every connection, right after the presence snapshot; not an event itself (no version of its own). */
+    public static final String WORKSPACE_SYNC = "workspace.sync";
 
     /** Reasons of {@code board.changed}. */
     public static final String COLUMNS = "columns";
@@ -67,6 +69,13 @@ public final class BoardPayloads {
     /** A comment as the comments endpoint shows it, without {@code mine}, which each client works out for itself. */
     public record CommentData(UUID id, UUID authorId, String authorName, String authorAvatarUrl, String subtaskKey,
                               String body, Instant createdAt, Instant editedAt) {
+    }
+
+    /**
+     * Where the log stands when a stream opens. {@code resync} tells the client its board cannot be caught up (another
+     * epoch, too much missed) and must be reloaded; otherwise {@code replayed} events follow, right after this.
+     */
+    public record Sync(String epoch, long version, boolean resync, int replayed) {
     }
 
     /** Something too wide to describe card by card changed: the client reloads the board. */

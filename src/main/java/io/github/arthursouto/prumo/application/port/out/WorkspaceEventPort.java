@@ -1,10 +1,12 @@
 package io.github.arthursouto.prumo.application.port.out;
 
 import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
+import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * The live board's event log: every change to a workspace's stories, subtasks, comments or board, numbered and handed
@@ -25,4 +27,16 @@ public interface WorkspaceEventPort {
 
     /** The epoch and the version of the last event published in the workspace (0 when none was). */
     EventPosition position(UUID workspaceId);
+
+    /**
+     * Opens a stream on the workspace's sequencer: while no event of the workspace can be published, runs
+     * {@code open} (which registers the stream and sends it the presence snapshot), then sends it a
+     * {@code workspace.sync} and, when the tab can catch up, the events it missed since {@code resumeFrom}. A live
+     * event therefore never reaches the stream before those.
+     *
+     * <p>Catching up needs the same epoch, a position no newer than the log's, every missing event still kept, and no
+     * more than {@code maxReplay} of them; otherwise the sync says {@code resync} and nothing is replayed, and the
+     * client reloads the board. With no {@code resumeFrom}, the sync just tells the log's position.</p>
+     */
+    RealtimeStream join(UUID workspaceId, EventPosition resumeFrom, Supplier<RealtimeStream> open);
 }

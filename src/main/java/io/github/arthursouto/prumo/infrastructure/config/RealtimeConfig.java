@@ -50,7 +50,7 @@ public class RealtimeConfig {
     InMemoryWorkspaceEventLog workspaceEventLog(SseEmitterRegistry registry, JsonMapper jsonMapper, Clock clock, RealtimeProperties properties) {
         RealtimeProperties.Events events = properties.events();
         return new InMemoryWorkspaceEventLog(registry, jsonMapper, clock, UUID.randomUUID().toString(), events.bufferSize(),
-                events.maxBufferChars(), events.retention(), events.maxEventChars());
+                events.maxBufferChars(), events.retention(), events.maxEventChars(), events.maxReplay());
     }
 
     /** Keeps the tab a change came from ({@code X-Prumo-Session}) on the request, for the events' {@code origin}. */
