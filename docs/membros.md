@@ -40,7 +40,9 @@ Se a remoção for recusada (403, 404 ou 409), nenhuma história é desatribuíd
 
 Um repositório conectado usa o token de quem o conectou. Quando essa pessoa sai ou é removida, o Prumo **para de usar o token dela** para esse workspace: a sincronização seguinte não chama o GitHub e marca o repositório com o erro `CONNECTOR_LEFT` ("Quem conectou este repositório não está mais no workspace"). Para voltar a sincronizar, um dono ou admin abre **Repositórios** e clica em **Usar meu token** no repositório. Antes de trocar, o servidor confere com o GitHub que o token dessa pessoa enxerga o repositório; se não enxergar, nada muda e a tela mostra o motivo. O repositório continua o mesmo: os PRs ligados às histórias e às subtarefas, e as histórias ligadas a ele, ficam como estavam. Só muda de quem é o token usado.
 
-Não desconecte para resolver isso: desconectar apaga os vínculos dos PRs e tira o repositório das histórias.
+Não desconecte para resolver isso: desconectar apaga os vínculos dos PRs e tira o repositório das histórias. Por isso a tela pede confirmação antes de desconectar e explica isso.
+
+Se a **conta** de quem conectou for excluída, o repositório também continua no workspace, só que sem ninguém como dono do token (`connectedBy` nulo). Ele fica com `CONNECTOR_LEFT` até um dono ou admin usar o próprio token.
 
 O mesmo botão aparece quando o token de quem conectou foi removido ou recusado pelo GitHub (`MISSING_TOKEN`, `INVALID_TOKEN`, `PERMISSION_DENIED`), e só para donos e admins que têm um token salvo.
 
