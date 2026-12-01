@@ -407,6 +407,16 @@ export const pt: Messages = {
     MEDIUM: "Média",
     LOW: "Baixa",
   },
+  presence: {
+    online: { one: "1 pessoa online: {names}", other: "{count} pessoas online: {names}" },
+    more: "+{count}",
+    moreLabel: { one: "Mais 1 pessoa online: {names}", other: "Mais {count} pessoas online: {names}" },
+    andMore: { one: "mais 1", other: "mais {count}" },
+    viewingOne: "{names} está vendo esta história",
+    viewingMany: "{names} estão vendo esta história",
+    alsoViewingOne: "{names} também está vendo esta história",
+    alsoViewingMany: "{names} também estão vendo esta história",
+  },
   board: {
     formTab: "Formulário",
     markdownTab: "Markdown",

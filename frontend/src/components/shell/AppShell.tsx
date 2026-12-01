@@ -7,6 +7,7 @@ import { PERMISSION_DENIED_EVENT } from "@/lib/client";
 import { can } from "@/lib/permissions";
 import { PermissionsProvider } from "@/lib/permissions-context";
 import { RealtimeProvider } from "@/lib/realtime/RealtimeProvider";
+import { PresenceProvider } from "@/lib/realtime/presence";
 import { Sidebar, type NavKey, type WorkspaceRef } from "./Sidebar";
 import { Topbar, type Crumb } from "./Topbar";
 import styles from "./shell.module.css";
@@ -130,7 +131,7 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
           <PermissionsProvider permissions={workspace?.permissions ?? []}>
             {workspace ? (
               <RealtimeProvider key={workspace.id} workspaceId={workspace.id}>
-                {children}
+                <PresenceProvider workspaceId={workspace.id}>{children}</PresenceProvider>
               </RealtimeProvider>
             ) : (
               children

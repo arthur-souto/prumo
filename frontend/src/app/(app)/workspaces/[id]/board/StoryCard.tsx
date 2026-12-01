@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Bookmark, GitBranch, GitMerge, GitPullRequest, IterationCw, ListChecks, User } from "lucide-react";
 import { useT } from "@/i18n/client";
+import { CardViewers } from "@/components/presence/StoryViewers";
 import { Avatar } from "@/components/ui/Avatar";
 import type { Member, Sprint, Story } from "@/lib/board-types";
 import { GithubOrigin } from "./GithubOrigin";
@@ -153,6 +154,7 @@ export function CardContent({
               {story.storyPoints}
             </span>
           ) : null}
+          <CardViewers storyKey={story.key} />
           <PriorityBadge priority={story.priority} label={t(`priority.${story.priority}`)} />
           {assignee ? (
             <span className={styles.assignee} title={assignee.name}>

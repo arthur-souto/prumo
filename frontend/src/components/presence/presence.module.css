@@ -1,0 +1,92 @@
+.group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stack {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack > li + li {
+  margin-left: calc(-1 * var(--space-1));
+}
+
+.person {
+  display: inline-flex;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--surface-page);
+  animation: appear 160ms ease-out;
+}
+
+.person:focus-visible,
+.more:focus-visible {
+  outline: 2px solid var(--focus-ring, currentColor);
+  outline-offset: 2px;
+}
+
+.more {
+  display: inline-grid;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 var(--space-1);
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken, var(--surface-card));
+  box-shadow: 0 0 0 2px var(--surface-page);
+  color: var(--text-subtle);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cardViewers {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-subtle);
+  animation: appear 160ms ease-out;
+}
+
+.cardViewers .stack > li + li {
+  margin-left: -6px;
+}
+
+.mini {
+  display: inline-flex;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--surface-card);
+}
+
+.mini > * {
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.5rem;
+}
+
+.alsoViewing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: var(--font-size-sm);
+  animation: appear 160ms ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .person,
+  .cardViewers,
+  .alsoViewing {
+    animation: none;
+  }
+}

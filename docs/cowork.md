@@ -15,6 +15,13 @@ Cowork é o que o Prumo mostra ao vivo enquanto a equipe trabalha. A primeira pe
 
 Quem está no workspace vê quem mais está online nele e qual história cada pessoa está vendo.
 
+**Na tela:**
+
+- **No topo do quadro**, ao lado dos botões, aparecem as fotos de quem mais está online, até 5. Passar o mouse ou focar uma foto mostra o nome. Acima de 5, um "+N" lista os outros nomes. Para leitores de tela, o grupo se anuncia como "3 pessoas online: Ana, Bruno e Carla". Se ninguém mais está online, nada aparece.
+- **No card da história**, um olho com as fotos de quem está com ela aberta ("Ana está vendo esta história", no texto alternativo e ao passar o mouse).
+- **Na história aberta**, uma linha "Ana também está vendo esta história" (ou "Ana e Bruno também estão...").
+- As fotos usam a mesma cor de fundo da pessoa em todo o app, e as animações de entrada somem com "reduzir movimento" ligado no sistema.
+
 - **Quem aparece:** as outras pessoas com o workspace aberto em alguma aba. Ninguém vê a si mesmo. Quem está em várias abas aparece uma vez só, e "vendo" é a soma das histórias abertas nas abas dela.
 - **Quem vê:** só os membros do workspace, de qualquer papel. O que é compartilhado: id, nome, foto e a chave da história aberta. Nunca o e-mail, nunca o papel.
 - **Heartbeat.** Cada aba avisa o servidor a cada 10 s que continua aberta, e na hora em que abre ou fecha uma história. A participação no workspace é conferida a cada aviso (`VIEW`), sem cache: quem perdeu o acesso para de aparecer.
@@ -93,6 +100,15 @@ O `RealtimeProvider` (em `src/lib/realtime`) abre a conexão de cada aba enquant
 - **403 ou 404:** para de vez.
 - **Sem canal, tudo funciona.** Se a conexão nunca abrir, o quadro e o resto funcionam como antes, sem erro na tela; só não há dados ao vivo. O estado da conexão é exposto (`useRealtimeStatus()`), mas por enquanto não aparece na tela.
 - **API:** `useRealtime(type, handler)` recebe as mensagens de um tipo; `useRealtimeStatus()` dá o estado (`connecting`, `open`, `reconnecting`, `closed`); `useRealtimeSession()` dá o id da aba.
+- **Presença:**
+  - O `PresenceProvider` monta a lista de quem está online a partir do snapshot e das mensagens `presence.*`, e manda o heartbeat da aba:
+    - a cada 10 s;
+    - na hora em que a história aberta muda (o parâmetro `?story=` da URL);
+    - quando o canal (re)abre;
+    - quando a aba volta a ficar visível.
+  - Se o canal fechar de vez, ou ficar mais de 30 s tentando reconectar, a lista é esvaziada, para não mostrar presença velha.
+  - `usePresence()` dá `others` (todos os outros online) e `viewersOf(chave)` (quem está com uma história aberta).
+- **Aba em segundo plano.** A aba continua mandando heartbeat. Depois de alguns minutos escondida, porém, o navegador pode espaçar os timers (o Chrome chega a um por minuto); aí a pessoa some para os outros e volta assim que a aba fica visível.
 
 ## Configuração
 
