@@ -66,4 +66,21 @@ describe("AppShell", () => {
 
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
+
+  it("has a Members entry in the sidebar, marked as the current page on the members page", () => {
+    mockFetch([]);
+    router.at("/workspaces/w1/members");
+    renderWithProviders(
+      <AppShell user={user} workspaces={[{ id: "w1", name: "Prumo", role: "VIEWER", permissions: [...ROLE_PERMISSIONS.VIEWER] }]}>
+        {null}
+      </AppShell>,
+    );
+
+    const members = screen.getByRole("link", { name: "Members" });
+    expect(members).toHaveAttribute("href", "/workspaces/w1/members");
+    expect(members).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("navigation", { name: /breadcrumb/i })).toHaveTextContent("Members");
+  });
 });
+

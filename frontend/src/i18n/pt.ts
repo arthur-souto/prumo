@@ -86,6 +86,7 @@ export const pt: Messages = {
     backlog: "Backlog",
     sprints: "Sprints",
     repositories: "Repositórios",
+    members: "Membros",
     workspaceSettings: "Configurações",
     home: "Início do Prumo",
     workspaces: "Workspaces",

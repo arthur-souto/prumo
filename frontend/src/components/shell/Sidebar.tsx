@@ -12,6 +12,7 @@ import {
   Plus,
   Settings,
   SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ import type { Permission } from "@/lib/permissions";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import styles from "./shell.module.css";
 
-export type NavKey = "home" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "workspaceSettings";
+export type NavKey = "home" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "members" | "workspaceSettings";
 export type WorkspaceRef = { id: string; name: string; avatarUrl?: string | null; role?: WorkspaceRole; permissions?: Permission[] };
 
 type SidebarProps = {
@@ -57,6 +58,7 @@ export function Sidebar({ workspaces, workspace, active, collapsed, onToggle, on
         { key: "backlog", href: `/workspaces/${workspace.id}/backlog`, label: t("nav.backlog"), icon: <ListChecks size={size} aria-hidden="true" /> },
         { key: "sprints", href: `/workspaces/${workspace.id}/sprints`, label: t("nav.sprints"), icon: <IterationCw size={size} aria-hidden="true" /> },
         { key: "repositories", href: `/workspaces/${workspace.id}/repositories`, label: t("nav.repositories"), icon: <GitBranch size={size} aria-hidden="true" /> },
+        { key: "members", href: `/workspaces/${workspace.id}/members`, label: t("nav.members"), icon: <Users size={size} aria-hidden="true" /> },
         { key: "workspaceSettings", href: `/workspaces/${workspace.id}`, label: t("nav.workspaceSettings"), icon: <SlidersHorizontal size={size} aria-hidden="true" /> },
       ]
     : [

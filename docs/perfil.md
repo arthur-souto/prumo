@@ -35,7 +35,7 @@ O papel aparece em três lugares:
 
 - na lista de workspaces (`/`);
 - no seletor da barra lateral, abaixo do nome do workspace ("Workspace · Membro");
-- na tabela **Membros** das configurações do workspace, visível para todos os membros, com o e-mail e a data de entrada de cada um. Remover pessoas e sair do workspace estão em [membros.md](membros.md).
+- na tabela da aba **Membros** do workspace (`/workspaces/{id}/members`), visível para todos os membros, com o e-mail e a data de entrada de cada um. Remover pessoas e sair do workspace estão em [membros.md](membros.md).
 
 O card **O que cada papel pode fazer** explica cada papel e destaca o seu:
 

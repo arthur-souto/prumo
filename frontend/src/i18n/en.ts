@@ -84,6 +84,7 @@ export const en = {
     backlog: "Backlog",
     sprints: "Sprints",
     repositories: "Repositories",
+    members: "Members",
     workspaceSettings: "Settings",
     home: "Prumo home",
     workspaces: "Workspaces",

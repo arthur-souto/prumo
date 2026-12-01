@@ -67,6 +67,16 @@ Cada troca de papel fica registrada na tabela `workspace_activity`, separada do 
 
 Por enquanto, só trocas de papel entram aqui. Entradas e saídas de membros ficaram de fora.
 
+## Como os testes garantem a matriz
+
+| Teste | O que garante |
+|---|---|
+| `WorkspaceRoleTest` | A matriz papel × permissão do domínio, linha por linha |
+| `AuthorizationMatrixTest` | Cada caso de uso de workspace, chamado por cada papel com o `WorkspaceAccess` real e as portas mockadas: quem não tem a permissão recebe `PermissionDeniedException`, quem tem nunca recebe. Um caso de uso novo que dependa de `WorkspaceAccess` e não esteja na tabela faz o teste falhar |
+| `WorkspaceRouteInventoryIT` | Toda rota em `/api/v1/workspaces/{id}` tem a permissão decidida em `WorkspaceRoutes`; uma rota nova sem decisão quebra o build |
+| `AuthorizationIT` | Com PostgreSQL de verdade (Testcontainers) e a cadeia de segurança real: toda rota que exige mais que `VIEW` é chamada como `VIEWER` e como `MEMBER`, com um corpo válido, e responde 403 `PERMISSION_DENIED` exatamente onde o papel não alcança. Também cobre: membro edita mas não exclui história; a troca de papel vale na requisição seguinte; o histórico tem a entrada certa e nenhuma para o mesmo papel ou para trocas recusadas; só admins leem o histórico; o leitor ainda sai do workspace |
+| `AdaptersTest` (FF-ADP-04) | Nenhum controller decide permissão |
+
 ## Na tela
 
 A tela lê as permissões do campo `permissions` do workspace (`GET /api/v1/workspaces/{id}`) e consulta só ele, por um único helper `can(permissão)`. Ela não compara papéis. O que a pessoa não pode fazer some ou fica desabilitado com uma explicação:
