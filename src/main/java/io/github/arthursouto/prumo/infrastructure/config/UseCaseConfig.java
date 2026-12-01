@@ -63,8 +63,11 @@ import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCa
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.DisconnectPresenceSessionUseCase;
+import io.github.arthursouto.prumo.application.port.in.ExpirePresenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.OpenRealtimeChannelUseCase;
 import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
+import io.github.arthursouto.prumo.application.port.in.SendPresenceHeartbeatUseCase;
 import io.github.arthursouto.prumo.application.port.in.PlanStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RefreshTokensUseCase;
@@ -110,6 +113,7 @@ import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
 import io.github.arthursouto.prumo.application.port.out.PasswordHasherPort;
+import io.github.arthursouto.prumo.application.port.out.PresenceRegistryPort;
 import io.github.arthursouto.prumo.application.port.out.RealtimeChannelPort;
 import io.github.arthursouto.prumo.application.port.out.RealtimePublisherPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenCodecPort;
@@ -199,8 +203,12 @@ import io.github.arthursouto.prumo.application.usecase.ListWorkspaceMembersServi
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspacesService;
 import io.github.arthursouto.prumo.application.usecase.MoveStoryService;
+import io.github.arthursouto.prumo.application.usecase.DisconnectPresenceSessionService;
+import io.github.arthursouto.prumo.application.usecase.ExpirePresenceService;
 import io.github.arthursouto.prumo.application.usecase.OpenRealtimeChannelService;
 import io.github.arthursouto.prumo.application.usecase.OptimizeStoredEvidencesService;
+import io.github.arthursouto.prumo.application.usecase.Presences;
+import io.github.arthursouto.prumo.application.usecase.SendPresenceHeartbeatService;
 import io.github.arthursouto.prumo.application.usecase.PlanStoryService;
 import io.github.arthursouto.prumo.application.usecase.PullRequestSyncer;
 import io.github.arthursouto.prumo.application.usecase.RecordSprintSnapshotsService;
@@ -782,8 +790,8 @@ public class UseCaseConfig {
 
     @Bean
     RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
-                                                              RealtimePublisherPort publisher) {
-        return new RemoveWorkspaceMemberService(access, workspaceRepository, publisher);
+                                                              Presences presences) {
+        return new RemoveWorkspaceMemberService(access, workspaceRepository, presences);
     }
 
     @Bean
@@ -795,8 +803,8 @@ public class UseCaseConfig {
 
     @Bean
     LeaveWorkspaceUseCase leaveWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository,
-                                                              RealtimePublisherPort publisher) {
-        return new LeaveWorkspaceService(access, workspaceRepository, publisher);
+                                                              Presences presences) {
+        return new LeaveWorkspaceService(access, workspaceRepository, presences);
     }
 
     @Bean
@@ -1082,7 +1090,32 @@ public class UseCaseConfig {
     }
 
     @Bean
-    OpenRealtimeChannelUseCase openRealtimeChannelUseCase(WorkspaceAccess access, RealtimeChannelPort channel) {
-        return new OpenRealtimeChannelService(access, channel);
+    OpenRealtimeChannelUseCase openRealtimeChannelUseCase(WorkspaceAccess access, RealtimeChannelPort channel, Presences presences) {
+        return new OpenRealtimeChannelService(access, channel, presences);
+    }
+
+    @Bean
+    Presences presences(PresenceRegistryPort registry,
+                        RealtimePublisherPort publisher,
+                        UserRepositoryPort userRepository,
+                        Clock clock,
+                        RealtimeProperties properties) {
+        return new Presences(registry, publisher, userRepository, clock, new Presences.Settings(properties.presenceTimeout(),
+                properties.disconnectGrace(), properties.maxStreamsPerUser(), properties.maxStreamsPerWorkspace()));
+    }
+
+    @Bean
+    SendPresenceHeartbeatUseCase sendPresenceHeartbeatUseCase(WorkspaceAccess access, PresenceRegistryPort registry, Presences presences) {
+        return new SendPresenceHeartbeatService(access, registry, presences);
+    }
+
+    @Bean
+    DisconnectPresenceSessionUseCase disconnectPresenceSessionUseCase(Presences presences) {
+        return new DisconnectPresenceSessionService(presences);
+    }
+
+    @Bean
+    ExpirePresenceUseCase expirePresenceUseCase(Presences presences) {
+        return new ExpirePresenceService(presences);
     }
 }

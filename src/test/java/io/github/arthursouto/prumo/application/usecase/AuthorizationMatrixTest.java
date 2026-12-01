@@ -72,6 +72,7 @@ class AuthorizationMatrixTest {
             Map.entry("ListConnectedRepositoriesService", Permission.VIEW),
             Map.entry("LeaveWorkspaceService", Permission.VIEW),
             Map.entry("OpenRealtimeChannelService", Permission.VIEW),
+            Map.entry("SendPresenceHeartbeatService", Permission.VIEW),
 
             Map.entry("AddCommentService", Permission.COMMENT),
             Map.entry("EditCommentService", Permission.COMMENT),
