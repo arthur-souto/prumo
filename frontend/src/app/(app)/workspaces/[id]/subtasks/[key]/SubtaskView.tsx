@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/Toast";
 import { errorMessage, useI18n } from "@/i18n/client";
 import { SUBTASK_STATUSES, type Repository, type Subtask, type SubtaskStatus } from "@/lib/board-types";
 import { sendJson } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import { BranchLine, PullRequestList } from "../../board/Subtasks";
 import styles from "./subtask.module.css";
 
@@ -34,6 +35,8 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
   const { t } = useI18n();
   const toast = useToast();
   const router = useRouter();
+  /* Viewers read the subtask and its conversation; changing or deleting it needs EDIT_STORIES. */
+  const canEdit = useCan()("EDIT_STORIES");
   const base = `/api/workspaces/${workspaceId}/subtasks/${initial.key}`;
   const [subtask, setSubtask] = useState(initial);
   const [title, setTitle] = useState(initial.title);
@@ -126,11 +129,22 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
       <form className={styles.layout} onSubmit={save}>
         <div className={styles.main}>
           {error ? <Alert>{error}</Alert> : null}
+          {canEdit ? null : <p className={styles.hint}>{t("story.subtaskReadOnly")}</p>}
           <span className={styles.key}>{subtask.key}</span>
-          <TextField label={t("story.title")} hideLabel value={title} maxLength={300} error={fields.title} required onChange={(event) => setTitle(event.target.value)} />
+          <TextField
+            label={t("story.title")}
+            hideLabel
+            value={title}
+            maxLength={300}
+            error={fields.title}
+            required
+            readOnly={!canEdit}
+            onChange={(event) => setTitle(event.target.value)}
+          />
 
           <section className={styles.section}>
             <h2 className={styles.heading}>{t("story.description")}</h2>
+            {canEdit ? (
             <Tabs defaultValue="write">
               <TabsList aria-label={t("story.description")}>
                 <TabsTrigger value="write">{t("story.write")}</TabsTrigger>
@@ -152,6 +166,11 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
                 {description.trim() ? <Markdown>{description}</Markdown> : <p className={styles.hint}>{t("story.nothingToPreview")}</p>}
               </TabsContent>
             </Tabs>
+            ) : description.trim() ? (
+              <Markdown>{description}</Markdown>
+            ) : (
+              <p className={styles.hint}>{t("story.noDescription")}</p>
+            )}
           </section>
 
           <section className={styles.section}>
@@ -167,11 +186,13 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
 
           <ActivityFeed workspaceId={workspaceId} scope={`subtasks/${subtask.key}`} version={`${subtask.updatedAt}|${subtask.status}`} />
 
-          <div className={styles.actions}>
-            <Button type="submit" appearance="primary" loading={saving} disabled={!dirty}>
-              {t("story.save")}
-            </Button>
-          </div>
+          {canEdit ? (
+            <div className={styles.actions}>
+              <Button type="submit" appearance="primary" loading={saving} disabled={!dirty}>
+                {t("story.save")}
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <aside className={styles.side}>
@@ -179,7 +200,7 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
             <span>
               {t("story.status")} {subtask.statusSource === "GITHUB" ? <GithubOrigin action="status" /> : null}
             </span>
-            <Select value={subtask.status} onChange={(event) => void changeStatus(event.target.value as SubtaskStatus)}>
+            <Select value={subtask.status} disabled={!canEdit} onChange={(event) => void changeStatus(event.target.value as SubtaskStatus)}>
               {SUBTASK_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {t(`story.subtaskState.${status}`)}
@@ -192,21 +213,25 @@ export function SubtaskView({ workspaceId, initial, storyTitle, repository, canB
             <h2 className={styles.heading}>{t("story.branch")}</h2>
             {subtask.branchName ? (
               <BranchLine branch={subtask.branchName} repository={repository} />
-            ) : canBranch ? (
+            ) : canEdit && canBranch ? (
               <div className={styles.stack}>
                 <TextField label={t("story.branchName")} value={branch} placeholder="feature/PRU-13-…" onChange={(event) => setBranch(event.target.value)} />
                 <Button type="button" size="sm" icon={<GitBranch size={14} aria-hidden="true" />} loading={busy} onClick={createBranch}>
                   {t("story.createBranch")}
                 </Button>
               </div>
-            ) : (
+            ) : canEdit ? (
               <p className={styles.hint}>{t("story.createBranchNeedsRepository")}</p>
+            ) : (
+              <p className={styles.hint}>{t("story.noBranch")}</p>
             )}
           </section>
 
-          <Button type="button" appearance="subtle" size="sm" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
-            {t("story.subtaskDelete")}
-          </Button>
+          {canEdit ? (
+            <Button type="button" appearance="subtle" size="sm" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
+              {t("story.subtaskDelete")}
+            </Button>
+          ) : null}
         </aside>
       </form>
 

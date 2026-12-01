@@ -1,8 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useT } from "@/i18n/client";
+import { PERMISSION_DENIED_EVENT } from "@/lib/client";
+import { can } from "@/lib/permissions";
+import { PermissionsProvider } from "@/lib/permissions-context";
 import { Sidebar, type NavKey, type WorkspaceRef } from "./Sidebar";
 import { Topbar, type Crumb } from "./Topbar";
 import styles from "./shell.module.css";
@@ -19,6 +22,7 @@ type AppShellProps = {
 export function AppShell({ user, workspaces, children }: AppShellProps) {
   const t = useT();
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -71,6 +75,14 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
     setMenuOpen(false);
   }, [pathname]);
 
+  /* A refused action means the role changed since the page loaded: refetch it so the interface shows the new permissions. */
+  useEffect(() => {
+    const refresh = () => router.refresh();
+
+    window.addEventListener(PERMISSION_DENIED_EVENT, refresh);
+    return () => window.removeEventListener(PERMISSION_DENIED_EVENT, refresh);
+  }, [router]);
+
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -95,7 +107,14 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
 
   return (
     <div className={`${styles.app} ${collapsed ? styles.collapsed : ""} ${menuOpen ? styles.menuOpen : ""} ${styles.appFill}`}>
-      <Topbar user={user} workspaceId={workspace?.id} crumbs={crumbs} onOpenMenu={() => setMenuOpen(true)} />
+      <Topbar
+        user={user}
+        workspaceId={workspace?.id}
+        role={workspace?.role}
+        canCreate={!workspace || can(workspace.permissions, "EDIT_STORIES")}
+        crumbs={crumbs}
+        onOpenMenu={() => setMenuOpen(true)}
+      />
       <div className={styles.body}>
         <Sidebar
           workspaces={workspaces}
@@ -106,7 +125,9 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
           onNavigate={() => setMenuOpen(false)}
         />
         <button type="button" className={styles.scrim} tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />
-        <main className={`${styles.main} ${styles.mainFill} ${scroll ? styles.mainScroll : ""}`}>{children}</main>
+        <main className={`${styles.main} ${styles.mainFill} ${scroll ? styles.mainScroll : ""}`}>
+          <PermissionsProvider permissions={workspace?.permissions ?? []}>{children}</PermissionsProvider>
+        </main>
       </div>
     </div>
   );

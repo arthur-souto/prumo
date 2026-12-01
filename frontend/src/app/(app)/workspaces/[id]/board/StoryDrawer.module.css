@@ -372,3 +372,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Groups the story fields so a viewer's drawer disables them together; it adds no box of its own. */
+.fieldset {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

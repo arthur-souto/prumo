@@ -27,6 +27,7 @@ import { allLabels, buildLayout, neighbours, type Layout } from "@/lib/board-uti
 import { type Board, type Column, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
 import { hasStoryFilters, matchesStoryFilters } from "@/lib/story-filters";
 import { sendJson } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import { replaceSearchParams } from "@/lib/url-state";
 import modal from "../../../modal-form.module.css";
 import settings from "../workspace.module.css";
@@ -66,6 +67,8 @@ export function BoardView({
   hasGithubToken,
 }: BoardViewProps) {
   const t = useT();
+  /* Viewers read the board: no creating, dragging or syncing. The server refuses those anyway. */
+  const canEdit = useCan()("EDIT_STORIES");
   const base = `/api/workspaces/${workspaceId}`;
   const activeSprint = sprints.find((sprint) => sprint.state === "ACTIVE");
   const sprintsById = useMemo(() => new Map(sprints.map((sprint) => [sprint.id, sprint])), [sprints]);
@@ -101,10 +104,10 @@ export function BoardView({
 
   useEffect(() => {
     if (params.get("create") === "1") {
-      setCreatingIn("first");
+      if (canEdit) setCreatingIn("first");
       replaceSearchParams((current) => current.delete("create"));
     }
-  }, [params]);
+  }, [params, canEdit]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -112,7 +115,7 @@ export function BoardView({
       const typing = Boolean(target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)));
       const busy = creatingIn !== null || dialog !== null || selectedId !== null || document.querySelector("dialog[open]");
 
-      if (event.key === "c" && !event.metaKey && !event.ctrlKey && !event.altKey && !typing && !busy) {
+      if (canEdit && event.key === "c" && !event.metaKey && !event.ctrlKey && !event.altKey && !typing && !busy) {
         event.preventDefault();
         setCreatingIn("first");
       }
@@ -120,7 +123,7 @@ export function BoardView({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [creatingIn, dialog, selectedId]);
+  }, [creatingIn, dialog, selectedId, canEdit]);
 
   useEffect(() => {
     if (!storyKey) return;
@@ -387,7 +390,7 @@ export function BoardView({
           onPick={openPicked}
         />
         <div className={styles.toolbarActions}>
-          {repositories.length > 0 ? (
+          {canEdit && repositories.length > 0 ? (
             <Button size="sm" loading={syncing} icon={<RefreshCw size={14} aria-hidden="true" />} onClick={syncPullRequests}>
               {syncing ? t("board.syncing") : t("board.syncNow")}
             </Button>
@@ -397,9 +400,11 @@ export function BoardView({
               {t("board.addColumn")}
             </Button>
           ) : null}
-          <Button appearance="primary" size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setCreatingIn("first")}>
-            {t("board.createStory")}
-          </Button>
+          {canEdit ? (
+            <Button appearance="primary" size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => setCreatingIn("first")}>
+              {t("board.createStory")}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -407,6 +412,7 @@ export function BoardView({
         <Alert key={problem}>{problem}</Alert>
       ))}
       {filtering ? <p className={settings.hint}>{t("board.filtersActive")}</p> : null}
+      {canEdit ? null : <p className={settings.hint}>{t("board.readOnly")}</p>}
 
       <DndContext
         id={`board-${workspaceId}`}
@@ -435,7 +441,8 @@ export function BoardView({
                 allCount={ids.length}
                 filtering={filtering}
                 landedId={landedId}
-                dragDisabled={filtering}
+                dragDisabled={filtering || !canEdit}
+                canCreate={canEdit}
                 canManage={canManageBoard}
                 isFirst={index === 0}
                 isLast={index === orderedColumns.length - 1}

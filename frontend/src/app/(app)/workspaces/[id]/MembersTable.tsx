@@ -8,17 +8,21 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Lozenge } from "@/components/ui/Lozenge";
+import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { dateLocale, type Translate } from "@/i18n/core";
 import { errorMessage, useI18n } from "@/i18n/client";
 import type { Member, Repository } from "@/lib/board-types";
 import { sendJson, type ApiResult } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import { formatDate } from "@/lib/workspace-types";
 import styles from "./members.module.css";
 
 const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
+/** The roles an admin can give: never OWNER, which only comes from creating the workspace. */
+const ASSIGNABLE: WorkspaceRole[] = ["ADMIN", "MEMBER", "VIEWER"];
 /** Rules the server explains with a stable code; anything else falls back to the generic messages. */
 const RULES = ["OWNER_PROTECTED", "OWNER_CANNOT_LEAVE", "LAST_ADMIN"] as const;
 
@@ -26,7 +30,7 @@ type MembersTableProps = {
   workspaceId: string;
   workspaceName: string;
   userId: string;
-  /** The viewer's role, only to mirror the server's rules in the interface. */
+  /** The viewer's role, only to tell the owner (who cannot leave) apart. What they may do comes from the permissions. */
   role: WorkspaceRole;
 };
 
@@ -36,9 +40,10 @@ function failure(t: Translate, result: ApiResult<unknown>) {
 }
 
 /**
- * The members of the workspace, with e-mail, role and join date. Owners and admins remove people (never the owner,
- * never themselves: that is leaving), and anyone but the owner leaves the workspace. The server decides; this only
- * hides what it would refuse and shows its reasons.
+ * The members of the workspace, with e-mail, role and join date. With MANAGE_MEMBERS (owners and admins) each role is
+ * a selector and people can be removed (never the owner, never themselves: that is leaving); everyone else sees the
+ * role as a badge. Anyone but the owner leaves the workspace. The server decides; this only hides what it would refuse
+ * and shows its reasons.
  */
 export function MembersTable({ workspaceId, workspaceName, userId, role }: MembersTableProps) {
   const { t, locale } = useI18n();
@@ -51,9 +56,10 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
   const [removing, setRemoving] = useState<Member>();
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState<string>();
   const [error, setError] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
-  const canManage = role === "OWNER" || role === "ADMIN";
+  const canManage = useCan()("MANAGE_MEMBERS");
 
   const load = useCallback(async () => {
     const result = await sendJson<Member[]>(base, "GET");
@@ -106,6 +112,29 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
     setMembers((current) => current.filter((member) => member.id !== target.id));
     setAnnouncement(t("members.removed", { name: target.name }));
     toast({ tone: "success", title: t("members.removed", { name: target.name }) });
+    router.refresh();
+    await load();
+  }
+
+  async function changeRole(member: Member, next: WorkspaceRole) {
+    setChanging(member.id);
+    setError(undefined);
+    const result = await sendJson<Member>(`${base}/${member.id}/role`, "PUT", { role: next });
+    setChanging(undefined);
+
+    if (!result.ok) {
+      const message = failure(t, result);
+      setError(message);
+      setAnnouncement(message);
+      await load();
+      return;
+    }
+
+    const done = t("members.roleChanged", { name: member.name, role: t(`workspaces.roles.${next}`) });
+    setMembers((current) => current.map((candidate) => (candidate.id === member.id ? { ...candidate, role: next } : candidate)));
+    setAnnouncement(done);
+    toast({ tone: "success", title: done });
+    /* The change can be the viewer's own (an admin stepping down), so the shell and the pages refetch the permissions. */
     router.refresh();
     await load();
   }
@@ -188,7 +217,27 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
                       <a href={`mailto:${member.email}`}>{member.email}</a>
                     </td>
                     <td>
-                      <Lozenge tone={member.role === "OWNER" ? "blue" : "neutral"}>{t(`workspaces.roles.${member.role}`)}</Lozenge>
+                      {canManage && member.role !== "OWNER" ? (
+                        <Select
+                          compact
+                          aria-label={t("members.roleFor", { name: member.name })}
+                          value={member.role}
+                          disabled={changing !== undefined}
+                          aria-busy={changing === member.id}
+                          onChange={(event) => void changeRole(member, event.target.value as WorkspaceRole)}
+                        >
+                          {ASSIGNABLE.map((candidate) => (
+                            <option key={candidate} value={candidate}>
+                              {t(`workspaces.roles.${candidate}`)}
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <Lozenge tone={member.role === "OWNER" ? "blue" : "neutral"}>
+                          {t(`workspaces.roles.${member.role}`)}
+                          {canManage ? <span className={styles.srOnly}> ({t("members.roleOwnerHint")})</span> : null}
+                        </Lozenge>
+                      )}
                     </td>
                     <td>
                       <time dateTime={member.joinedAt}>{formatDate(member.joinedAt, dateLocale(locale))}</time>

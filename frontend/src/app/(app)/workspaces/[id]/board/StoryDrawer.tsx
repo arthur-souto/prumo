@@ -33,6 +33,7 @@ import {
 } from "@/lib/board-types";
 import { isHttpUrl, parseLabels } from "@/lib/board-utils";
 import { sendJson } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import { copyText } from "@/lib/clipboard";
 import { storyMarkdown } from "@/lib/story-markdown";
 import { formatDate } from "@/lib/workspace-types";
@@ -76,6 +77,10 @@ export function StoryDrawer({
 }: StoryDrawerProps) {
   const { t, locale } = useI18n();
   const toast = useToast();
+  const allowed = useCan();
+  /* Viewers read the story; only admins delete it. The server refuses anything else, this mirrors it. */
+  const canEdit = allowed("EDIT_STORIES");
+  const canDelete = allowed("DELETE_STORIES");
   const base = `/api/workspaces/${workspaceId}/stories/${story.key}`;
   const [title, setTitle] = useState(story.title);
   const [description, setDescription] = useState(story.description ?? "");
@@ -298,9 +303,11 @@ export function StoryDrawer({
               <DropdownItem icon={<FileCode2 size={16} aria-hidden="true" />} onSelect={viewMarkdown}>
                 {t("story.viewMarkdown")}
               </DropdownItem>
-              <DropdownItem icon={<Trash2 size={16} aria-hidden="true" />} danger onSelect={() => setConfirm("delete")}>
-                {t("story.delete")}
-              </DropdownItem>
+              {canDelete ? (
+                <DropdownItem icon={<Trash2 size={16} aria-hidden="true" />} danger onSelect={() => setConfirm("delete")}>
+                  {t("story.delete")}
+                </DropdownItem>
+              ) : null}
             </DropdownContent>
           </DropdownMenu>
           </>
@@ -309,7 +316,10 @@ export function StoryDrawer({
         <form className={styles.layout} onSubmit={save} onKeyDown={onFormKeyDown}>
           <div className={styles.main}>
             {error ? <Alert>{error}</Alert> : null}
+            {canEdit ? null : <p className={styles.hint}>{t("story.readOnly")}</p>}
 
+            {/* A disabled fieldset turns every field below read-only at once, and says so to assistive technology. */}
+            <fieldset className={styles.fieldset} disabled={!canEdit}>
             <div className={styles.titleField}>
               <TextField
                 label={t("story.title")}
@@ -394,10 +404,11 @@ export function StoryDrawer({
                 {fields.labels ? <small className={styles.fieldError} role="alert">{fields.labels}</small> : null}
               </label>
             </section>
-
+            </fieldset>
 
             <section className={styles.section}>
               <h3 className={styles.sectionTitle}>{t("story.description")}</h3>
+              {canEdit ? (
               <Tabs defaultValue="write">
                 <TabsList aria-label={t("story.description")}>
                   <TabsTrigger value="write">{t("story.write")}</TabsTrigger>
@@ -419,9 +430,20 @@ export function StoryDrawer({
                   {description.trim() ? <Markdown>{description}</Markdown> : <p className={styles.hint}>{t("story.nothingToPreview")}</p>}
                 </TabsContent>
               </Tabs>
+              ) : description.trim() ? (
+                <Markdown>{description}</Markdown>
+              ) : (
+                <p className={styles.hint}>{t("story.noDescription")}</p>
+              )}
             </section>
 
-            <Checklist title={t("story.acceptanceCriteria")} placeholder={t("story.criterionPlaceholder")} items={criteria} onChange={setCriteria} />
+            <Checklist
+              title={t("story.acceptanceCriteria")}
+              placeholder={t("story.criterionPlaceholder")}
+              items={criteria}
+              readOnly={!canEdit}
+              onChange={setCriteria}
+            />
             <Subtasks
               workspaceId={workspaceId}
               story={story}
@@ -486,7 +508,10 @@ export function StoryDrawer({
               ) : (
                 <label className={styles.field}>
                   <span>{t("story.repository")}</span>
-                  <Select value={story.repositoryId ?? ""} disabled={busy} onChange={(event) => void linkRepository(event.target.value)}>
+                  <Select
+                    value={story.repositoryId ?? ""}
+                    disabled={busy || !canEdit}
+                    onChange={(event) => void linkRepository(event.target.value)}>
                     <option value="">{t("story.noRepository")}</option>
                     {repositories.map((candidate) => (
                       <option key={candidate.id} value={candidate.id ?? ""}>
@@ -497,7 +522,7 @@ export function StoryDrawer({
                 </label>
               )}
 
-              {hasGithubToken && !story.repositoryId ? (
+              {canEdit && hasGithubToken && !story.repositoryId ? (
                 <NewRepositoryForm defaultName={story.key.toLowerCase()} busy={busy} onCreate={createRepository} />
               ) : null}
 
@@ -520,9 +545,11 @@ export function StoryDrawer({
             <Button type="button" appearance="subtle" onClick={requestClose}>
               {t("story.close")}
             </Button>
-            <Button type="submit" appearance="primary" loading={saving} disabled={!dirty}>
-              {t("story.save")}
-            </Button>
+            {canEdit ? (
+              <Button type="submit" appearance="primary" loading={saving} disabled={!dirty}>
+                {t("story.save")}
+              </Button>
+            ) : null}
           </footer>
         </form>
 
@@ -632,11 +659,14 @@ function Checklist({
   title,
   placeholder,
   items,
+  readOnly,
   onChange,
 }: {
   title: string;
   placeholder: string;
   items: ChecklistItem[];
+  /** For viewers: the items show their state, without ticking, removing or adding. */
+  readOnly: boolean;
   onChange: (items: ChecklistItem[]) => void;
 }) {
   const { t } = useI18n();
@@ -672,21 +702,25 @@ function Checklist({
               <input
                 type="checkbox"
                 checked={item.done}
+                disabled={readOnly}
                 onChange={(event) =>
                   onChange(items.map((candidate, position) => (position === index ? { ...candidate, done: event.target.checked } : candidate)))
                 }
               />
               <span className={item.done ? styles.done : undefined}>{item.text}</span>
             </label>
-            <IconButton
-              size="sm"
-              label={t("story.remove")}
-              icon={<X size={14} aria-hidden="true" />}
-              onClick={() => onChange(items.filter((_, position) => position !== index))}
-            />
+            {readOnly ? null : (
+              <IconButton
+                size="sm"
+                label={t("story.remove")}
+                icon={<X size={14} aria-hidden="true" />}
+                onClick={() => onChange(items.filter((_, position) => position !== index))}
+              />
+            )}
           </li>
         ))}
       </ul>
+      {readOnly ? null : (
       <div className={styles.addRow}>
         <TextField
           label={title}
@@ -706,6 +740,7 @@ function Checklist({
           {t("story.addItem")}
         </Button>
       </div>
+      )}
     </section>
   );
 }

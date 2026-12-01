@@ -28,11 +28,12 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { WorkspaceIcon } from "@/components/ui/WorkspaceIcon";
 import { useT } from "@/i18n/client";
+import type { Permission } from "@/lib/permissions";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import styles from "./shell.module.css";
 
 export type NavKey = "home" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "workspaceSettings";
-export type WorkspaceRef = { id: string; name: string; avatarUrl?: string | null; role?: WorkspaceRole };
+export type WorkspaceRef = { id: string; name: string; avatarUrl?: string | null; role?: WorkspaceRole; permissions?: Permission[] };
 
 type SidebarProps = {
   workspaces: WorkspaceRef[];

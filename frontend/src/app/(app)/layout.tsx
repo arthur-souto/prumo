@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const workspaces = await listWorkspaces();
 
   return (
-    <AppShell user={session.user} workspaces={workspaces.map(({ id, name, avatarUrl, role }) => ({ id, name, avatarUrl, role }))}>
+    <AppShell user={session.user} workspaces={workspaces.map(({ id, name, avatarUrl, role, permissions }) => ({ id, name, avatarUrl, role, permissions }))}>
       {children}
     </AppShell>
   );

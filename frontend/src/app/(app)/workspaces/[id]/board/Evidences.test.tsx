@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import type { Permission } from "@/lib/permissions";
 import type { Evidence } from "@/lib/board-types";
 import { Evidences } from "./Evidences";
 
@@ -29,9 +30,9 @@ function evidence(overrides: Partial<Evidence> = {}): Evidence {
   };
 }
 
-function render(version = "1") {
+function render(version = "1", permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   const onChange = vi.fn();
-  const view = renderWithProviders(<Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version={version} onChange={onChange} />);
+  const view = renderWithProviders(<Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version={version} onChange={onChange} />, { permissions });
 
   return { ...view, onChange };
 }
@@ -195,5 +196,20 @@ describe("Evidences", () => {
     rerender(<Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version="2" />);
 
     await waitFor(() => expect(requests(fetch, "GET", LIST)).toHaveLength(2));
+  });
+
+  it("lets a viewer open the evidence, but not add, paste or link it", async () => {
+    const fetch = mockFetch([{ method: "GET", path: LIST, body: [evidence({ mine: false, removable: false })] }]);
+    const { user } = render("1", ROLE_PERMISSIONS.VIEWER);
+
+    expect(screen.queryByRole("button", { name: "Add images" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("evidence-input")).not.toBeInTheDocument();
+    fireEvent.paste(document.body, { clipboardData: { files: [image("shot.png")] } });
+
+    await user.click(await screen.findByRole("button", { name: "Open evidence 1" }));
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).getByRole("combobox")).toBeDisabled();
+    expect(within(viewer).queryByRole("button", { name: "Remove evidence" })).not.toBeInTheDocument();
+    expect(requests(fetch, "POST")).toHaveLength(0);
   });
 });

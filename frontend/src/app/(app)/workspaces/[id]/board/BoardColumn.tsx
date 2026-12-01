@@ -21,6 +21,8 @@ type BoardColumnProps = {
   landedId: string | null;
   dragDisabled: boolean;
   canManage: boolean;
+  /** Whether the footer offers to create a story here (not for viewers). */
+  canCreate: boolean;
   isFirst: boolean;
   isLast: boolean;
   onOpen: (story: Story) => void;
@@ -40,6 +42,7 @@ export function BoardColumn({
   landedId,
   dragDisabled,
   canManage,
+  canCreate,
   isFirst,
   isLast,
   onOpen,
@@ -94,11 +97,13 @@ export function BoardColumn({
         </ul>
       </SortableContext>
 
-      <div className={styles.columnFooter}>
-        <Button appearance="subtle" size="sm" fullWidth icon={<Plus size={icon} aria-hidden="true" />} onClick={() => onCreate(column.id)}>
-          {t("board.createStory")}
-        </Button>
-      </div>
+      {canCreate ? (
+        <div className={styles.columnFooter}>
+          <Button appearance="subtle" size="sm" fullWidth icon={<Plus size={icon} aria-hidden="true" />} onClick={() => onCreate(column.id)}>
+            {t("board.createStory")}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

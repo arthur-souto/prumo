@@ -1,3 +1,5 @@
+import type { Permission } from "./permissions";
+
 export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 
 export type Workspace = {
@@ -7,6 +9,8 @@ export type Workspace = {
   description: string | null;
   avatarUrl: string | null;
   role: WorkspaceRole;
+  /** What the current user may do here, computed by the server from the role. */
+  permissions: Permission[];
   memberCount: number;
   createdAt: string;
 };

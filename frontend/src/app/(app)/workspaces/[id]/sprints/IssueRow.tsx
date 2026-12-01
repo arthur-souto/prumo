@@ -8,6 +8,7 @@ import { DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownTri
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/client";
 import type { Column, Member, Sprint, Story } from "@/lib/board-types";
+import { useCan } from "@/lib/permissions-context";
 import { PriorityBadge } from "../board/PriorityBadge";
 import { groupOf } from "./planning";
 import styles from "./planning.module.css";
@@ -24,7 +25,9 @@ type IssueRowProps = {
 
 export function IssueRow({ story, column, assignee, targets, inBacklog, onOpen, onMove }: IssueRowProps) {
   const t = useT();
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: story.id });
+  /* Planning a story into a sprint edits it: viewers only open the story, without dragging or the move menu. */
+  const canPlan = useCan()("EDIT_STORIES");
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: story.id, disabled: !canPlan });
 
   return (
     <li
@@ -36,6 +39,7 @@ export function IssueRow({ story, column, assignee, targets, inBacklog, onOpen, 
       onClick={() => onOpen(story)}
     >
       <IssueContent story={story} column={column} assignee={assignee} />
+      {canPlan ? (
       <span className={styles.rowMenu} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <DropdownMenu>
           <DropdownTrigger>
@@ -56,6 +60,7 @@ export function IssueRow({ story, column, assignee, targets, inBacklog, onOpen, 
           </DropdownContent>
         </DropdownMenu>
       </span>
+      ) : null}
     </li>
   );
 }

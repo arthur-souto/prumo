@@ -11,6 +11,7 @@ import { TextArea } from "@/components/ui/TextArea";
 import { useToast } from "@/components/ui/Toast";
 import { errorMessage, useI18n } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import type { Comment } from "@/lib/board-types";
 import styles from "./comments.module.css";
 
@@ -24,6 +25,8 @@ type CommentsProps = {
 
 export function Comments({ workspaceId, scope }: CommentsProps) {
   const { t, locale } = useI18n();
+  /* Viewers read the conversation; writing, editing or deleting one's own comment needs COMMENT. */
+  const canComment = useCan()("COMMENT");
   const toast = useToast();
   const base = `/api/workspaces/${workspaceId}`;
   const [comments, setComments] = useState<Comment[] | null>(null);
@@ -150,7 +153,7 @@ export function Comments({ workspaceId, scope }: CommentsProps) {
                       ({t("comments.edited")})
                     </span>
                   ) : null}
-                  {comment.mine && editing !== comment.id ? (
+                  {canComment && comment.mine && editing !== comment.id ? (
                     <span className={styles.actions}>
                       <IconButton size="sm" label={t("comments.edit")} icon={<Pencil size={14} aria-hidden="true" />} onClick={() => startEditing(comment)} />
                       <IconButton size="sm" label={t("comments.delete")} icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setToDelete(comment)} />
@@ -187,6 +190,7 @@ export function Comments({ workspaceId, scope }: CommentsProps) {
       </ul>
 
       {/* Not a <form>: this block sits inside the story and subtask forms, and a nested submit would save them. */}
+      {canComment ? (
       <div className={styles.form}>
         <TextArea
           label={t("comments.label")}
@@ -204,6 +208,7 @@ export function Comments({ workspaceId, scope }: CommentsProps) {
           </Button>
         </div>
       </div>
+      ) : null}
 
       <ConfirmDialog
         open={toDelete !== null}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mockFetch, sentBody } from "@/test/fetch";
-import { sendJson } from "./client";
+import { PERMISSION_DENIED_EVENT, sendJson } from "./client";
 
 describe("sendJson", () => {
   it("sends JSON and returns the parsed answer", async () => {
@@ -43,5 +43,21 @@ describe("sendJson", () => {
     const result = await sendJson("/api/things", "GET");
 
     expect(result).toMatchObject({ ok: false, status: 0, code: "unavailable" });
+  });
+
+  it("tells the page when the role no longer allows an action, and only then", async () => {
+    mockFetch([
+      { method: "DELETE", path: "/api/stories/1", status: 403, body: { code: "forbidden", reason: "PERMISSION_DENIED" } },
+      { method: "DELETE", path: "/api/members/1", status: 403, body: { code: "forbidden", reason: "OWNER_PROTECTED" } },
+    ]);
+    const listener = vi.fn();
+    window.addEventListener(PERMISSION_DENIED_EVENT, listener);
+
+    const denied = await sendJson("/api/stories/1", "DELETE");
+    await sendJson("/api/members/1", "DELETE");
+
+    expect(denied).toMatchObject({ ok: false, status: 403, code: "forbidden", reason: "PERMISSION_DENIED" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(PERMISSION_DENIED_EVENT, listener);
   });
 });
