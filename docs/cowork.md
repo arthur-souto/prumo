@@ -147,7 +147,7 @@ O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.
 
 ## Edição simultânea
 
-Duas pessoas podem abrir a mesma história e salvar. Sem proteção, quem salva por último apaga a edição da outra sem aviso. Esta seção descreve o que o servidor faz para impedir isso (PRU-60; esta parte, a base, é o PRU-61).
+Duas pessoas podem abrir a mesma história e salvar. Sem proteção, quem salva por último apaga a edição da outra sem aviso. Esta seção descreve o que o servidor faz para impedir isso (PRU-60: versão e 409 na PRU-61, mesclagem por campo na PRU-62).
 
 **O que protege:** a edição de uma história (`PUT /stories/{key}`). Quem salva a partir de uma cópia desatualizada recebe 409 e **nada é gravado**.
 
@@ -157,7 +157,7 @@ Duas pessoas podem abrir a mesma história e salvar. Sem proteção, quem salva 
 
 - Cada história tem o seu próprio contador `version` (coluna `user_stories.version`, migration V26), que começa em 0. **Não** é a versão do quadro ao vivo, que conta eventos do workspace e zera a cada época.
 - Ele cresce em **toda gravação da linha da história**: uma edição, um movimento, uma atribuição, a vinculação de um repositório, o encerramento de um sprint que tira a história dele, a remoção de um membro que deixa a história sem responsável. Uma gravação que não muda nada também conta.
-- Consequência: uma pessoa que editou o título e, nesse meio tempo, alguém moveu o card recebe 409 ao salvar, mesmo sem ter mexido no mesmo campo. A resposta traz a história como está; na PRU-62 esse caso passa a ser mesclado sozinho.
+- Consequência: uma pessoa que editou o título e, nesse meio tempo, alguém moveu o card tem a versão desatualizada, mesmo sem ter mexido no mesmo campo. Com `base` (abaixo), a edição é mesclada sozinha; sem ele, recebe 409.
 - No servidor, o controle é o `@Version` do JPA em `UserStoryEntity`. O `UpdateStoryService` compara a versão enviada antes de gravar (resposta rápida) e o banco confirma na gravação (quem perde a corrida recebe `StoryChangedException`, que o adaptador de persistência traduz do erro do JPA). Uma versão antiga falha antes de qualquer linha de rótulos ou checklist ser tocada.
 - `StoryResponse` e o evento `story.updated` (e `story.moved`) trazem `version`. O quadro usa esse número, e não o `updatedAt`, para saber qual cópia é mais nova.
 
@@ -184,7 +184,26 @@ Duas pessoas podem abrir a mesma história e salvar. Sem proteção, quem salva 
 }
 ```
 
-`current` é a história como está agora, no mesmo formato da resposta de `GET`. `conflicts` fica vazio nesta etapa; a mesclagem por campo (PRU-62) passa a preenchê-lo.
+`current` é a história como está agora, no mesmo formato da resposta de `GET`. `conflicts` lista os campos em que as duas pessoas mudaram diferente (veja a mesclagem abaixo) e fica vazio quando a edição não trouxe `base`, ou quando a história continuou mudando enquanto a mesclagem era gravada.
+
+### Mesclagem por campo
+
+O `PUT` aceita, além de `version`, um `base` opcional: os valores dos campos (título, descrição, prioridade, pontos, rótulos, critérios) como o formulário os tinha quando foi carregado. Com ele, uma edição de versão antiga é mesclada **no servidor**, campo a campo, em três vias: `base` (de onde a pessoa partiu), `theirs` (o que está gravado agora) e `mine` (o que ela envia).
+
+| Situação do campo | Resultado |
+|---|---|
+| `mine` = `base` (a pessoa não mexeu) | fica o `theirs` |
+| `theirs` = `base` (ninguém mais mexeu) | vale o `mine` |
+| `mine` = `theirs` (a mesma mudança) | vale o `mine`, sem conflito |
+| qualquer outra coisa | **conflito** |
+
+Qualquer conflito responde 409 e **nada é gravado**; nenhum campo é aplicado pela metade. Exemplo: a Ana muda o título e a Bia, partindo da mesma versão, muda a prioridade e a descrição. Ao salvar depois, a Bia tem os três campos: o título da Ana, a prioridade e a descrição dela. Se as duas mudaram o título, a Bia recebe `conflicts: [{"field":"title","base":"Original","current":"Título da Ana","mine":"Título da Bia"}]`.
+
+- **Campos inteiros.** Rótulos e critérios são comparados como um campo só (a lista inteira, com a ordem e os itens marcados), e a descrição como um texto só. Duas pessoas editando linhas diferentes da mesma descrição entram em conflito: não há mesclagem dentro do texto.
+- **Normalização.** `base` e `mine` passam pela mesma limpeza da edição comum (título sem espaços nas pontas, texto em branco vira nulo, rótulos únicos sem diferenciar maiúsculas, itens em branco descartados) antes de comparar, então espaço a mais não vira conflito. Um item de critério mantém o id se o `base` ou a história gravada o conhecem.
+- **O que fica no histórico e no evento.** Só os campos que a edição realmente mudou. Uma mesclagem que não acrescenta nada (a pessoa não mexeu em nada que as outras não tenham coberto) não grava, não registra e não publica evento, e devolve a história como está.
+- **Corrida na gravação.** Se alguém grava entre a leitura e a escrita, a mesclagem é refeita sobre a história relida, até 3 vezes.
+- Sem `base`, uma edição de versão antiga continua sendo só recusada (409 com `conflicts` vazio).
 
 ### No front
 
