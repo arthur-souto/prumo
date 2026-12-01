@@ -15,13 +15,14 @@ type StoryCardProps = {
   story: Story;
   disabled: boolean;
   landed: boolean;
+  appeared?: boolean;
   status?: string;
   assignee?: Member;
   sprint?: Sprint;
   onOpen: (story: Story) => void;
 };
 
-export function StoryCard({ story, disabled, landed, status, assignee, sprint, onOpen }: StoryCardProps) {
+export function StoryCard({ story, disabled, landed, appeared = false, status, assignee, sprint, onOpen }: StoryCardProps) {
   const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: story.id,
@@ -33,7 +34,7 @@ export function StoryCard({ story, disabled, landed, status, assignee, sprint, o
       ref={setNodeRef}
       data-priority={story.priority}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`${styles.card} ${isDragging ? styles.dragging : ""} ${landed ? styles.landed : ""}`}
+      className={`${styles.card} ${isDragging ? styles.dragging : ""} ${landed ? styles.landed : ""} ${appeared ? styles.appeared : ""}`}
       {...attributes}
       {...listeners}
     >

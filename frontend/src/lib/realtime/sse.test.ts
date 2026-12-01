@@ -27,6 +27,12 @@ describe("readEvents", () => {
     ]);
   });
 
+  it("keeps the header the live board's events carry next to type and payload", async () => {
+    const messages = await read('data:{"type":"story.deleted","epoch":"e1","version":7,"origin":null,"payload":{"storyId":"s"}}\n\n');
+
+    expect(messages).toEqual([{ type: "story.deleted", epoch: "e1", version: 7, origin: null, payload: { storyId: "s" } }]);
+  });
+
   it("joins an event split across chunks and accepts CRLF", async () => {
     const messages = await read('data:{"type":"presence.jo', 'ined","payload":{}}\r', "\n\r\n");
 

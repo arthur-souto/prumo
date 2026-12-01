@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 type Answer = { status?: number; body?: unknown };
 
-type Route = Answer & {
+export type Route = Answer & {
   method: string;
   path: string;
   /** Extra condition on the full URL, e.g. a query parameter. */
@@ -16,9 +16,18 @@ type Route = Answer & {
  * Unmatched calls fail the test loudly instead of hanging. Returns the spy to assert on the calls.
  */
 export function mockFetch(routes: Route[]) {
+  const spy = vi.fn(router(routes));
+
+  vi.stubGlobal("fetch", spy);
+
+  return spy;
+}
+
+/** The fetch that answers `routes`, for helpers that put more in front of it. */
+export function router(routes: Route[]) {
   const calls = new Map<Route, number>();
 
-  const spy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
     const method = (init?.method ?? "GET").toUpperCase();
     const route = routes.find(
@@ -38,11 +47,7 @@ export function mockFetch(routes: Route[]) {
       status,
       headers: { "Content-Type": "application/json" },
     });
-  });
-
-  vi.stubGlobal("fetch", spy);
-
-  return spy;
+  };
 }
 
 export type FetchSpy = ReturnType<typeof mockFetch>;

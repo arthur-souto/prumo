@@ -417,6 +417,11 @@ export const pt: Messages = {
     alsoViewingOne: "{names} também está vendo esta história",
     alsoViewingMany: "{names} também estão vendo esta história",
   },
+  live: {
+    storyDeletedBy: "{name} excluiu esta história.",
+    storyDeleted: "Esta história foi excluída.",
+    commentDeleted: "O comentário que você estava editando foi excluído.",
+  },
   board: {
     formTab: "Formulário",
     markdownTab: "Markdown",

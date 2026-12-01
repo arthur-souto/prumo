@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -13,6 +13,8 @@ import { errorMessage, useI18n } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
 import type { Comment } from "@/lib/board-types";
+import { asBoardEvent, COMMENT_EVENTS, commentInScope, commentOf, type CommentChanged } from "@/lib/board-events";
+import { useRealtimeSession, useRealtimeTypes, useRealtimeUser } from "@/lib/realtime/RealtimeProvider";
 import styles from "./comments.module.css";
 
 const MAX_LENGTH = 20000;
@@ -52,6 +54,47 @@ export function Comments({ workspaceId, scope }: CommentsProps) {
     setEditing(null);
     void load();
   }, [load]);
+
+  const session = useRealtimeSession();
+  const viewer = useRealtimeUser();
+  const editingRef = useRef(editing);
+  useEffect(() => {
+    editingRef.current = editing;
+  }, [editing]);
+
+  /* Comments written, edited or deleted in other tabs. The draft and the comment being edited stay as they are: an
+     edit to the comment open in the editor shows when the editor closes, and if that comment is deleted the editor
+     closes with a short notice. This tab's own changes are already on screen. */
+  useRealtimeTypes(COMMENT_EVENTS, (message) => {
+    const event = asBoardEvent(message);
+    if (!event || (event.origin !== null && event.origin === session)) return;
+    const change = event.payload as CommentChanged;
+    if (!commentInScope(change, scope)) return;
+
+    if (event.type === "comment.deleted") {
+      setComments((current) => (current === null ? current : current.filter((item) => item.id !== change.commentId)));
+      if (editingRef.current === change.commentId) {
+        setEditing(null);
+        toast({ tone: "info", title: t("live.commentDeleted") });
+      }
+      return;
+    }
+
+    const comment = commentOf(change, viewer);
+    if (!comment) {
+      // too large to come with the event
+      void load();
+      return;
+    }
+
+    setComments((current) => {
+      if (current === null) return current;
+      if (!current.some((item) => item.id === comment.id)) {
+        return event.type === "comment.created" ? [...current, comment] : current;
+      }
+      return current.map((item) => (item.id === comment.id ? comment : item));
+    });
+  });
 
   async function post() {
     const body = draft.trim();

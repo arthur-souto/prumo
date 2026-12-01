@@ -1,5 +1,6 @@
 /** One message of the real-time channel: `{ "type": "...", "payload": {...} }`. */
-export type RealtimeMessage = { type: string; payload: unknown };
+/** A message of the channel; the live board's events also carry their header (epoch, version, origin...) here. */
+export type RealtimeMessage = { type: string; payload: unknown; [header: string]: unknown };
 
 /** Longest event accepted from the stream; anything larger is a broken or hostile stream and is dropped. */
 const MAX_EVENT_LENGTH = 64 * 1024;
@@ -21,7 +22,7 @@ export async function readEvents(body: ReadableStream<Uint8Array>, onMessage: (m
 
     try {
       const parsed = JSON.parse(text) as Partial<RealtimeMessage> | null;
-      if (parsed && typeof parsed.type === "string") onMessage({ type: parsed.type, payload: parsed.payload ?? null });
+      if (parsed && typeof parsed.type === "string") onMessage({ ...parsed, type: parsed.type, payload: parsed.payload ?? null });
     } catch {
       /* not JSON: ignore the event */
     }

@@ -14,7 +14,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { useToast } from "@/components/ui/Toast";
 import { Plus, RefreshCw, Columns3 } from "lucide-react";
@@ -25,6 +25,7 @@ import { TextField } from "@/components/ui/TextField";
 import { errorMessage, githubReason, useT } from "@/i18n/client";
 import { allLabels, buildLayout, neighbours, type Layout } from "@/lib/board-utils";
 import { type Board, type Column, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
+import type { BoardState, EventActor } from "@/lib/board-events";
 import { hasStoryFilters, matchesStoryFilters } from "@/lib/story-filters";
 import { sendJson } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
@@ -39,6 +40,7 @@ import { StoryDrawer } from "./StoryDrawer";
 import { StoryFilterBar } from "../StoryFilterBar";
 import { useStoryFilters } from "../useStoryFilters";
 import { useStoryParam } from "../useStoryParam";
+import { useLiveBoard, type Highlight } from "./useLiveBoard";
 import styles from "./board.module.css";
 
 type BoardViewProps = {
@@ -73,10 +75,27 @@ export function BoardView({
   const activeSprint = sprints.find((sprint) => sprint.state === "ACTIVE");
   const sprintsById = useMemo(() => new Map(sprints.map((sprint) => [sprint.id, sprint])), [sprints]);
   const [columns, setColumns] = useState(initialBoard.columns);
-  const [stories, setStories] = useState<Record<string, Story>>(() =>
-    Object.fromEntries(initialBoard.stories.map((story) => [story.id, story])),
+  /* Stories and their order live together, so a live event changes both in one step. */
+  const [board, setBoard] = useState<BoardState>(() => ({
+    stories: Object.fromEntries(initialBoard.stories.map((story) => [story.id, story])),
+    layout: buildLayout(initialBoard),
+  }));
+  const { stories, layout } = board;
+  const boardRef = useRef(board);
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+  const setStories = useCallback(
+    (next: SetStateAction<Record<string, Story>>) =>
+      setBoard((current) => ({ ...current, stories: typeof next === "function" ? next(current.stories) : next })),
+    [],
   );
-  const [layout, setLayout] = useState<Layout>(() => buildLayout(initialBoard));
+  const setLayout = useCallback(
+    (next: SetStateAction<Layout>) =>
+      setBoard((current) => ({ ...current, layout: typeof next === "function" ? next(current.layout) : next })),
+    [],
+  );
+  const [highlights, setHighlights] = useState<Record<string, Highlight>>({});
   const [repositories, setRepositories] = useState(initialRepositories);
   const params = useSearchParams();
   const { filters, setFilters } = useStoryFilters();
@@ -153,26 +172,77 @@ export function BoardView({
   const selected = selectedId ? stories[selectedId] : undefined;
   const active = activeId ? stories[activeId] : undefined;
 
-  const reload = useCallback(async () => {
-    const [board, repos] = await Promise.all([
+  /** Reads the board again; answers its live position, or undefined when it could not be read. */
+  const fetchBoard = useCallback(async () => {
+    const [fresh, repos] = await Promise.all([
       sendJson<Board>(`${base}/board`, "GET"),
       sendJson<Repository[]>(`${base}/repositories`, "GET"),
     ]);
 
-    if (board.ok && board.data) {
-      setColumns(board.data.columns);
-      setStories(Object.fromEntries(board.data.stories.map((story) => [story.id, story])));
-      setLayout(buildLayout(board.data));
-    }
-
     if (repos.ok && repos.data) {
       setRepositories(repos.data);
     }
+
+    if (!fresh.ok || !fresh.data) return undefined;
+
+    const data = fresh.data;
+    setColumns(data.columns);
+    setBoard({ stories: Object.fromEntries(data.stories.map((story) => [story.id, story])), layout: buildLayout(data) });
+    return data.sync ?? null;
   }, [base]);
 
-  const upsert = useCallback((story: Story) => {
-    setStories((current) => ({ ...current, [story.id]: story }));
+  const highlight = useCallback((storyId: string, kind: Highlight) => {
+    setHighlights((current) => ({ ...current, [storyId]: kind }));
+    window.setTimeout(
+      () =>
+        setHighlights((current) => {
+          if (current[storyId] !== kind) return current;
+          const next = { ...current };
+          delete next[storyId];
+          return next;
+        }),
+      1200,
+    );
   }, []);
+
+  const selectedIdRef = useRef(selectedId);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  const storyDeletedElsewhere = useCallback(
+    (storyId: string, actor: EventActor) => {
+      if (storyId !== selectedIdRef.current) return;
+      const name = members.find((member) => member.id === actor.userId)?.name;
+      setSelectedId(null);
+      clearStoryKey();
+      toast({ tone: "info", title: name ? t("live.storyDeletedBy", { name }) : t("live.storyDeleted") });
+    },
+    [members, clearStoryKey, toast, t],
+  );
+
+  const { resetPosition } = useLiveBoard({
+    base,
+    initialSync: initialBoard.sync,
+    setBoard,
+    reload: fetchBoard,
+    dragging: activeId !== null,
+    current: () => boardRef.current,
+    onStoryDeleted: storyDeletedElsewhere,
+    onHighlight: highlight,
+  });
+
+  const reload = useCallback(async () => {
+    const sync = await fetchBoard();
+    if (sync !== undefined) resetPosition(sync);
+  }, [fetchBoard, resetPosition]);
+
+  const upsert = useCallback(
+    (story: Story) => {
+      setStories((current) => ({ ...current, [story.id]: story }));
+    },
+    [setStories],
+  );
 
   function findColumn(id: string | number | undefined) {
     if (id === undefined) return undefined;
@@ -441,6 +511,7 @@ export function BoardView({
                 allCount={ids.length}
                 filtering={filtering}
                 landedId={landedId}
+                highlights={highlights}
                 dragDisabled={filtering || !canEdit}
                 canCreate={canEdit}
                 canManage={canManageBoard}
