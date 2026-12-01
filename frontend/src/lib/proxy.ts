@@ -81,10 +81,21 @@ async function relay(response: Response) {
     fields[error.field] = error.message;
   }
 
+  // a refused edit (409) brings the story as it is now, so the form can offer to merge or reload it; nothing else is relayed
+  const conflict = response.status === 409 && payload?.code === "STORY_VERSION_CONFLICT" ? conflictOf(payload) : undefined;
+
   return NextResponse.json(
-    { code: codeFor(response.status), reason: typeof payload?.code === "string" ? payload.code : undefined, fields },
+    { code: codeFor(response.status), reason: typeof payload?.code === "string" ? payload.code : undefined, fields, conflict },
     { status: response.status },
   );
+}
+
+function conflictOf(payload: { currentVersion?: unknown; current?: unknown; conflicts?: unknown }) {
+  return {
+    currentVersion: typeof payload.currentVersion === "number" ? payload.currentVersion : undefined,
+    current: payload.current,
+    conflicts: Array.isArray(payload.conflicts) ? payload.conflicts : [],
+  };
 }
 
 /** Sends a multipart form (a file upload) to the backend with the session's token. */

@@ -60,6 +60,7 @@ public class WorkspaceEvents {
         private final EventActor actor;
         private final List<Pending> pending = new ArrayList<>();
         private final Map<UUID, String> keys = new HashMap<>();
+        private final Map<UUID, Long> versions = new HashMap<>();
         private String boardReason;
 
         private Batch(UUID workspaceId, Actor actor) {
@@ -69,12 +70,14 @@ public class WorkspaceEvents {
 
         public Batch storyCreated(UserStory story) {
             keys.put(story.getId(), story.getKey());
+            versions.put(story.getId(), story.getVersion());
             return add(new Pending(BoardPayloads.STORY_CREATED, story.getId(), null, new LinkedHashSet<>()));
         }
 
         /** Nothing is published when {@code changed} is empty. Changes to the same story in a batch are merged. */
         public Batch storyUpdated(UserStory story, List<String> changed) {
             keys.put(story.getId(), story.getKey());
+            versions.put(story.getId(), story.getVersion());
             return storyUpdated(story.getId(), changed);
         }
 
@@ -104,7 +107,7 @@ public class WorkspaceEvents {
         public Batch storyMoved(UserStory story, UUID fromColumnId, UUID afterStoryId) {
             keys.put(story.getId(), story.getKey());
             return add(new Pending(BoardPayloads.STORY_MOVED, story.getId(), new BoardPayloads.StoryMoved(story.getId(),
-                    story.getKey(), fromColumnId, story.getColumnId(), afterStoryId, story.getColumnSource()), null));
+                    story.getKey(), fromColumnId, story.getColumnId(), afterStoryId, story.getColumnSource(), story.getVersion()), null));
         }
 
         public Batch storyDeleted(UserStory story) {
@@ -192,7 +195,8 @@ public class WorkspaceEvents {
         private Optional<WorkspaceEvent> event(Pending change, Map<UUID, SubtaskProgress> progress) {
             return switch (change.type()) {
                 case BoardPayloads.STORY_CREATED, BoardPayloads.STORY_UPDATED -> keyOf(change.storyId())
-                        .map(key -> event(change.type(), new BoardPayloads.StoryChanged(change.storyId(), key, List.copyOf(change.changed()))));
+                        .map(key -> event(change.type(), new BoardPayloads.StoryChanged(change.storyId(), key,
+                                List.copyOf(change.changed()), versions.get(change.storyId()))));
                 case BoardPayloads.STORY_MOVED -> Optional.of(new WorkspaceEvent(change.type(), actor,
                         (LatePayload) () -> placedNow((BoardPayloads.StoryMoved) change.data())));
                 case BoardPayloads.STORY_DELETED -> Optional.of(event(change.type(), change.data()));
@@ -226,7 +230,7 @@ public class WorkspaceEvents {
                 for (int index = 0; index < column.size(); index++) {
                     if (column.get(index).getId().equals(moved.storyId())) {
                         return new BoardPayloads.StoryMoved(moved.storyId(), moved.key(), moved.fromColumnId(), moved.columnId(),
-                                index == 0 ? null : column.get(index - 1).getId(), moved.columnSource());
+                                index == 0 ? null : column.get(index - 1).getId(), moved.columnSource(), column.get(index).getVersion());
                     }
                 }
             } catch (RuntimeException unreadable) {
@@ -242,7 +246,9 @@ public class WorkspaceEvents {
         /** The story's key, looked up once per batch; empty when the story is gone. */
         private Optional<String> keyOf(UUID storyId) {
             if (!keys.containsKey(storyId)) {
-                keys.put(storyId, storyRepository.findById(storyId).map(UserStory::getKey).orElse(null));
+                Optional<UserStory> story = storyRepository.findById(storyId);
+                keys.put(storyId, story.map(UserStory::getKey).orElse(null));
+                versions.put(storyId, story.map(UserStory::getVersion).orElse(null));
             }
             return Optional.ofNullable(keys.get(storyId));
         }

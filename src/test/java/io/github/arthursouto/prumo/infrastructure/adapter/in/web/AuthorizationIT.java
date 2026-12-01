@@ -199,7 +199,7 @@ class AuthorizationIT {
             Map.entry("PUT " + W + "/board/columns/{columnId}", "{\"name\":\"C\"}"),
             Map.entry("PUT " + W + "/board/columns/order", "{\"columnIds\":[\"" + UUID.randomUUID() + "\"]}"),
             Map.entry("POST " + W + "/stories", "{\"title\":\"T\"}"),
-            Map.entry("PUT " + W + "/stories/{key}", "{\"title\":\"T\"}"),
+            Map.entry("PUT " + W + "/stories/{key}", "{\"title\":\"T\",\"version\":0}"),
             Map.entry("PATCH " + W + "/stories/{key}/checklist/{itemId}", "{\"done\":true}"),
             Map.entry("PUT " + W + "/stories/{key}/move", "{\"columnId\":\"" + UUID.randomUUID() + "\"}"),
             Map.entry("POST " + W + "/stories/{key}/new-repository", "{\"name\":\"repo\"}"),
@@ -278,7 +278,7 @@ class AuthorizationIT {
                 .andReturn()).get("key").asString();
 
         mockMvc.perform(as(member, put(base(workspaceId) + "/stories/" + key)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Login page\"}"))
+                        .content("{\"title\":\"Login page\",\"version\":0}"))
                 .andExpect(status().isOk());
         mockMvc.perform(as(member, delete(base(workspaceId) + "/stories/" + key)))
                 .andExpect(status().isForbidden())

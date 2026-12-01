@@ -2,7 +2,7 @@
 
 import { ClipboardCopy, Copy, ExternalLink, FileCode2, GitMerge, GitPullRequest, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -62,6 +62,18 @@ type StoryDrawerProps = {
 const PR_TONE: Record<PullRequestState, BadgeTone> = { MERGED: "success", OPEN: "info", CLOSED: "neutral" };
 const PR_ICON = { MERGED: GitMerge, OPEN: GitPullRequest, CLOSED: GitPullRequest } as const;
 
+/** The fields the form holds, as one comparable string. */
+function formFieldsOf(story: Story) {
+  return JSON.stringify([
+    story.title,
+    story.description ?? "",
+    story.priority,
+    story.storyPoints,
+    story.labels,
+    story.acceptanceCriteria,
+  ]);
+}
+
 export function StoryDrawer({
   workspaceId,
   story,
@@ -99,9 +111,25 @@ export function StoryDrawer({
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   /** null while closed, "" while loading. */
   const [markdownView, setMarkdownView] = useState<string | null>(null);
+  /**
+   * The version of the story the form was filled from, and the fields it had then. It follows the board only while the
+   * change was on fields this form does not hold (a move, an assignee): if someone else edited a field the form
+   * holds, the version stays, so saving answers 409 instead of silently overwriting their change.
+   */
+  const [loaded, setLoaded] = useState({ version: story.version, fields: formFieldsOf(story) });
+  /** The story as someone else saved it while this form was open, offered by "load the latest". */
+  const [newer, setNewer] = useState<Story | null>(null);
   const [subtaskChanges, setSubtaskChanges] = useState(0);
   const [evidenceChanges, setEvidenceChanges] = useState(0);
   const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
+
+  useEffect(() => {
+    setLoaded((current) =>
+      story.version !== undefined && story.version !== current.version && formFieldsOf(story) === current.fields
+        ? { ...current, version: story.version }
+        : current,
+    );
+  }, [story]);
 
   const repository = repositories.find((candidate) => candidate.id === story.repositoryId);
   const plannable = useMemo(
@@ -140,6 +168,7 @@ export function StoryDrawer({
       storyPoints: points === "" ? null : Number(points),
       labels: parseLabels(labels),
       acceptanceCriteria: criteria,
+      version: loaded.version ?? 0,
     });
 
     setSaving(false);
@@ -148,12 +177,36 @@ export function StoryDrawer({
       onChange({ ...result.data, subtasks: result.data.subtasks ?? story.subtasks });
       setTitle(result.data.title);
       setCriteria(result.data.acceptanceCriteria);
+      setLoaded({ version: result.data.version, fields: formFieldsOf(result.data) });
+      setNewer(null);
       toast({ tone: "success", title: t("story.saved") });
+      return;
+    }
+
+    if (result.status === 409 && result.reason === "STORY_VERSION_CONFLICT") {
+      // nothing typed is touched: the fields keep what the person wrote until they choose to load the latest
+      setNewer(result.conflict?.current ?? null);
+      setError(t("story.changedByOthers"));
       return;
     }
 
     setFields(result.fields);
     setError(Object.keys(result.fields).length === 0 ? errorMessage(t, result.code, result.reason) : undefined);
+  }
+
+  /** Replaces the form with the story as it is now; what was typed is lost only because the person asked for it. */
+  function loadLatest() {
+    if (!newer) return;
+    setTitle(newer.title);
+    setDescription(newer.description ?? "");
+    setPriority(newer.priority);
+    setPoints(newer.storyPoints === null ? "" : String(newer.storyPoints));
+    setLabels(newer.labels.join(", "));
+    setCriteria(newer.acceptanceCriteria);
+    setLoaded({ version: newer.version, fields: formFieldsOf(newer) });
+    onChange({ ...newer, subtasks: newer.subtasks ?? story.subtasks });
+    setNewer(null);
+    setError(undefined);
   }
 
   async function remove() {
@@ -317,7 +370,19 @@ export function StoryDrawer({
         <form className={styles.layout} onSubmit={save} onKeyDown={onFormKeyDown}>
           <div className={styles.main}>
             <AlsoViewing storyKey={story.key} />
-            {error ? <Alert>{error}</Alert> : null}
+            {error ? (
+              <Alert>
+                {error}
+                {newer ? (
+                  <>
+                    {" "}
+                    <Button type="button" appearance="subtle" size="sm" onClick={loadLatest}>
+                      {t("story.loadLatest")}
+                    </Button>
+                  </>
+                ) : null}
+              </Alert>
+            ) : null}
             {canEdit ? null : <p className={styles.hint}>{t("story.readOnly")}</p>}
 
             {/* A disabled fieldset turns every field below read-only at once, and says so to assistive technology. */}

@@ -31,7 +31,8 @@ public record StoryResponse(
         List<PullRequestResponse> pullRequests,
         @Schema(description = "Present on the board; null when not computed for this response") SubtaskProgressResponse subtasks,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        @Schema(description = "Changes with every write to the story; send it back when editing, so a change by someone else is detected") Long version
 ) {
 
     public static StoryResponse from(UserStory story) {
@@ -56,7 +57,8 @@ public record StoryResponse(
                 story.getPullRequests().stream().map(PullRequestResponse::from).toList(),
                 progress == null ? null : new SubtaskProgressResponse(progress.total(), progress.done()),
                 story.getCreatedAt(),
-                story.getUpdatedAt()
+                story.getUpdatedAt(),
+                story.getVersion()
         );
     }
 

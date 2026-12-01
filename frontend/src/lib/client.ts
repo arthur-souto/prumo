@@ -1,3 +1,4 @@
+import type { Story } from "./board-types";
 import { originHeaders } from "./realtime/origin";
 
 export type ApiResult<T> = {
@@ -7,6 +8,14 @@ export type ApiResult<T> = {
   code: string;
   reason?: string;
   fields: Record<string, string>;
+  /** On a 409 STORY_VERSION_CONFLICT: the story as it is now, and the fields that cannot be merged. */
+  conflict?: StoryConflict;
+};
+
+export type StoryConflict = {
+  currentVersion?: number;
+  current: Story;
+  conflicts: { field: string; base: unknown; current: unknown; mine: unknown }[];
 };
 
 /**
@@ -57,5 +66,6 @@ async function result<T>(response: Response | null): Promise<ApiResult<T>> {
     code: response ? (data?.code ?? "generic") : "unavailable",
     reason: data?.reason,
     fields: data?.fields ?? {},
+    conflict: response?.status === 409 && data?.conflict?.current ? (data.conflict as StoryConflict) : undefined,
   };
 }

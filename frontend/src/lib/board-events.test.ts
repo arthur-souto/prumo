@@ -124,6 +124,16 @@ describe("upsertStory", () => {
     });
   });
 
+  it("compares the story's own version when both have one, and updatedAt otherwise", () => {
+    const current = { ...a, version: 5, updatedAt: "2030-01-01T00:00:00Z" };
+    const start = state(current);
+
+    // a lower version loses even with a later updatedAt (clocks of two instances differ)
+    expect(upsertStory(start, { ...current, version: 4, title: "Old", updatedAt: "2031-01-01T00:00:00Z" })).toBe(start);
+    expect(upsertStory(start, { ...current, version: 6, title: "New", updatedAt: "2029-01-01T00:00:00Z" }).stories[a.id].title).toBe("New");
+    expect(upsertStory(start, { ...current, version: undefined, updatedAt: "2029-01-01T00:00:00Z" })).toBe(start);
+  });
+
   it("moves a card whose column changed to the end of its new column", () => {
     const next = upsertStory(state(a, b, c), { ...a, columnId: "done", updatedAt: "2030-01-01T00:00:00Z" });
 

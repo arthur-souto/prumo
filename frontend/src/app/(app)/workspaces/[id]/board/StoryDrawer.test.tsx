@@ -33,10 +33,10 @@ function render(
     onDeleted: vi.fn(),
     onClose: vi.fn(),
   };
-  const view = renderWithProviders(
+  const element = (shown: Story) => (
     <StoryDrawer
       workspaceId="w1"
-      story={current}
+      story={shown}
       columns={COLUMNS}
       members={[ana]}
       sprints={[active, closed]}
@@ -44,11 +44,11 @@ function render(
       hasGithubToken={false}
       {...handlers}
       {...props}
-    />,
-    { permissions },
+    />
   );
+  const view = renderWithProviders(element(current), { permissions });
 
-  return { ...view, ...handlers, current };
+  return { ...view, ...handlers, current, element };
 }
 
 const titleField = () => screen.getByRole("textbox", { name: "Title" });
@@ -80,8 +80,58 @@ describe("StoryDrawer", () => {
       storyPoints: 5,
       labels: ["api", "auth"],
       acceptanceCriteria: [{ id: null, text: "Email arrives", done: false }],
+      version: 0,
     });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ title: "Reset the password" }));
+  });
+
+  it("sends the version it was opened at, and a 409 keeps everything typed until the person loads the latest", async () => {
+    const theirs = story({ key: "PRU-1", title: "Theirs", description: "their text", version: 5, labels: ["api"], storyPoints: 3 });
+    const fetch = mockFetch([
+      ...sections,
+      {
+        method: "PUT",
+        path: STORY,
+        status: 409,
+        body: { code: "conflict", reason: "STORY_VERSION_CONFLICT", fields: {}, conflict: { currentVersion: 5, current: theirs, conflicts: [] } },
+      },
+    ]);
+    const { user, onChange } = render({ version: 3, description: "original" });
+
+    await user.clear(titleField());
+    await user.type(titleField(), "My title");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText(/Someone saved this story while you were editing/)).toBeInTheDocument();
+    expect(requests(fetch, "PUT")[0].body.version).toBe(3);
+    expect(titleField()).toHaveValue("My title");
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Load the latest version" }));
+
+    expect(titleField()).toHaveValue("Theirs");
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ version: 5 }));
+    expect(screen.queryByText(/Someone saved this story/)).not.toBeInTheDocument();
+  });
+
+  it("follows the board's version only when the change was on fields the form does not hold", async () => {
+    const fetch = mockFetch([...sections, { method: "PUT", path: STORY, body: story({ key: "PRU-1", version: 9 }) }]);
+    const first = story({ key: "PRU-1", title: "Reset password", priority: "MEDIUM", labels: ["api"], storyPoints: 3, version: 3 });
+    const { user, rerender, element } = render({ version: 3 });
+    const again = (next: Story) => rerender(element(next));
+
+    again({ ...first, version: 4, columnId: "doing" });
+    await user.clear(titleField());
+    await user.type(titleField(), "Mine");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(1));
+    expect(requests(fetch, "PUT")[0].body.version).toBe(4);
+
+    again({ ...first, title: "Theirs", version: 10 });
+    await user.type(titleField(), "!");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(2));
+    expect(requests(fetch, "PUT")[1].body.version).toBe(9);
   });
 
   it("clearing the points sends null, not zero", async () => {

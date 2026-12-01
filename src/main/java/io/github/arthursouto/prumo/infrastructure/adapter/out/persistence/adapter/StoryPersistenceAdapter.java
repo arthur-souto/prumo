@@ -3,6 +3,7 @@ package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapt
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.query.StorySearchCriteria;
 import io.github.arthursouto.prumo.application.port.out.result.PageResult;
+import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.story.PullRequest;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.PullRequestEntity;
@@ -15,6 +16,7 @@ import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.St
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStoryJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStorySearchRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.mapper.StoryMapper;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,12 +59,21 @@ public class StoryPersistenceAdapter implements StoryRepositoryPort {
         return saveAll(List.of(story)).get(0);
     }
 
+    /**
+     * Saves the stories. A story read earlier is saved only if its row still has the version it was read with; if a
+     * colleague wrote it in between, nothing is written (the version check fails before the labels and checklist items
+     * are touched) and a {@link StoryChangedException} is thrown.
+     */
     @Override
     @Transactional
     public List<UserStory> saveAll(List<UserStory> stories) {
-        List<UserStoryEntity> saved = storyRepository.saveAllAndFlush(
-                stories.stream().map(StoryMapper::toEntity).toList()
-        );
+        List<UserStoryEntity> saved;
+
+        try {
+            saved = storyRepository.saveAllAndFlush(stories.stream().map(StoryMapper::toEntity).toList());
+        } catch (ObjectOptimisticLockingFailureException stale) {
+            throw new StoryChangedException();
+        }
 
         for (UserStory story : stories) {
             labelRepository.deleteByStoryId(story.getId());

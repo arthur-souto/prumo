@@ -1,5 +1,9 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.application.exceptions.StoryVersionConflictException;
+import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
+import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.application.port.in.command.ChecklistInput;
@@ -213,6 +217,78 @@ class StoryServicesTest {
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    private UpdateStoryService updateService(TestEvents events) {
+        return new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class),
+                events.using(storyRepository, mock(SubtaskRepositoryPort.class)));
+    }
+
+    private UserStory storedAt(long version) {
+        UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(version);
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
+        return story;
+    }
+
+    private UpdateStoryCommand editingFrom(Long version, String title) {
+        return new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, StoryPriority.MEDIUM, null, List.of(), List.of(), version);
+    }
+
+    @Test
+    void anEditFromTheCurrentVersionIsAppliedAndPublishedWithTheNewVersion() {
+        asMember();
+        UserStory story = storedAt(4);
+        when(storyRepository.save(story)).thenAnswer(call -> story.withVersion(5L));
+        TestEvents events = new TestEvents();
+
+        updateService(events).execute(editingFrom(4L, "Renamed"));
+
+        assertThat(story.getTitle()).isEqualTo("Renamed");
+        assertThat(events.all()).extracting(event -> ((BoardPayloads.StoryChanged) event.payload()).version()).containsExactly(5L);
+    }
+
+    @Test
+    void anEditFromAnOutdatedVersionWritesNothingAndAnswersWithTheStoryAsItIsNow() {
+        asMember();
+        UserStory story = storedAt(5);
+        TestEvents events = new TestEvents();
+
+        assertThatThrownBy(() -> updateService(events).execute(editingFrom(4L, "Mine")))
+                .isInstanceOfSatisfying(StoryVersionConflictException.class, conflict -> {
+                    assertThat(conflict.getCurrent()).isSameAs(story);
+                    assertThat(conflict.getConflicts()).isEmpty();
+                });
+
+        assertThat(story.getTitle()).isNotEqualTo("Mine");
+        verify(storyRepository, never()).save(any(UserStory.class));
+        verify(activityRepository, never()).save(any());
+        assertThat(events.all()).isEmpty();
+    }
+
+    @Test
+    void losingTheRaceAtSavingReadsTheStoryAgainAndEndsInAConflictWithTheLatestState() {
+        asMember();
+        UserStory first = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(4L);
+        UserStory second = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a").withVersion(5L);
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(first), Optional.of(second));
+        when(storyRepository.save(first)).thenThrow(new StoryChangedException());
+        TestEvents events = new TestEvents();
+
+        assertThatThrownBy(() -> updateService(events).execute(editingFrom(4L, "Mine")))
+                .isInstanceOfSatisfying(StoryVersionConflictException.class, conflict -> assertThat(conflict.getCurrent()).isSameAs(second));
+
+        verify(storyRepository, never()).save(second);
+        assertThat(events.all()).isEmpty();
+        verify(activityRepository, never()).save(any());
+    }
+
+    @Test
+    void aStrangerCannotEditEvenWithTheRightVersion() {
+        asMember();
+        UpdateStoryCommand stranger = new UpdateStoryCommand(UUID.randomUUID(), workspace.getId(), "PRU-1", "X", null, null, null, List.of(), List.of(), 1L);
+
+        assertThatThrownBy(() -> updateService(new TestEvents()).execute(stranger)).isInstanceOf(ResourceNotFoundException.class);
+        verify(storyRepository, never()).save(any(UserStory.class));
+    }
+
     @Test
     void updateKeepsKnownChecklistIdsAndDropsMissingItems() {
         asMember();
@@ -232,7 +308,8 @@ class StoryServicesTest {
                 StoryPriority.URGENT,
                 8,
                 List.of("x"),
-                List.of(new ChecklistInput(kept.id(), "keep edited", true), new ChecklistInput(UUID.randomUUID(), "new", false))
+                List.of(new ChecklistInput(kept.id(), "keep edited", true), new ChecklistInput(UUID.randomUUID(), "new", false)),
+                null
         ));
 
         assertThat(story.getTitle()).isEqualTo("New title");
@@ -297,7 +374,7 @@ class StoryServicesTest {
     }
 
     private UpdateStoryCommand editing(String title, StoryPriority priority) {
-        return new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, priority, null, List.of(), List.of());
+        return new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, priority, null, List.of(), List.of(), null);
     }
 
     @Test
@@ -325,7 +402,7 @@ class StoryServicesTest {
         when(storyRepository.save(story)).thenReturn(story);
 
         new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(
-                new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, StoryPriority.LOW, after, List.of(), List.of()));
+                new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, StoryPriority.LOW, after, List.of(), List.of(), null));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
         verify(activityRepository, org.mockito.Mockito.atLeast(0)).save(saved.capture());

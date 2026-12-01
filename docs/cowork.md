@@ -141,9 +141,54 @@ O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.
 
 - **Posição.** A aba guarda a época e a última versão aplicada, a partir do `sync` do quadro. A versão seguinte é aplicada; uma versão já vista é descartada; um buraco, ou outra época, recarrega o quadro, que traz a nova posição. Eventos que chegam durante a recarga esperam e depois passam pela mesma regra.
 - **Reconexão.** A cada (re)conexão o `RealtimeProvider` pergunta ao quadro onde ele está (`useResumeFrom`) e manda essa posição. Os eventos reenviados passam pela mesma regra de ordem. Com `resync`, ou se o quadro está sem posição (a última recarga falhou), a aba recarrega o quadro. Durante uma recarga, a conexão abre sem posição; a recarga traz a nova.
-- **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se o `updatedAt` dela não for mais antigo.
+- **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se ela não for mais antiga: pela `version` da própria história quando as duas têm uma, senão pelo `updatedAt`.
 - **Aba escondida.** Continua aplicando os eventos. Se ficar escondida por `HIDDEN_RELOAD_AFTER_MS` (60 s, em `useLiveBoard.ts`) ou mais, lê o quadro inteiro uma vez ao voltar a ser exibida, porque o navegador pode ter atrasado ou congelado a conexão. Ausências menores não recarregam.
 - **Sem canal, nada muda.** Se o canal não abrir, o quadro funciona como antes, sem dados ao vivo.
+
+## Edição simultânea
+
+Duas pessoas podem abrir a mesma história e salvar. Sem proteção, quem salva por último apaga a edição da outra sem aviso. Esta seção descreve o que o servidor faz para impedir isso (PRU-60; esta parte, a base, é o PRU-61).
+
+**O que protege:** a edição de uma história (`PUT /stories/{key}`). Quem salva a partir de uma cópia desatualizada recebe 409 e **nada é gravado**.
+
+**O que não protege:** mover, atribuir, planejar, o checklist e a vinculação de repositório mudam a história, mas não pedem a versão. Eles nunca são recusados por causa da versão que a tela tinha, mas cada um deles **muda a versão** (veja abaixo). Também não há mesclagem dentro de um texto: a descrição é comparada inteira.
+
+### A versão da história
+
+- Cada história tem o seu próprio contador `version` (coluna `user_stories.version`, migration V26), que começa em 0. **Não** é a versão do quadro ao vivo, que conta eventos do workspace e zera a cada época.
+- Ele cresce em **toda gravação da linha da história**: uma edição, um movimento, uma atribuição, a vinculação de um repositório, o encerramento de um sprint que tira a história dele, a remoção de um membro que deixa a história sem responsável. Uma gravação que não muda nada também conta.
+- Consequência: uma pessoa que editou o título e, nesse meio tempo, alguém moveu o card recebe 409 ao salvar, mesmo sem ter mexido no mesmo campo. A resposta traz a história como está; na PRU-62 esse caso passa a ser mesclado sozinho.
+- No servidor, o controle é o `@Version` do JPA em `UserStoryEntity`. O `UpdateStoryService` compara a versão enviada antes de gravar (resposta rápida) e o banco confirma na gravação (quem perde a corrida recebe `StoryChangedException`, que o adaptador de persistência traduz do erro do JPA). Uma versão antiga falha antes de qualquer linha de rótulos ou checklist ser tocada.
+- `StoryResponse` e o evento `story.updated` (e `story.moved`) trazem `version`. O quadro usa esse número, e não o `updatedAt`, para saber qual cópia é mais nova.
+
+### Quem pode receber 409 por causa da versão
+
+| Quem grava | O que acontece quando perde a corrida |
+|---|---|
+| Edição da história (`UpdateStoryService`) | Relê e compara de novo, até 3 vezes; se ainda estiver desatualizada, responde 409 `STORY_VERSION_CONFLICT`. |
+| Mover pelo quadro, atribuir, planejar, checklist, vincular repositório, encerrar sprint, excluir coluna | Respondem 409 `STORY_CHANGED` e a tela tenta de novo. Não repetem sozinhos. |
+| Automação (subtarefa concluída, pull request, `SubtaskWorkflow.moveStory`) | Relê a história e move de novo, até 3 vezes. |
+| Sincronização agendada com o GitHub | Trata cada história separadamente; o que falhar é refeito no próximo ciclo. |
+
+### A resposta 409
+
+`application/problem+json` com o código `STORY_VERSION_CONFLICT`:
+
+```json
+{
+  "status": 409,
+  "code": "STORY_VERSION_CONFLICT",
+  "currentVersion": 4,
+  "current": { "key": "PRU-1", "title": "…", "version": 4 },
+  "conflicts": []
+}
+```
+
+`current` é a história como está agora, no mesmo formato da resposta de `GET`. `conflicts` fica vazio nesta etapa; a mesclagem por campo (PRU-62) passa a preenchê-lo.
+
+### No front
+
+O formulário da história guarda a versão de que partiu. Ela acompanha o quadro só quando a mudança foi em campos que o formulário não tem (um movimento, uma atribuição); se outra pessoa editou um campo do formulário, a versão fica, e salvar responde 409. Ao receber 409, o que foi digitado **não é tocado**: aparece um aviso com o botão "Carregar a última versão", que troca o formulário pela história atual.
 
 ## Arquitetura
 

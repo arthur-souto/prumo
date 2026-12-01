@@ -2,6 +2,7 @@ package io.github.arthursouto.prumo.application.usecase;
 
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
+import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.board.Board;
 import io.github.arthursouto.prumo.domain.model.board.BoardColumn;
@@ -16,6 +17,8 @@ import java.util.UUID;
 
 /** Status changes of a subtask and what they cause on the story, shared by the API and the pull request sync. */
 public class SubtaskWorkflow {
+
+    private static final int MOVE_ATTEMPTS = 3;
 
     private final SubtaskRepositoryPort subtaskRepository;
     private final StoryRepositoryPort storyRepository;
@@ -51,8 +54,31 @@ public class SubtaskWorkflow {
         return saved;
     }
 
-    /** Puts the story at the bottom of the column of that kind; the move goes into {@code events}. */
+    /**
+     * Puts the story at the bottom of the column of that kind; the move goes into {@code events}. Nobody is waiting
+     * for this move to answer (it follows a subtask or a pull request), so if the story was changed by someone else
+     * since it was read, it is read again and moved from there, a few times, instead of failing.
+     */
     public void moveStory(Board board, UserStory story, ColumnKind target, Actor actor, WorkspaceEvents.Batch events) {
+        UserStory current = story;
+
+        for (int attempt = 1; ; attempt++) {
+            try {
+                moveOnce(board, current, target, actor, events);
+                return;
+            } catch (StoryChangedException changed) {
+                if (attempt == MOVE_ATTEMPTS) {
+                    throw changed;
+                }
+                current = storyRepository.findById(story.getId()).orElse(null);
+                if (current == null) {
+                    return;
+                }
+            }
+        }
+    }
+
+    private void moveOnce(Board board, UserStory story, ColumnKind target, Actor actor, WorkspaceEvents.Batch events) {
         board.ofKind(target)
                 .filter(column -> !column.getId().equals(story.getColumnId()))
                 .ifPresent(column -> {

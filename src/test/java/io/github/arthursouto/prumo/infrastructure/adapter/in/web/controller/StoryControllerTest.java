@@ -9,6 +9,7 @@ import io.github.arthursouto.prumo.application.port.in.ListStoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.SetChecklistItemDoneUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateStoryUseCase;
+import io.github.arthursouto.prumo.application.exceptions.StoryVersionConflictException;
 import io.github.arthursouto.prumo.application.port.in.command.ChecklistInput;
 import io.github.arthursouto.prumo.application.port.in.command.CreateStoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateStoryRepositoryCommand;
@@ -54,6 +55,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -272,7 +274,7 @@ class StoryControllerTest {
                         .principal(principal())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"New","priority":"LOW","acceptanceCriteria":[{"id":"%s","text":"a","done":true}]}
+                                {"title":"New","priority":"LOW","version":7,"acceptanceCriteria":[{"id":"%s","text":"a","done":true}]}
                                 """.formatted(itemId)))
                 .andExpect(status().isOk());
 
@@ -281,6 +283,34 @@ class StoryControllerTest {
         verify(updateStory).execute(command.capture());
         assertThat(command.getValue().key()).isEqualTo("PRU-12");
         assertThat(command.getValue().acceptanceCriteria()).containsExactly(new ChecklistInput(itemId, "a", true));
+        assertThat(command.getValue().version()).isEqualTo(7L);
+    }
+
+    @Test
+    void updateWithoutTheVersionItStartedFromIsRefused() throws Exception {
+        mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\",\"version\":-1}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(updateStory);
+    }
+
+    @Test
+    void anEditFromAnOutdatedVersionAnswers409WithTheStoryAsItIsNow() throws Exception {
+        when(updateStory.execute(any())).thenThrow(new StoryVersionConflictException(story, List.of()));
+
+        mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Mine\",\"version\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("STORY_VERSION_CONFLICT"))
+                .andExpect(jsonPath("$.current.key").value(story.getKey()))
+                .andExpect(jsonPath("$.current.title").value(story.getTitle()))
+                .andExpect(jsonPath("$.conflicts").isEmpty())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("@"))));
     }
 
     @Test

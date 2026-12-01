@@ -19,7 +19,7 @@ export type BoardEvent<P = unknown> = {
   payload: P;
 };
 
-export type StoryChanged = { storyId: string; key: string; changed: string[] };
+export type StoryChanged = { storyId: string; key: string; changed: string[]; version?: number };
 export type StoryMoved = {
   storyId: string;
   key: string;
@@ -28,6 +28,7 @@ export type StoryMoved = {
   /** The story right above it after the move; null means the top of the column. */
   afterStoryId: string | null;
   columnSource: ChangeSource;
+  version?: number;
 };
 export type StoryDeleted = { storyId: string; key: string };
 export type SubtaskChanged = {
@@ -120,7 +121,10 @@ export function moveStory(state: BoardState, event: StoryMoved): BoardState {
   layout[event.columnId] = [...target.slice(0, index), event.storyId, ...target.slice(index)];
 
   return {
-    stories: { ...state.stories, [story.id]: { ...story, columnId: event.columnId, columnSource: event.columnSource } },
+    stories: {
+      ...state.stories,
+      [story.id]: { ...story, columnId: event.columnId, columnSource: event.columnSource, version: event.version ?? story.version },
+    },
     layout,
   };
 }
@@ -135,12 +139,13 @@ export function removeStory(state: BoardState, storyId: string): BoardState {
 
 /**
  * A story fetched after `story.created` or `story.updated`. It replaces the one on the board unless that one is newer
- * (a slower fetch must not undo a later change). A new card goes to the end of its column; a card already in its
+ * (a slower fetch must not undo a later change): newer by the story's own `version` when both have one, otherwise by
+ * `updatedAt`. A new card goes to the end of its column; a card already in its
  * column stays where it is; one that the fetched story places in another column moves to the end of that column.
  */
 export function upsertStory(state: BoardState, story: Story): BoardState {
   const current = state.stories[story.id];
-  if (current && Date.parse(current.updatedAt) > Date.parse(story.updatedAt)) return state;
+  if (current && isNewer(current, story)) return state;
 
   const merged = { ...story, subtasks: story.subtasks ?? current?.subtasks };
   const column = columnOf(state.layout, story.id);
@@ -151,6 +156,11 @@ export function upsertStory(state: BoardState, story: Story): BoardState {
   const layout = without(state.layout, story.id);
   layout[story.columnId] = [...(layout[story.columnId] ?? []), story.id];
   return { stories: { ...state.stories, [story.id]: merged }, layout };
+}
+
+function isNewer(current: Story, other: Story) {
+  if (typeof current.version === "number" && typeof other.version === "number") return current.version > other.version;
+  return Date.parse(current.updatedAt) > Date.parse(other.updatedAt);
 }
 
 export function setProgress(state: BoardState, storyId: string, progress: SubtaskProgress): BoardState {

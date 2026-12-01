@@ -489,6 +489,8 @@ export const pt: Messages = {
     status: "Status",
     details: "Detalhes",
     unsaved: "Alterações não salvas",
+    changedByOthers: "Alguém salvou esta história enquanto você editava. O que você digitou foi mantido e nada foi sobrescrito.",
+    loadLatest: "Carregar a última versão",
     discardTitle: "Descartar as alterações?",
     discardLead: "Há edições que não foram salvas. Se fechar agora, elas serão perdidas.",
     discard: "Descartar",
