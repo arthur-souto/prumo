@@ -666,6 +666,10 @@ export const en = {
     choose: "Choose a repository",
     connect: "Connect",
     disconnect: "Disconnect",
+    disconnectLabel: "Disconnect {repository}",
+    disconnectTitle: "Disconnect {repository}?",
+    disconnectLead:
+      "The pull requests of this repository are unlinked from every story and subtask, and stories stop pointing to it. Nothing changes on GitHub. If it only stopped syncing, use your token instead.",
     lastSynced: "Last sync {time}",
     neverSynced: "Not synced yet",
     syncFailed: "Last sync failed: {reason}",

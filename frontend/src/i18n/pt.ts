@@ -668,6 +668,10 @@ export const pt: Messages = {
     choose: "Escolha um repositório",
     connect: "Conectar",
     disconnect: "Desconectar",
+    disconnectLabel: "Desconectar {repository}",
+    disconnectTitle: "Desconectar {repository}?",
+    disconnectLead:
+      "Os pull requests deste repositório deixam de estar ligados às histórias e subtarefas, e as histórias deixam de apontar para ele. Nada muda no GitHub. Se ele só parou de sincronizar, use o seu token.",
     lastSynced: "Última sincronização {time}",
     neverSynced: "Ainda não sincronizado",
     syncFailed: "A última sincronização falhou: {reason}",

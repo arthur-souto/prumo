@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { repository } from "@/test/fixtures";
@@ -66,5 +66,30 @@ describe("GithubSettings", () => {
 
     render([repository({ connectedBy: "bob", lastSyncError: "MISSING_TOKEN" })]);
     expect(within(screen.getByRole("listitem")).getByRole("button", { name: "Sync arthur/prumo with my token" })).toBeInTheDocument();
+  });
+
+  it("asks before disconnecting, saying the pull request links go away", async () => {
+    const path = "/api/workspaces/w1/repositories/repo-1";
+    const fetch = mockFetch([{ method: "DELETE", path, status: 204 }]);
+    const { user } = render([repository({ connectedBy: "u1" })]);
+
+    await user.click(screen.getByRole("button", { name: "Disconnect arthur/prumo" }));
+    const dialog = screen.getByRole("dialog", { name: "Disconnect arthur/prumo?" });
+    expect(dialog).toHaveTextContent("unlinked from every story and subtask");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(requests(fetch, "DELETE")).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Disconnect arthur/prumo" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Disconnect" }));
+
+    await waitFor(() => expect(requests(fetch, "DELETE", path)).toHaveLength(1));
+    expect(router.refresh).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("offers the switch for a repository whose connector's account was deleted", () => {
+    render([repository({ connectedBy: null, lastSyncError: "CONNECTOR_LEFT" })]);
+
+    expect(takeOver()).toBeInTheDocument();
   });
 });

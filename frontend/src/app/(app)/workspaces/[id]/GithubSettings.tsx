@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Select } from "@/components/ui/Select";
 import { errorMessage, githubReason, useT } from "@/i18n/client";
 import type { GithubConnection, Repository } from "@/lib/board-types";
@@ -37,6 +38,7 @@ export function GithubSettings({ workspaceId, userId, canEdit, connection, repos
   const [busy, setBusy] = useState(false);
   const [accessible, setAccessible] = useState<Repository[]>([]);
   const [chosen, setChosen] = useState("");
+  const [disconnecting, setDisconnecting] = useState<Repository>();
 
   async function run(action: () => Promise<{ ok: boolean; code: string; reason?: string }>) {
     setBusy(true);
@@ -67,6 +69,14 @@ export function GithubSettings({ workspaceId, userId, canEdit, connection, repos
     const connected = new Set(repositories.map((repository) => repository.fullName.toLowerCase()));
     setAccessible(result.data.filter((repository) => !connected.has(repository.fullName.toLowerCase())));
     setChosen("");
+  }
+
+  async function disconnect() {
+    if (!disconnecting?.id) return;
+
+    const target = disconnecting;
+    await run(() => sendJson(`/api/workspaces/${workspaceId}/repositories/${target.id}`, "DELETE"));
+    setDisconnecting(undefined);
   }
 
   async function connect() {
@@ -131,9 +141,8 @@ export function GithubSettings({ workspaceId, userId, canEdit, connection, repos
                   <Button
                     appearance="subtle"
                     disabled={busy}
-                    onClick={() =>
-                      run(() => sendJson(`/api/workspaces/${workspaceId}/repositories/${repository.id}`, "DELETE"))
-                    }
+                    aria-label={t("githubSettings.disconnectLabel", { repository: repository.fullName })}
+                    onClick={() => setDisconnecting(repository)}
                   >
                     {t("githubSettings.disconnect")}
                   </Button>
@@ -169,6 +178,16 @@ export function GithubSettings({ workspaceId, userId, canEdit, connection, repos
           )
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={disconnecting !== undefined}
+        title={t("githubSettings.disconnectTitle", { repository: disconnecting?.fullName ?? "" })}
+        description={t("githubSettings.disconnectLead")}
+        confirmLabel={t("githubSettings.disconnect")}
+        busy={busy}
+        onConfirm={() => void disconnect()}
+        onCancel={() => setDisconnecting(undefined)}
+      />
     </section>
   );
 }
