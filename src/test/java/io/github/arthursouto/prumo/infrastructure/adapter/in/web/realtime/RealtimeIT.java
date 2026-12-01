@@ -29,9 +29,15 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -93,6 +99,9 @@ class RealtimeIT {
     private final List<Connection> connections = new ArrayList<>();
 
     private record Account(UUID id, String token) {
+    }
+
+    private record Person(Account account, UUID tab, List<JsonNode> stories) {
     }
 
     /** An open stream: its lines arrive in {@code lines}, and {@link #CLOSED} once the server ends it. */
@@ -388,6 +397,152 @@ class RealtimeIT {
         assertThat(resync.get("payload").get("version").asLong()).isEqualTo(version + 2);
 
         assertThat(connect(owner, workspaceId, UUID.randomUUID(), "&epoch=x&since=1").status()).isEqualTo(400);
+    }
+
+    @Test
+    void twoClientsMovingAtOnceSeeTheSameOrderedVersionsAndEndWithTheDatabasesOrder() throws Exception {
+        Account ana = account("Ana");
+        Account bia = account("Bia");
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, bia, "MEMBER");
+        UUID anaTab = UUID.randomUUID();
+        UUID biaTab = UUID.randomUUID();
+        JsonNode start = board(ana, workspaceId);
+        UUID firstColumn = UUID.fromString(start.get("columns").get(0).get("id").asString());
+        UUID secondColumn = UUID.fromString(start.get("columns").get(1).get("id").asString());
+
+        List<JsonNode> anas = new ArrayList<>();
+        List<JsonNode> bias = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            anas.add(createStory(ana, workspaceId, anaTab, "Ana " + i));
+            bias.add(createStory(bia, workspaceId, biaTab, "Bia " + i));
+        }
+        Connection anaStream = connect(ana, workspaceId, anaTab);
+        Connection biaStream = connect(bia, workspaceId, biaTab);
+        anaStream.next(json, "workspace.sync", Duration.ofSeconds(5));
+        biaStream.next(json, "workspace.sync", Duration.ofSeconds(5));
+        long before = board(ana, workspaceId).get("sync").get("version").asLong();
+
+        // each person moves their own stories, back and forth between the columns, at the same time
+        // the token lives only a few seconds in this test, so the whole run has to be short
+        int rounds = 3;
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService people = Executors.newFixedThreadPool(2);
+        List<Future<?>> done = new ArrayList<>();
+        for (Person who : List.of(new Person(ana, anaTab, anas), new Person(bia, biaTab, bias))) {
+            done.add(people.submit(() -> {
+                go.await();
+                for (int round = 0; round < rounds; round++) {
+                    for (JsonNode story : who.stories()) {
+                        move(who.account(), workspaceId, who.tab(), story.get("key").asString(), round % 2 == 0 ? secondColumn : firstColumn);
+                    }
+                }
+                return null;
+            }));
+        }
+        go.countDown();
+        for (Future<?> future : done) {
+            future.get(60, TimeUnit.SECONDS);
+        }
+        people.shutdown();
+
+        int expected = 2 * 3 * rounds;
+        List<JsonNode> seenByAna = moves(anaStream, expected);
+        List<JsonNode> seenByBia = moves(biaStream, expected);
+
+        // the same events, in the same order, one version after the other
+        assertThat(seenByAna).hasSize(expected);
+        assertThat(seenByBia).isEqualTo(seenByAna);
+        for (int index = 0; index < expected; index++) {
+            assertThat(seenByAna.get(index).get("version").asLong()).isEqualTo(before + index + 1);
+        }
+
+        // each event says which tab made it
+        List<String> anaKeys = anas.stream().map(story -> story.get("key").asString()).toList();
+        for (JsonNode event : seenByAna) {
+            boolean hers = anaKeys.contains(event.get("payload").get("key").asString());
+            assertThat(event.get("origin").asString()).isEqualTo((hers ? anaTab : biaTab).toString());
+            assertThat(event.get("actor").get("userId").asString()).isEqualTo((hers ? ana : bia).id().toString());
+        }
+
+        // applying the events the way the board does ends where the database is
+        JsonNode end = board(ana, workspaceId);
+        Map<UUID, List<String>> byColumn = new HashMap<>();
+        for (JsonNode story : start.get("stories")) {
+            byColumn.computeIfAbsent(UUID.fromString(story.get("columnId").asString()), id -> new ArrayList<>()).add(story.get("id").asString());
+        }
+        for (JsonNode story : Stream.concat(anas.stream(), bias.stream()).toList()) {
+            byColumn.computeIfAbsent(UUID.fromString(story.get("columnId").asString()), id -> new ArrayList<>()).add(story.get("id").asString());
+        }
+        for (JsonNode event : seenByAna) {
+            JsonNode moved = event.get("payload");
+            String id = moved.get("storyId").asString();
+            byColumn.values().forEach(column -> column.remove(id));
+            List<String> target = byColumn.computeIfAbsent(UUID.fromString(moved.get("columnId").asString()), column -> new ArrayList<>());
+            int above = moved.get("afterStoryId").isNull() ? -1 : target.indexOf(moved.get("afterStoryId").asString());
+            target.add(moved.get("afterStoryId").isNull() ? 0 : above < 0 ? target.size() : above + 1, id);
+        }
+        Map<UUID, List<String>> inDatabase = new HashMap<>();
+        for (JsonNode story : end.get("stories")) {
+            inDatabase.computeIfAbsent(UUID.fromString(story.get("columnId").asString()), id -> new ArrayList<>()).add(story.get("id").asString());
+        }
+        byColumn.values().removeIf(List::isEmpty);
+        assertThat(byColumn).isEqualTo(inDatabase);
+        assertThat(end.get("sync").get("version").asLong()).isEqualTo(before + expected);
+    }
+
+    @Test
+    void aRemovedMemberGetsNoMoreEventsAndCannotReconnect() throws Exception {
+        Account owner = account("Owner");
+        Account member = account("Member");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, member, "MEMBER");
+        Connection stream = connect(member, workspaceId, UUID.randomUUID());
+        stream.next(json, "workspace.sync", Duration.ofSeconds(5));
+        long version = board(owner, workspaceId).get("sync").get("version").asLong();
+
+        HttpResponse<Void> removed = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId
+                        + "/members/" + member.id()))
+                .header("Authorization", "Bearer " + owner.token()).DELETE().build(), HttpResponse.BodyHandlers.discarding());
+        assertThat(removed.statusCode()).isEqualTo(204);
+        assertThat(stream.closesWithin(Duration.ofSeconds(3))).isTrue();
+        createStory(owner, workspaceId, UUID.randomUUID(), "After they left");
+
+        // nothing about the story reached the stream that closed, and a new one is refused even with a position
+        assertThat(stream.lines().stream().filter(line -> line.contains("After they left") || line.contains("story.created"))).isEmpty();
+        assertThat(connect(member, workspaceId, UUID.randomUUID(), "&epoch=" + UUID.randomUUID() + "&since=" + version).status()).isEqualTo(404);
+    }
+
+    private JsonNode createStory(Account account, UUID workspaceId, UUID tab, String title) throws Exception {
+        HttpResponse<String> created = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/stories"))
+                .header("Authorization", "Bearer " + account.token())
+                .header("Content-Type", "application/json")
+                .header(RequestOrigin.HEADER, tab.toString())
+                .POST(HttpRequest.BodyPublishers.ofString("{\"title\":\"" + title + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        return json.readTree(created.body());
+    }
+
+    private void move(Account account, UUID workspaceId, UUID tab, String key, UUID columnId) throws Exception {
+        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/stories/" + key + "/move"))
+                .header("Authorization", "Bearer " + account.token())
+                .header("Content-Type", "application/json")
+                .header(RequestOrigin.HEADER, tab.toString())
+                .PUT(HttpRequest.BodyPublishers.ofString("{\"columnId\":\"" + columnId + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    }
+
+    /** The next {@code count} {@code story.moved} events on the stream, whole, ignoring other messages. */
+    private List<JsonNode> moves(Connection stream, int count) throws Exception {
+        List<JsonNode> events = new ArrayList<>();
+        while (events.size() < count) {
+            JsonNode next = stream.next(json, Duration.ofSeconds(10));
+            assertThat(next).as("event %s of %s", events.size() + 1, count).isNotNull();
+            if (next.get("type").asString().equals("story.moved")) {
+                events.add(next);
+            }
+        }
+        return events;
     }
 
     private int heartbeat(Account account, UUID workspaceId, UUID tab, String storyKey) throws Exception {
