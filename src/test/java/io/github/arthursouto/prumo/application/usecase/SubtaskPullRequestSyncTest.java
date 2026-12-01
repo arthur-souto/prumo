@@ -10,6 +10,7 @@ import io.github.arthursouto.prumo.application.port.out.GithubPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.TokenCipherPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.result.PullRequestPage;
 import io.github.arthursouto.prumo.application.port.out.result.RemotePullRequest;
 import io.github.arthursouto.prumo.domain.model.board.Board;
@@ -63,6 +64,9 @@ class SubtaskPullRequestSyncTest {
     private GithubConnectionRepositoryPort connectionRepository;
 
     @Mock
+    private WorkspaceRepositoryPort workspaceRepository;
+
+    @Mock
     private TokenCipherPort cipher;
 
     @Mock
@@ -102,8 +106,9 @@ class SubtaskPullRequestSyncTest {
         syncer = new PullRequestSyncer(
                 connectionRepository, cipher, github, storyRepository, subtaskRepository,
                 new SubtaskWorkflow(subtaskRepository, storyRepository, new ActivityLog(activityRepository)), boardRepository, repositoryPort,
-                Clock.fixed(now, ZoneOffset.UTC)
+                workspaceRepository, Clock.fixed(now, ZoneOffset.UTC)
         );
+        lenient().when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(connectionRepository.findByUserId(userId))
                 .thenReturn(Optional.of(new GithubConnection(userId, "cipher", "arthur", now)));
         lenient().when(cipher.decrypt("cipher")).thenReturn("ghp_plain");

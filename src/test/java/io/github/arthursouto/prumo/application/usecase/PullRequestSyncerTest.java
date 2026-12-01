@@ -10,6 +10,7 @@ import io.github.arthursouto.prumo.application.port.out.GithubPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.TokenCipherPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.result.PullRequestPage;
 import io.github.arthursouto.prumo.application.port.out.result.RemotePullRequest;
 import io.github.arthursouto.prumo.domain.model.board.Board;
@@ -54,6 +55,9 @@ class PullRequestSyncerTest {
     private GithubConnectionRepositoryPort connectionRepository;
 
     @Mock
+    private WorkspaceRepositoryPort workspaceRepository;
+
+    @Mock
     private TokenCipherPort cipher;
 
     @Mock
@@ -94,8 +98,10 @@ class PullRequestSyncerTest {
                 new SubtaskWorkflow(subtaskRepository, storyRepository, new ActivityLog(activityRepository)),
                 boardRepository,
                 repositoryPort,
+                workspaceRepository,
                 Clock.fixed(now, ZoneOffset.UTC)
         );
+        lenient().when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(connectionRepository.findByUserId(userId))
                 .thenReturn(Optional.of(new GithubConnection(userId, "cipher", "arthur", now)));
         lenient().when(cipher.decrypt("cipher")).thenReturn("ghp_plain");
@@ -339,6 +345,18 @@ class PullRequestSyncerTest {
 
         assertThat(repository.getLastSyncError()).isEqualTo("MISSING_TOKEN");
         verify(github, never()).listPullRequests(any(), any(), any(), any());
+    }
+
+    @Test
+    void theTokenOfSomeoneWhoLeftTheWorkspaceIsNotUsed() {
+        ConnectedRepository orphan = ConnectedRepository.connect(workspace.getId(), "arthur", "old", "main", "url", UUID.randomUUID());
+
+        syncer.sync(orphan);
+
+        assertThat(orphan.getLastSyncError()).isEqualTo(PullRequestSyncer.CONNECTOR_LEFT);
+        verify(connectionRepository, never()).findByUserId(any());
+        verify(github, never()).listPullRequests(any(), any(), any(), any());
+        verify(repositoryPort).save(orphan);
     }
 
     @Test

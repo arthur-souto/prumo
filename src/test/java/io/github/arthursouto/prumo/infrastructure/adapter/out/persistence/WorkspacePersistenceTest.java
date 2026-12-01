@@ -1,12 +1,17 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence;
 
 import io.github.arthursouto.prumo.application.exceptions.WorkspaceSlugTakenException;
+import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
+import io.github.arthursouto.prumo.domain.model.activity.Activity;
+import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
+import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.WorkspacePersistenceAdapter;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceEntity;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceMemberEntity;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.WorkspaceJpaRepository;
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserStoryJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.WorkspaceMemberJpaRepository;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.mapper.WorkspaceMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -37,13 +43,19 @@ class WorkspacePersistenceTest {
     @Mock
     private WorkspaceMemberJpaRepository memberRepository;
 
+    @Mock
+    private UserStoryJpaRepository storyRepository;
+
+    @Mock
+    private ActivityRepositoryPort activityRepository;
+
     private WorkspacePersistenceAdapter adapter;
     private UUID userId;
     private Workspace workspace;
 
     @BeforeEach
     void setUp() {
-        adapter = new WorkspacePersistenceAdapter(workspaceRepository, memberRepository);
+        adapter = new WorkspacePersistenceAdapter(workspaceRepository, memberRepository, storyRepository, activityRepository);
         userId = UUID.randomUUID();
         workspace = Workspace.create("Acme", "acme", "Desc", userId);
     }
@@ -128,5 +140,21 @@ class WorkspacePersistenceTest {
 
         assertThat(adapter.existsBySlug("acme")).isTrue();
         assertThat(adapter.existsBySlug("other")).isFalse();
+    }
+
+    @Test
+    void removeMemberDeletesTheMembershipUnassignsTheStoriesAndRecordsEachOne() {
+        UUID memberId = UUID.randomUUID();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        when(storyRepository.unassignAll(workspace.getId(), memberId)).thenReturn(List.of(first, second));
+
+        List<UUID> unassigned = adapter.removeMember(workspace.getId(), memberId, storyId -> Activity.of(workspace.getId(),
+                storyId, null, userId, ChangeSource.USER, ActivityType.STORY_ASSIGNED, memberId.toString(), null));
+
+        assertThat(unassigned).containsExactly(first, second);
+        verify(memberRepository).deleteByWorkspaceIdAndUserId(workspace.getId(), memberId);
+        verify(activityRepository).save(argThat(activity -> activity.storyId().equals(first)));
+        verify(activityRepository).save(argThat(activity -> activity.storyId().equals(second)));
     }
 }

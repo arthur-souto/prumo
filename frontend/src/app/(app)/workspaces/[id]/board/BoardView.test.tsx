@@ -204,6 +204,20 @@ describe("BoardView", () => {
     expect(requests(fetch, "GET", `${BASE}/board`)).toHaveLength(1);
   });
 
+  it("says when a repository was connected by someone who left the workspace", async () => {
+    const orphan = repository({ fullName: "arthur/prumo", lastSyncError: "CONNECTOR_LEFT" });
+    mockFetch([
+      { method: "POST", path: `${BASE}/repositories/sync`, body: [orphan] },
+      { method: "GET", path: `${BASE}/board`, body: board() },
+      { method: "GET", path: `${BASE}/repositories`, body: [orphan] },
+    ]);
+    const { user } = render({ repositories: [repository()] });
+
+    await user.click(screen.getByRole("button", { name: "Sync pull requests" }));
+
+    expect(await screen.findByText(/Whoever connected this repository is no longer in the workspace/)).toBeInTheDocument();
+  });
+
   it("deleting a column with stories asks where they go", async () => {
     const fetch = mockFetch([
       { method: "DELETE", path: `${BASE}/board/columns/todo`, status: 204 },

@@ -21,6 +21,6 @@ public class LeaveWorkspaceService implements LeaveWorkspaceUseCase {
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember left = workspace.leave(command.userId());
 
-        workspaceRepository.removeMember(workspace.getId(), left.getUserId());
+        MemberDeparture.record(workspaceRepository, workspace.getId(), left.getUserId(), command.userId());
     }
 }

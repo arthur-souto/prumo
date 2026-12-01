@@ -21,6 +21,6 @@ public class RemoveWorkspaceMemberService implements RemoveWorkspaceMemberUseCas
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember removed = workspace.removeMember(command.userId(), command.memberId());
 
-        workspaceRepository.removeMember(workspace.getId(), removed.getUserId());
+        MemberDeparture.record(workspaceRepository, workspace.getId(), removed.getUserId(), command.userId());
     }
 }

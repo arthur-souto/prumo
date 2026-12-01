@@ -63,6 +63,7 @@ const GITHUB_REASONS = [
   "UNAVAILABLE",
   "NOT_CONFIGURED",
   "UNEXPECTED",
+  "CONNECTOR_LEFT",
 ] as const;
 
 export function githubReason(t: Translate, reason: string) {

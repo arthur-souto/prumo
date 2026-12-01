@@ -9,6 +9,7 @@ import io.github.arthursouto.prumo.application.port.out.GithubPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.TokenCipherPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.result.PullRequestPage;
 import io.github.arthursouto.prumo.application.port.out.result.RemotePullRequest;
 import io.github.arthursouto.prumo.domain.model.board.Board;
@@ -33,6 +34,12 @@ import java.util.UUID;
 
 public class PullRequestSyncer {
 
+    /**
+     * Sync error saved on a repository whose token belongs to someone who is no longer a member of its workspace. Their
+     * token is not used: an admin connects the repository again with their own.
+     */
+    public static final String CONNECTOR_LEFT = "CONNECTOR_LEFT";
+
     private final GithubConnectionRepositoryPort connectionRepository;
     private final TokenCipherPort cipher;
     private final GithubPort github;
@@ -41,6 +48,7 @@ public class PullRequestSyncer {
     private final SubtaskWorkflow workflow;
     private final BoardRepositoryPort boardRepository;
     private final ConnectedRepositoryPort repositoryPort;
+    private final WorkspaceRepositoryPort workspaceRepository;
     private final Clock clock;
 
     public PullRequestSyncer(GithubConnectionRepositoryPort connectionRepository,
@@ -51,6 +59,7 @@ public class PullRequestSyncer {
                              SubtaskWorkflow workflow,
                              BoardRepositoryPort boardRepository,
                              ConnectedRepositoryPort repositoryPort,
+                             WorkspaceRepositoryPort workspaceRepository,
                              Clock clock) {
         this.connectionRepository = connectionRepository;
         this.cipher = cipher;
@@ -60,10 +69,20 @@ public class PullRequestSyncer {
         this.workflow = workflow;
         this.boardRepository = boardRepository;
         this.repositoryPort = repositoryPort;
+        this.workspaceRepository = workspaceRepository;
         this.clock = clock;
     }
 
     public void sync(ConnectedRepository repository) {
+        boolean connectorIsMember = workspaceRepository.findById(repository.getWorkspaceId())
+                .filter(workspace -> workspace.hasMember(repository.getConnectedBy()))
+                .isPresent();
+
+        if (!connectorIsMember) {
+            fail(repository, CONNECTOR_LEFT);
+            return;
+        }
+
         Optional<GithubConnection> connection = connectionRepository.findByUserId(repository.getConnectedBy());
 
         if (connection.isEmpty()) {
