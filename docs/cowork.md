@@ -367,10 +367,18 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente e com a posição do quadro naquele momento, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos e só uma posição bem formada |
 | `ConnectionStatus.test`, `BoardView.live.test` | Os três estados do indicador, nada na tela nem anunciado numa queda curta, anúncio da queda longa e da volta, offline quando o servidor recusa, pt; aviso de quadro desatualizado depois de 5 s fora, que some depois do `workspace.sync`, e nenhum aviso quando o canal nunca abriu |
 | `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba; aba escondida por 2 min para de avisar), avatares na barra do topo de qualquer tela do workspace, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |
+| `StoryMergeTest` | A mesclagem em três vias, campo a campo (título, descrição, prioridade, pontos, rótulos, critérios): só o outro mudou, só eu mudei, a mesma mudança dos dois, mudanças diferentes (conflito com os três valores), vários campos de uma vez, e a lista de critérios como um campo só |
+| `StoryServicesTest`, `SubtaskWorkflowTest` | Edição da versão atual aplicada e publicada com a nova versão; de versão antiga sem `base` recusada sem gravar nada; com `base`, mesclada e só os campos mudados no histórico e no evento; conflito de campo recusado com os três valores; mesclagem que não acrescenta nada não grava; corrida na gravação refeita sobre a história relida; ids de critério preservados; a automação do quadro relê e repete o movimento até 3 vezes |
+| `BoardAndStoryPersistenceIT` | Contra o PostgreSQL de verdade: a versão começa em 0 e cresce a cada gravação, gravar de uma versão antiga falha antes de tocar nos rótulos e no checklist, e desatribuir os itens de um membro também incrementa a versão |
+| `StoryVersionIT` | HTTP de verdade com a cadeia de segurança: versão obrigatória (400), 409 `STORY_VERSION_CONFLICT` com a história atual sem gravar nada, duas pessoas em campos diferentes mantendo as duas mudanças, o mesmo campo recusado com os valores, o histórico só com os campos aplicados, **duas edições no mesmo instante** (campos diferentes: as duas valem e a versão cresce 2; o mesmo campo: uma vale e a outra recebe 409) e o heartbeat com `editing` (ignorado para leitor, 400 para campo inválido) |
+| `StoryControllerTest` | `version` e `base` validados, repassados ao caso de uso, e o corpo do 409 (código, `currentVersion`, `current`, `conflicts`) |
+| `WorkspacePresenceTest`, `PresencesTest`, `PresenceControllerTest` | `editing`: a soma dos campos das abas, só com história aberta, só para quem edita, `presence.editing` para os outros e some com a aba que expira; só `title` ou `description` |
+| `story-edit.test`, `text-diff.test` | O formulário acompanhando as mudanças dos outros (campo só deles é substituído, o mesmo campo dos dois mantém o texto e a versão), a resolução por campo e a diferença por linha |
+| `StoryDrawer.test`, `ConflictDialog.test`, `StoryDrawer.presence.test`, `BoardView.live.test` | O drawer enviando `version` e `base`, mantendo o digitado num 409, o diálogo de conflito (diferenças, escolher, combinar à mão, copiar, voltar sem perder nada), o aviso de edição de outra pessoa e a reivindicação do campo com a regra dos 60 s, e o quadro inteiro: edição de outro campo absorvida e mesmo campo levando ao diálogo |
 
 ## Backlog da v2
 
-O que ficou de fora da v1 do quadro ao vivo, no formato que a aba "Markdown" do "Criar história" aceita (um bloco por história). Cada uma tem o gatilho que a puxa para a frente. O "quem está editando o quê" é o PRU-60 e não se repete aqui.
+O que ficou de fora da v1 do quadro ao vivo, no formato que a aba "Markdown" do "Criar história" aceita (um bloco por história). Cada uma tem o gatilho que a puxa para a frente. O conflito em edições simultâneas e o "quem está editando o quê" foram entregues no PRU-60 (veja [Edição simultânea](#edição-simultânea)) e não se repetem aqui.
 
 ````markdown
 # Log de eventos do quadro ao vivo que sobrevive a reinícios
@@ -438,41 +446,6 @@ Hoje o log de eventos, as conexões e a presença ficam na memória de uma inst�
 - [ ] Teste de integração com duas instâncias
   Ordem, reenvio na reconexão e presença entre elas.
 - [ ] Atualizar a documentação e a seção de operação
-````
-
-````markdown
-# Conflito em edições simultâneas da mesma história
-
-- **Priority:** Medium
-- **Points:** 8
-- **Labels:** cowork, v2, backend, frontend
-
-## Description
-
-Como membro de um workspace, quero ser avisado quando um colega alterou a história que estou editando, para que meu salvamento não apague a mudança dele sem eu perceber.
-
-Hoje, se duas pessoas editam o mesmo campo ao mesmo tempo, vale quem salvar por último, sem aviso. A edição passa a enviar a versão (ou o `updatedAt`) da história que a pessoa viu; se ela mudou desde então, o servidor responde 409 e a tela mostra o que mudou, deixando escolher entre manter o dela, aceitar o do colega ou mesclar. Combina com o "quem está editando o quê" (PRU-60).
-
-## Acceptance criteria
-
-- [ ] A edição envia a versão da história que a pessoa viu
-- [ ] Se a história mudou desde então, o servidor responde 409 sem gravar
-- [ ] A tela mostra o campo em conflito, o valor do colega e o da pessoa, e deixa escolher
-- [ ] Campos diferentes editados ao mesmo tempo não geram conflito
-- [ ] O rascunho de quem editava não se perde ao receber o conflito
-- [ ] Testes cobrem edição sem conflito, com conflito e em campos diferentes
-
-## Subtasks
-
-- [ ] Backend: versão na história e verificação na edição
-  Campo de versão (ou `updatedAt`) comparado na gravação; 409 sem gravar quando mudou.
-- [ ] Backend: dizer quais campos mudaram desde a versão enviada
-  Para campos diferentes não conflitarem e para a tela mostrar o valor do colega.
-- [ ] Front: enviar a versão e tratar o 409
-  Guardar a versão ao abrir a história e atualizar depois de cada salvamento ou evento ao vivo.
-- [ ] Front: tela de resolução do conflito
-  Valor do colega, valor da pessoa e escolha entre manter, aceitar ou mesclar; o rascunho não se perde.
-- [ ] Testes: sem conflito, com conflito e em campos diferentes
 ````
 
 ````markdown
