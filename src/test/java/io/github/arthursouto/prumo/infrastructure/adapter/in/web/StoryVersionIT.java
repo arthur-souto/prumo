@@ -257,6 +257,115 @@ class StoryVersionIT {
                 .containsExactly("priority", "title,description");
     }
 
+    /** Both edits start from version 0 at the same instant; whatever the order, the outcome must be the same. */
+    private MvcResult[] concurrently(Account first, String firstBody, Account second, String secondBody, UUID workspaceId, String key) throws Exception {
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<MvcResult> a = pool.submit(() -> { go.await(); return edit(first, workspaceId, key, firstBody); });
+            java.util.concurrent.Future<MvcResult> b = pool.submit(() -> { go.await(); return edit(second, workspaceId, key, secondBody); });
+            go.countDown();
+            return new MvcResult[] {a.get(30, java.util.concurrent.TimeUnit.SECONDS), b.get(30, java.util.concurrent.TimeUnit.SECONDS)};
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static final String BASE = "{\"title\":\"Original\",\"description\":null,\"priority\":\"MEDIUM\",\"storyPoints\":null,"
+            + "\"labels\":[\"api\"],\"acceptanceCriteria\":[]}";
+
+    @Test
+    void twoEditsOfDifferentFieldsAtTheSameInstantBothSurvive() throws Exception {
+        Account ana = account();
+        Account bia = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, bia, "MEMBER");
+        String key = createStory(ana, workspaceId, "Original").get("key").asString();
+
+        for (int round = 0; round < 5; round++) {
+            String title = "Title " + round;
+            String text = "Text " + round;
+            long version = jdbc.queryForObject("SELECT version FROM user_stories WHERE story_key = ? AND workspace_id = ?", Long.class, key, workspaceId);
+            String currentTitle = currentTitle(workspaceId, key);
+            String currentText = currentDescription(workspaceId, key);
+            String base = baseJson(currentTitle, currentText);
+            String ana1 = "{\"title\":\"" + title + "\",\"description\":" + quoted(currentText) + ",\"priority\":\"MEDIUM\",\"labels\":[\"api\"],\"version\":" + version + ",\"base\":" + base + "}";
+            String bia1 = "{\"title\":\"" + currentTitle + "\",\"description\":\"" + text + "\",\"priority\":\"MEDIUM\",\"labels\":[\"api\"],\"version\":" + version + ",\"base\":" + base + "}";
+
+            MvcResult[] results = concurrently(ana, ana1, bia, bia1, workspaceId, key);
+
+            assertThat(results[0].getResponse().getStatus()).as("round %s ana", round).isEqualTo(200);
+            assertThat(results[1].getResponse().getStatus()).as("round %s bia", round).isEqualTo(200);
+            assertThat(currentTitle(workspaceId, key)).isEqualTo(title);
+            assertThat(currentDescription(workspaceId, key)).isEqualTo(text);
+            assertThat(jdbc.queryForObject("SELECT version FROM user_stories WHERE story_key = ? AND workspace_id = ?", Long.class, key, workspaceId))
+                    .isEqualTo(version + 2);
+        }
+    }
+
+    @Test
+    void twoEditsOfTheSameFieldAtTheSameInstantLeaveExactlyOneAndRefuseTheOther() throws Exception {
+        Account ana = account();
+        Account bia = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, bia, "MEMBER");
+        String key = createStory(ana, workspaceId, "Original").get("key").asString();
+        String mine = "{\"title\":\"%s\",\"priority\":\"MEDIUM\",\"labels\":[\"api\"],\"version\":0,\"base\":" + BASE + "}";
+
+        MvcResult[] results = concurrently(ana, mine.formatted("By Ana"), bia, mine.formatted("By Bia"), workspaceId, key);
+
+        int ok = 0;
+        int refused = 0;
+        for (MvcResult result : results) {
+            if (result.getResponse().getStatus() == 200) ok++;
+            if (result.getResponse().getStatus() == 409) {
+                refused++;
+                assertThat(body(result).get("code").asString()).isEqualTo("STORY_VERSION_CONFLICT");
+                assertThat(body(result).get("conflicts").get(0).get("field").asString()).isEqualTo("title");
+            }
+        }
+        assertThat(ok).isEqualTo(1);
+        assertThat(refused).isEqualTo(1);
+        assertThat(currentTitle(workspaceId, key)).isIn("By Ana", "By Bia");
+        assertThat(jdbc.queryForObject("SELECT version FROM user_stories WHERE story_key = ? AND workspace_id = ?", Long.class, key, workspaceId)).isEqualTo(1L);
+    }
+
+    private String currentTitle(UUID workspaceId, String key) {
+        return jdbc.queryForObject("SELECT title FROM user_stories WHERE story_key = ? AND workspace_id = ?", String.class, key, workspaceId);
+    }
+
+    private String currentDescription(UUID workspaceId, String key) {
+        return jdbc.queryForObject("SELECT description FROM user_stories WHERE story_key = ? AND workspace_id = ?", String.class, key, workspaceId);
+    }
+
+    private String quoted(String text) {
+        return text == null ? "null" : json.writeValueAsString(text);
+    }
+
+    private String baseJson(String title, String description) {
+        return "{\"title\":" + quoted(title) + ",\"description\":" + quoted(description) + ",\"priority\":\"MEDIUM\",\"storyPoints\":null,"
+                + "\"labels\":[\"api\"],\"acceptanceCriteria\":[]}";
+    }
+
+    @Test
+    void thePresenceHeartbeatAcceptsTheFieldBeingTypedAndIgnoresItForAViewer() throws Exception {
+        Account ana = account();
+        Account viewer = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, viewer, "VIEWER");
+        String key = createStory(ana, workspaceId, "Original").get("key").asString();
+        String tab = UUID.randomUUID().toString();
+
+        for (Account who : new Account[] {ana, viewer}) {
+            mockMvc.perform(as(who, post(base(workspaceId) + "/presence/heartbeat")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sessionId\":\"" + tab + "\",\"storyKey\":\"" + key + "\",\"editing\":\"description\"}"))
+                    .andExpect(status().isNoContent());
+        }
+        mockMvc.perform(as(ana, post(base(workspaceId) + "/presence/heartbeat")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"" + tab + "\",\"storyKey\":\"" + key + "\",\"editing\":\"labels\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void anEditWithoutAVersionIsABadRequestAndAViewerIsStillForbidden() throws Exception {
         Account ana = account();
