@@ -87,6 +87,7 @@ export function repository(overrides: Partial<Repository> = {}): Repository {
     isPrivate: true,
     lastSyncedAt: null,
     lastSyncError: null,
+    connectedBy: null,
     ...overrides,
   };
 }

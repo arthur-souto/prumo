@@ -13,14 +13,23 @@ import { dateLocale } from "@/i18n/core";
 import { useI18n } from "@/i18n/client";
 import styles from "./workspace.module.css";
 
+/** Sync failures that another owner or admin fixes by syncing with their own token. */
+const TAKE_OVER_REASONS = new Set(["CONNECTOR_LEFT", "MISSING_TOKEN", "INVALID_TOKEN", "PERMISSION_DENIED"]);
+
 type GithubSettingsProps = {
   workspaceId: string;
+  userId: string;
   canEdit: boolean;
   connection: GithubConnection;
   repositories: Repository[];
 };
 
-export function GithubSettings({ workspaceId, canEdit, connection, repositories }: GithubSettingsProps) {
+/**
+ * The workspace's GitHub repositories. When a repository stops syncing because of whose token it uses (they left the
+ * workspace, or their token is gone or rejected), owners and admins switch it to their own token, which keeps its pull
+ * requests and linked stories; disconnecting would delete those links.
+ */
+export function GithubSettings({ workspaceId, userId, canEdit, connection, repositories }: GithubSettingsProps) {
   const router = useRouter();
   const t = useT();
   const { locale } = useI18n();
@@ -107,6 +116,17 @@ export function GithubSettings({ workspaceId, canEdit, connection, repositories 
                     </span>
                   ) : null}
                 </span>
+                {canEdit && connection.connected && repository.connectedBy !== userId && TAKE_OVER_REASONS.has(repository.lastSyncError ?? "") ? (
+                  <Button
+                    disabled={busy}
+                    aria-label={t("githubSettings.takeOverLabel", { repository: repository.fullName })}
+                    onClick={() =>
+                      run(() => sendJson(`/api/workspaces/${workspaceId}/repositories/${repository.id}/connector`, "PUT"))
+                    }
+                  >
+                    {t("githubSettings.takeOver")}
+                  </Button>
+                ) : null}
                 {canEdit ? (
                   <Button
                     appearance="subtle"

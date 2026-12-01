@@ -47,4 +47,18 @@ class ConnectedRepositoryTest {
         assertThat(repository.getEtag()).isEqualTo("\"abc\"");
         assertThat(repository.getLastSyncError()).isEqualTo("INVALID_TOKEN");
     }
+
+    @Test
+    void handingOverChangesOnlyWhoseTokenIsUsedAndStartsTheSyncAfresh() {
+        UUID admin = UUID.randomUUID();
+        repository.markSynced(Instant.now(), "\"abc\"");
+        repository.markFailed(Instant.now(), "CONNECTOR_LEFT");
+
+        repository.handOver(admin);
+
+        assertThat(repository.getConnectedBy()).isEqualTo(admin);
+        assertThat(repository.getLastSyncError()).isNull();
+        assertThat(repository.getEtag()).isNull();
+        assertThat(repository.fullName()).isEqualTo("arthur/prumo");
+    }
 }

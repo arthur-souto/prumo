@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
-import { member } from "@/test/fixtures";
+import { member, repository } from "@/test/fixtures";
 import { router } from "@/test/navigation";
 import { renderWithProviders } from "@/test/render";
 import type { WorkspaceRole } from "@/lib/workspace-types";
@@ -92,6 +92,32 @@ describe("MembersTable", () => {
     expect(screen.getByRole("heading", { name: "Members (3)" })).toBeInTheDocument();
     expect(screen.getAllByText("Zoe is no longer in the workspace").length).toBeGreaterThan(0);
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("warns that the repositories someone connected stop syncing when they go", async () => {
+    mockFetch([
+      { method: "GET", path: BASE, body: everyone },
+      {
+        method: "GET",
+        path: "/api/workspaces/w1/repositories",
+        body: [repository({ id: "r1", connectedBy: "u3" }), repository({ id: "r2", connectedBy: "u3" }), repository({ id: "r3", connectedBy: "u2" })],
+      },
+    ]);
+    const { user } = render("u2", "ADMIN");
+    await screen.findByRole("table");
+
+    await user.click(screen.getByRole("button", { name: "Remove Zoe" }));
+    expect(await screen.findByRole("dialog", { name: "Remove Zoe?" })).toHaveTextContent(
+      "Zoe connected 2 GitHub repositories: they stop syncing until an owner or admin uses their own token in Repositories.",
+    );
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: "Remove Ada" }));
+    expect(screen.getByRole("dialog", { name: "Remove Ada?" })).not.toHaveTextContent("GitHub");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: "Leave workspace" }));
+    expect(screen.getByRole("dialog", { name: "Leave Prumo?" })).toHaveTextContent("You connected 1 GitHub repository: it stops syncing");
   });
 
   it("shows the server's reason when a removal is refused", async () => {

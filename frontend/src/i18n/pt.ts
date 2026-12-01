@@ -617,6 +617,14 @@ export const pt: Messages = {
     removeShort: "Remover",
     remove: "Remover {name}",
     removeTitle: "Remover {name}?",
+    removeRepositories: {
+      one: "{name} conectou {count} repositório do GitHub: ele para de sincronizar até um dono ou admin usar o próprio token em Repositórios.",
+      other: "{name} conectou {count} repositórios do GitHub: eles param de sincronizar até um dono ou admin usar o próprio token em Repositórios.",
+    },
+    leaveRepositories: {
+      one: "Você conectou {count} repositório do GitHub: ele para de sincronizar até um dono ou admin usar o próprio token.",
+      other: "Você conectou {count} repositórios do GitHub: eles param de sincronizar até um dono ou admin usar o próprio token.",
+    },
     removeLead: "{name} perde o acesso ao workspace na hora. As histórias atribuídas a essa pessoa ficam sem responsável; os comentários, o histórico e as evidências dela continuam, com o nome dela.",
     removed: "{name} não faz mais parte do workspace",
     leave: "Sair do workspace",
@@ -664,6 +672,8 @@ export const pt: Messages = {
     neverSynced: "Ainda não sincronizado",
     syncFailed: "A última sincronização falhou: {reason}",
     loadFailed: "Não foi possível listar seus repositórios",
+    takeOver: "Usar meu token",
+    takeOverLabel: "Sincronizar {repository} com meu token",
   },
   evidences: {
     title: "Evidências",
@@ -775,6 +785,6 @@ export const pt: Messages = {
     UNAVAILABLE: "O GitHub está indisponível no momento. Tente novamente em instantes.",
     NOT_CONFIGURED: "Este servidor não tem chave de criptografia para tokens do GitHub. Defina PRUMO_ENCRYPTION_KEY.",
     UNEXPECTED: "Algo deu errado durante a sincronização.",
-    CONNECTOR_LEFT: "Quem conectou este repositório não está mais no workspace. Desconecte e conecte de novo com o seu token.",
+    CONNECTOR_LEFT: "Quem conectou este repositório não está mais no workspace. Um dono ou admin pode sincronizá-lo com o próprio token.",
   },
 };

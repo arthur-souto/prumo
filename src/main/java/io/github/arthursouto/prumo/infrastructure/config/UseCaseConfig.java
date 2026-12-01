@@ -28,6 +28,7 @@ import io.github.arthursouto.prumo.application.port.in.DeleteStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DisconnectRepositoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.TakeOverRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.EditCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ExchangeOAuthCodeUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetAvatarUseCase;
@@ -150,6 +151,7 @@ import io.github.arthursouto.prumo.application.usecase.DeleteStoryService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.DeleteWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DisconnectRepositoryService;
+import io.github.arthursouto.prumo.application.usecase.TakeOverRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.EditCommentService;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAccess;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAuthors;
@@ -708,6 +710,16 @@ public class UseCaseConfig {
             ConnectedRepositoryPort repositoryPort
     ) {
         return new DisconnectRepositoryService(access, repositoryPort);
+    }
+
+    @Bean
+    TakeOverRepositoryUseCase takeOverRepositoryUseCase(
+            WorkspaceAccess access,
+            GithubTokens tokens,
+            GithubPort github,
+            ConnectedRepositoryPort repositoryPort
+    ) {
+        return new TakeOverRepositoryService(access, tokens, github, repositoryPort);
     }
 
     @Bean

@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.application.port.in.command.TakeOverRepositoryCommand;
 import io.github.arthursouto.prumo.application.exceptions.GithubFailure;
 import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationException;
 import io.github.arthursouto.prumo.application.port.in.command.ConnectRepositoryCommand;
@@ -322,5 +323,60 @@ class GithubServicesTest {
                 .execute(new SyncWorkspacePullRequestsCommand(UUID.randomUUID(), workspace.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
         verifyNoInteractions(syncer);
+    }
+
+    @Test
+    void anOwnerTakesOverARepositoryWhoseConnectorLeftAndKeepsIt() {
+        ConnectedRepository orphan = ConnectedRepository.connect(workspace.getId(), "arthur", "prumo", "main", "url", UUID.randomUUID());
+        orphan.markFailed(clock.instant(), PullRequestSyncer.CONNECTOR_LEFT);
+        when(repositoryPort.findById(orphan.getId())).thenReturn(Optional.of(orphan));
+        withToken(ownerId);
+        when(github.getRepository("ghp_plain", "arthur", "prumo"))
+                .thenReturn(new RemoteRepository("arthur", "prumo", "main", "url", false, null));
+        when(repositoryPort.save(orphan)).thenReturn(orphan);
+
+        ConnectedRepository taken = new TakeOverRepositoryService(access, tokens, github, repositoryPort)
+                .execute(new TakeOverRepositoryCommand(ownerId, workspace.getId(), orphan.getId()));
+
+        assertThat(taken.getId()).isEqualTo(orphan.getId());
+        assertThat(taken.getConnectedBy()).isEqualTo(ownerId);
+        assertThat(taken.getLastSyncError()).isNull();
+        verify(repositoryPort, never()).deleteById(any());
+    }
+
+    @Test
+    void aTokenThatCannotReachTheRepositoryChangesNothing() {
+        UUID departed = UUID.randomUUID();
+        ConnectedRepository orphan = ConnectedRepository.connect(workspace.getId(), "arthur", "prumo", "main", "url", departed);
+        when(repositoryPort.findById(orphan.getId())).thenReturn(Optional.of(orphan));
+        withToken(ownerId);
+        when(github.getRepository("ghp_plain", "arthur", "prumo"))
+                .thenThrow(new GithubIntegrationException(GithubFailure.NOT_FOUND, "Not found"));
+        TakeOverRepositoryService service = new TakeOverRepositoryService(access, tokens, github, repositoryPort);
+
+        assertThatThrownBy(() -> service.execute(new TakeOverRepositoryCommand(ownerId, workspace.getId(), orphan.getId())))
+                .isInstanceOf(GithubIntegrationException.class);
+
+        assertThat(orphan.getConnectedBy()).isEqualTo(departed);
+        verify(repositoryPort, never()).save(any());
+    }
+
+    @Test
+    void takingOverNeedsAnAdminATokenAndARepositoryOfTheWorkspace() {
+        ConnectedRepository foreign = ConnectedRepository.connect(UUID.randomUUID(), "x", "y", "main", "u", ownerId);
+        when(repositoryPort.findById(foreign.getId())).thenReturn(Optional.of(foreign));
+        when(repositoryPort.findById(repository.getId())).thenReturn(Optional.of(repository));
+        TakeOverRepositoryService service = new TakeOverRepositoryService(access, tokens, github, repositoryPort);
+
+        assertThatThrownBy(() -> service.execute(new TakeOverRepositoryCommand(memberId, workspace.getId(), repository.getId())))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.execute(new TakeOverRepositoryCommand(ownerId, workspace.getId(), foreign.getId())))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.execute(new TakeOverRepositoryCommand(ownerId, workspace.getId(), repository.getId())))
+                .isInstanceOfSatisfying(GithubIntegrationException.class,
+                        exception -> assertThat(exception.getReason()).isEqualTo(GithubFailure.MISSING_TOKEN));
+
+        verify(github, never()).getRepository(any(), any(), any());
+        verify(repositoryPort, never()).save(any());
     }
 }

@@ -107,6 +107,8 @@ export type Repository = {
   isPrivate: boolean;
   lastSyncedAt: string | null;
   lastSyncError: string | null;
+  /** Whose token syncs a connected repository; null for one that is only accessible. */
+  connectedBy: string | null;
 };
 
 export type GithubConnection = { connected: boolean; login: string | null; connectedAt: string | null };

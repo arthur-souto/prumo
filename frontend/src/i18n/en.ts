@@ -615,6 +615,14 @@ export const en = {
     removeShort: "Remove",
     remove: "Remove {name}",
     removeTitle: "Remove {name}?",
+    removeRepositories: {
+      one: "{name} connected {count} GitHub repository: it stops syncing until an owner or admin uses their own token in Repositories.",
+      other: "{name} connected {count} GitHub repositories: they stop syncing until an owner or admin uses their own token in Repositories.",
+    },
+    leaveRepositories: {
+      one: "You connected {count} GitHub repository: it stops syncing until an owner or admin uses their own token.",
+      other: "You connected {count} GitHub repositories: they stop syncing until an owner or admin uses their own token.",
+    },
     removeLead: "{name} loses access to the workspace right away. Their stories become unassigned; their comments, history and evidence stay, with their name.",
     removed: "{name} is no longer in the workspace",
     leave: "Leave workspace",
@@ -662,6 +670,8 @@ export const en = {
     neverSynced: "Not synced yet",
     syncFailed: "Last sync failed: {reason}",
     loadFailed: "Could not list your repositories",
+    takeOver: "Use my token",
+    takeOverLabel: "Sync {repository} with my token",
   },
   evidences: {
     title: "Evidence",
@@ -773,7 +783,7 @@ export const en = {
     UNAVAILABLE: "GitHub is unavailable right now. Try again shortly.",
     NOT_CONFIGURED: "This server has no encryption key for GitHub tokens. Set PRUMO_ENCRYPTION_KEY.",
     UNEXPECTED: "Something went wrong while syncing.",
-    CONNECTOR_LEFT: "Whoever connected this repository is no longer in the workspace. Disconnect it and connect it again with your token.",
+    CONNECTOR_LEFT: "Whoever connected this repository is no longer in the workspace. An owner or admin can sync it with their own token.",
   },
 };
 

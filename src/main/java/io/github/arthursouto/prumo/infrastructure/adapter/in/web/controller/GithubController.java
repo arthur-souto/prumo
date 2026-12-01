@@ -2,6 +2,7 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.prumo.application.port.in.ConnectRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.DisconnectRepositoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.TakeOverRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetGithubConnectionUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListAccessibleRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListConnectedRepositoriesUseCase;
@@ -10,6 +11,7 @@ import io.github.arthursouto.prumo.application.port.in.SaveGithubTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.SyncWorkspacePullRequestsUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.ConnectRepositoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.DisconnectRepositoryCommand;
+import io.github.arthursouto.prumo.application.port.in.command.TakeOverRepositoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.GetGithubConnectionQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ListAccessibleRepositoriesQuery;
 import io.github.arthursouto.prumo.application.port.in.command.ListConnectedRepositoriesQuery;
@@ -38,6 +40,7 @@ public class GithubController implements GithubApi {
     private final ListConnectedRepositoriesUseCase listConnected;
     private final ConnectRepositoryUseCase connectRepository;
     private final DisconnectRepositoryUseCase disconnectRepository;
+    private final TakeOverRepositoryUseCase takeOverRepository;
     private final SyncWorkspacePullRequestsUseCase sync;
 
     public GithubController(SaveGithubTokenUseCase saveToken,
@@ -47,6 +50,7 @@ public class GithubController implements GithubApi {
                             ListConnectedRepositoriesUseCase listConnected,
                             ConnectRepositoryUseCase connectRepository,
                             DisconnectRepositoryUseCase disconnectRepository,
+                            TakeOverRepositoryUseCase takeOverRepository,
                             SyncWorkspacePullRequestsUseCase sync) {
         this.saveToken = saveToken;
         this.getConnection = getConnection;
@@ -55,6 +59,7 @@ public class GithubController implements GithubApi {
         this.listConnected = listConnected;
         this.connectRepository = connectRepository;
         this.disconnectRepository = disconnectRepository;
+        this.takeOverRepository = takeOverRepository;
         this.sync = sync;
     }
 
@@ -77,6 +82,13 @@ public class GithubController implements GithubApi {
         removeToken.execute(new RemoveGithubTokenCommand(userId(authentication)));
 
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public RepositoryResponse takeOver(Authentication authentication, UUID workspaceId, UUID repositoryId) {
+        return RepositoryResponse.from(takeOverRepository.execute(
+                new TakeOverRepositoryCommand(userId(authentication), workspaceId, repositoryId)
+        ));
     }
 
     @Override

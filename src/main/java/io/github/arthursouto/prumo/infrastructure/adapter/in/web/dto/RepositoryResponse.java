@@ -17,7 +17,9 @@ public record RepositoryResponse(
         String htmlUrl,
         boolean isPrivate,
         Instant lastSyncedAt,
-        String lastSyncError
+        String lastSyncError,
+        @Schema(description = "Whose token syncs a connected repository; null for a repository that is only accessible")
+        UUID connectedBy
 ) {
 
     public static RepositoryResponse from(ConnectedRepository repository) {
@@ -30,7 +32,8 @@ public record RepositoryResponse(
                 repository.getHtmlUrl(),
                 false,
                 repository.getLastSyncedAt(),
-                repository.getLastSyncError()
+                repository.getLastSyncError(),
+                repository.getConnectedBy()
         );
     }
 
@@ -43,6 +46,7 @@ public record RepositoryResponse(
                 repository.defaultBranch(),
                 repository.htmlUrl(),
                 repository.isPrivate(),
+                null,
                 null,
                 null
         );
