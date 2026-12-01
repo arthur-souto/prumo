@@ -15,7 +15,9 @@ import { useToast } from "@/components/ui/Toast";
 import { errorMessage, useI18n } from "@/i18n/client";
 import { SUBTASK_STATUSES, type PullRequestState, type Repository, type Story, type Subtask, type SubtaskStatus } from "@/lib/board-types";
 import { isHttpUrl } from "@/lib/board-utils";
+import { asBoardEvent, SUBTASK_EVENTS, type SubtaskChanged } from "@/lib/board-events";
 import { sendJson, type ApiResult } from "@/lib/client";
+import { useRealtimeSession, useRealtimeTypes } from "@/lib/realtime/RealtimeProvider";
 import { useCan } from "@/lib/permissions-context";
 import styles from "./Subtasks.module.css";
 
@@ -107,6 +109,7 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
   const [branching, setBranching] = useState(false);
   /* Viewers see the subtasks and follow their links, without creating, changing or deleting them. */
   const canEdit = useCan()("EDIT_STORIES");
+  const session = useRealtimeSession();
   const canBranch = canEdit && story.repositoryId !== null;
   const branchless = (items ?? []).filter((subtask) => subtask.branchName === null);
   const allSelected = branchless.length > 0 && branchless.every((subtask) => selected.has(subtask.key));
@@ -131,9 +134,21 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
     return () => {
       cancelled = true;
     };
-    // loaded once per story; later changes are applied locally
+    // loaded once per story; later changes are applied locally, and live ones below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, story.key]);
+
+  /* A colleague (or GitHub) changed a subtask of this story: read the list again. The card's progress comes with the
+     event to the board, so it is not reported from here. This tab's own changes are already on screen. */
+  useRealtimeTypes(SUBTASK_EVENTS, (message) => {
+    const event = asBoardEvent(message);
+    if (!event || (event.origin !== null && event.origin === session)) return;
+    if ((event.payload as SubtaskChanged).storyId !== story.id) return;
+
+    void sendJson<Subtask[]>(`${base}/stories/${story.key}/subtasks`, "GET").then((result) => {
+      if (result.ok && result.data) setItems(result.data);
+    });
+  });
 
   async function create() {
     const text = title.trim();
