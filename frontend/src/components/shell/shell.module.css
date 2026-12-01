@@ -432,3 +432,14 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.presence {
+  display: inline-flex;
+}
+
+/* On a phone the top bar has no room left: who is online shows from small tablets up. */
+@media (max-width: 36rem) {
+  .presence {
+    display: none;
+  }
+}

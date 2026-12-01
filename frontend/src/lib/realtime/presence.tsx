@@ -19,6 +19,8 @@ const PresenceContext = createContext<PresenceValue>(EMPTY);
 
 /** How often this tab tells the server it is still open; the server's presence timeout must stay well above it. */
 export const HEARTBEAT_INTERVAL_MS = 10_000;
+/** A tab hidden for this long counts as away: it stops its heartbeat until it is visible again. */
+export const HIDDEN_AWAY_AFTER_MS = 2 * 60_000;
 /** While the channel keeps failing for this long, what we last knew is too old to show. */
 export const STALE_AFTER_MS = 30_000;
 
@@ -43,7 +45,9 @@ function member(payload: unknown): PresenceMember | null {
  * Who else is online in the workspace (Cowork presence), from the real-time channel: replaced by every snapshot, then
  * kept up to date by the joined, left and viewing messages. Also sends this tab's heartbeat: every 10 s, at once when
  * the open story (the `story` search parameter, as in useStoryParam) changes, when the channel (re)opens and when the
- * tab becomes visible again. Without a channel it shows nobody and never fails.
+ * tab becomes visible again. A tab hidden for two minutes counts as away and stops its heartbeat, so the person leaves
+ * for the others on a predictable schedule instead of whenever the browser throttles background timers; it is back the
+ * moment the tab is visible. Without a channel it shows nobody and never fails.
  */
 export function PresenceProvider({ workspaceId, children }: { workspaceId: string; children: ReactNode }) {
   const [others, setOthers] = useState<PresenceMember[]>([]);
@@ -96,7 +100,9 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
     }).catch(() => undefined);
   }, [workspaceId]);
 
-  const active = status !== "closed" && status !== "idle";
+  const [away, setAway] = useState(false);
+  const live = status !== "closed" && status !== "idle";
+  const active = live && !away;
   const open = status === "open";
 
   useEffect(() => {
@@ -111,14 +117,26 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
     return () => clearInterval(timer);
   }, [active, beat, storyKey, open]);
 
+  /* Visible again: back at once. Hidden for a while: away. */
   useEffect(() => {
-    if (!active) return;
-    function onVisible() {
-      if (document.visibilityState === "visible") beat();
+    if (!live) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function onVisibility() {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") {
+        setAway(false);
+        beat();
+      } else {
+        timer = setTimeout(() => setAway(true), HIDDEN_AWAY_AFTER_MS);
+      }
     }
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [active, beat]);
+    if (document.visibilityState === "hidden") onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [live, beat]);
 
   const value = useMemo<PresenceValue>(
     () => ({

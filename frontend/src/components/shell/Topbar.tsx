@@ -4,6 +4,7 @@ import { ChevronRight, Menu, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { StorySuggestions, useStorySuggestions } from "@/components/search/StorySuggestions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -151,6 +152,11 @@ export function Topbar({ user, workspaceId, role, canCreate = true, crumbs, onOp
       </form>
 
       <div className={styles.topbarRight}>
+        {workspaceId ? (
+          <span className={styles.presence}>
+            <PresenceAvatars />
+          </span>
+        ) : null}
         {canCreate ? (
           <Button appearance="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={create}>
             {t("topbar.create")}
