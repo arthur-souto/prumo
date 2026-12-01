@@ -64,7 +64,7 @@ class AssigneeServicesTest {
         when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         lenient().when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
-        assign = new AssignStoryService(new StoryLookup(access, storyRepository), access, storyRepository, new ActivityLog(activityRepository));
+        assign = new AssignStoryService(new StoryLookup(access, storyRepository), access, storyRepository, new ActivityLog(activityRepository), TestEvents.silent());
     }
 
     @Test

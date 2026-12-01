@@ -105,7 +105,7 @@ class StoryServicesTest {
                 .thenReturn(List.of(existing));
         when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
 
-        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository))
+        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
                 .execute(create("  Reset  ", null));
 
         assertThat(created.getKey()).isEqualTo("PRU-2");
@@ -129,7 +129,7 @@ class StoryServicesTest {
         when(storyRepository.findAllByColumnId(progress)).thenReturn(List.of());
         when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
 
-        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository))
+        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
                 .execute(create("X", progress));
 
         assertThat(created.getColumnId()).isEqualTo(progress);
@@ -140,7 +140,7 @@ class StoryServicesTest {
         asMember();
         when(boardRepository.findByWorkspaceId(workspace.getId())).thenReturn(Optional.of(board));
 
-        assertThatThrownBy(() -> new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository))
+        assertThatThrownBy(() -> new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
                 .execute(create("X", UUID.randomUUID())))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(boardRepository, never()).allocateStoryNumber(any());
@@ -153,7 +153,7 @@ class StoryServicesTest {
                 UUID.randomUUID(), workspace.getId(), "X", null, null, null, null, null, null
         );
 
-        assertThatThrownBy(() -> new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository))
+        assertThatThrownBy(() -> new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
                 .execute(command))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(boardRepository, never()).allocateStoryNumber(any());
@@ -223,7 +223,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(new UpdateStoryCommand(
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(new UpdateStoryCommand(
                 userId,
                 workspace.getId(),
                 "PRU-1",
@@ -251,7 +251,7 @@ class StoryServicesTest {
         story.update("T", null, StoryPriority.LOW, null, List.of(), List.of(item));
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
-        SetChecklistItemDoneService service = new SetChecklistItemDoneService(lookup, storyRepository);
+        SetChecklistItemDoneService service = new SetChecklistItemDoneService(lookup, storyRepository, TestEvents.silent());
 
         service.execute(new SetChecklistItemDoneCommand(userId, workspace.getId(), "PRU-1", item.id(), true));
 
@@ -266,7 +266,7 @@ class StoryServicesTest {
         asMember();
         UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a");
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
-        DeleteStoryService service = new DeleteStoryService(lookup, storyRepository, mock(EvidenceRepositoryPort.class), mock(EvidenceStoragePort.class));
+        DeleteStoryService service = new DeleteStoryService(lookup, storyRepository, mock(EvidenceRepositoryPort.class), mock(EvidenceStoragePort.class), TestEvents.silent());
 
         service.execute(new DeleteStoryCommand(userId, workspace.getId(), "pru-1"));
 
@@ -285,7 +285,7 @@ class StoryServicesTest {
         when(storyRepository.findAllByColumnId(BoardFixtures.column(board, ColumnKind.TODO).getId())).thenReturn(List.of());
         when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
 
-        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository))
+        UserStory created = new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
                 .execute(create("Reset", null));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
@@ -308,7 +308,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(editing("New", StoryPriority.HIGH));
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(editing("New", StoryPriority.HIGH));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
         verify(activityRepository).save(saved.capture());
@@ -324,7 +324,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(
                 new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", title, null, StoryPriority.LOW, after, List.of(), List.of()));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
@@ -378,7 +378,7 @@ class StoryServicesTest {
         when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
         when(storyRepository.save(story)).thenReturn(story);
 
-        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class)).execute(editing("Same", StoryPriority.LOW));
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(editing("Same", StoryPriority.LOW));
 
         verify(activityRepository, never()).save(any());
     }

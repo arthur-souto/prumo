@@ -135,13 +135,14 @@ class BoardServicesTest {
         when(storyRepository.findAllByWorkspaceId(workspace.getId())).thenReturn(List.of(story));
         when(subtaskRepository.progressByStoryIds(List.of(story.getId())))
                 .thenReturn(java.util.Map.of(story.getId(), new SubtaskProgress(3, 1)));
-        GetBoardService service = new GetBoardService(access, provisioner, storyRepository, subtaskRepository);
+        GetBoardService service = new GetBoardService(access, provisioner, storyRepository, subtaskRepository, new TestEvents());
 
         BoardView view = service.execute(new GetBoardQuery(memberId, workspace.getId()));
 
         assertThat(view.board()).isSameAs(board);
         assertThat(view.stories()).containsExactly(story);
         assertThat(view.subtaskProgress().get(story.getId())).isEqualTo(new SubtaskProgress(3, 1));
+        assertThat(view.sync()).isEqualTo(new io.github.arthursouto.prumo.application.port.out.realtime.EventPosition("test", 0));
         assertThatThrownBy(() -> service.execute(new GetBoardQuery(UUID.randomUUID(), workspace.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
@@ -149,7 +150,7 @@ class BoardServicesTest {
     @Test
     void ownersCanTurnStoryConsolidationOnAndOffAndOmittingItKeepsIt() {
         when(boardRepository.save(any(Board.class))).thenAnswer(call -> call.getArgument(0));
-        UpdateBoardSettingsService service = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository);
+        UpdateBoardSettingsService service = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent());
 
         assertThat(board.isConsolidateStories()).isFalse();
         assertThat(service.execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), null, null, true)).isConsolidateStories()).isTrue();
@@ -160,7 +161,7 @@ class BoardServicesTest {
     @Test
     void ownersCanTurnPullRequestAutomationOnAndOffAndOmittingItKeepsIt() {
         when(boardRepository.save(any(Board.class))).thenAnswer(call -> call.getArgument(0));
-        UpdateBoardSettingsService service = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository);
+        UpdateBoardSettingsService service = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent());
 
         assertThat(board.isAutomationEnabled()).isFalse();
         assertThat(service.execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), null, true, null)).isAutomationEnabled()).isTrue();
@@ -170,10 +171,10 @@ class BoardServicesTest {
 
     @Test
     void plainMembersCannotChangeTheBoardStructure() {
-        assertThatThrownBy(() -> new CreateColumnService(access, provisioner, boardRepository)
+        assertThatThrownBy(() -> new CreateColumnService(access, provisioner, boardRepository, TestEvents.silent())
                 .execute(new CreateColumnCommand(memberId, workspace.getId(), "QA")))
                 .isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(memberId, workspace.getId(), null, true)))
                 .isInstanceOf(ForbiddenException.class);
         verify(boardRepository, never()).save(any(Board.class));
@@ -181,16 +182,16 @@ class BoardServicesTest {
 
     @Test
     void ownersCreateRenameAndReorderColumns() {
-        BoardColumn created = new CreateColumnService(access, provisioner, boardRepository)
+        BoardColumn created = new CreateColumnService(access, provisioner, boardRepository, TestEvents.silent())
                 .execute(new CreateColumnCommand(ownerId, workspace.getId(), "  QA  "));
         assertThat(created.getName()).isEqualTo("QA");
 
-        BoardColumn renamed = new RenameColumnService(access, provisioner, boardRepository)
+        BoardColumn renamed = new RenameColumnService(access, provisioner, boardRepository, TestEvents.silent())
                 .execute(new RenameColumnCommand(ownerId, workspace.getId(), created.getId(), "QA Review"));
         assertThat(renamed.getName()).isEqualTo("QA Review");
 
         List<UUID> reversed = board.getColumns().stream().map(BoardColumn::getId).toList().reversed();
-        Board reordered = new ReorderColumnsService(access, provisioner, boardRepository)
+        Board reordered = new ReorderColumnsService(access, provisioner, boardRepository, TestEvents.silent())
                 .execute(new ReorderColumnsCommand(ownerId, workspace.getId(), reversed));
         assertThat(reordered.getColumns()).extracting(BoardColumn::getId).containsExactlyElementsOf(reversed);
     }
@@ -200,7 +201,7 @@ class BoardServicesTest {
         when(storyRepository.countByWorkspaceId(workspace.getId())).thenReturn(0L);
         when(boardRepository.existsByKeyPrefix("ABC")).thenReturn(false);
 
-        Board updated = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        Board updated = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), " abc ", true));
 
         assertThat(updated.getKeyPrefix()).isEqualTo("ABC");
@@ -211,7 +212,7 @@ class BoardServicesTest {
     void thePrefixIsLockedOnceStoriesExist() {
         when(storyRepository.countByWorkspaceId(workspace.getId())).thenReturn(3L);
 
-        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), "NEW", null)))
                 .isInstanceOf(BusinessRuleException.class);
         verify(boardRepository, never()).save(any(Board.class));
@@ -219,7 +220,7 @@ class BoardServicesTest {
 
     @Test
     void keepingTheSamePrefixIsAlwaysAllowed() {
-        Board updated = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        Board updated = new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), "pru", false));
 
         assertThat(updated.getKeyPrefix()).isEqualTo("PRU");
@@ -230,7 +231,7 @@ class BoardServicesTest {
         when(storyRepository.countByWorkspaceId(workspace.getId())).thenReturn(0L);
         when(boardRepository.existsByKeyPrefix("TAKEN")).thenReturn(true);
 
-        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), "TAKEN", null)))
                 .isInstanceOf(ConflictException.class);
     }
@@ -241,7 +242,7 @@ class BoardServicesTest {
         when(boardRepository.existsByKeyPrefix("RACE")).thenReturn(false);
         when(boardRepository.save(any(Board.class))).thenThrow(new KeyPrefixTakenException());
 
-        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository)
+        assertThatThrownBy(() -> new UpdateBoardSettingsService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new UpdateBoardSettingsCommand(ownerId, workspace.getId(), "RACE", null)))
                 .isInstanceOf(ConflictException.class);
     }
@@ -251,7 +252,7 @@ class BoardServicesTest {
         BoardColumn review = BoardFixtures.column(board, ColumnKind.IN_REVIEW);
         when(storyRepository.findAllByColumnId(review.getId())).thenReturn(List.of());
 
-        new DeleteColumnService(access, provisioner, boardRepository, storyRepository)
+        new DeleteColumnService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new DeleteColumnCommand(ownerId, workspace.getId(), review.getId(), null));
 
         verify(boardRepository).deleteColumn(review.getId());
@@ -265,7 +266,7 @@ class BoardServicesTest {
         when(storyRepository.findAllByColumnId(todo.getId()))
                 .thenReturn(List.of(BoardFixtures.story(workspace, todo, 1, "V")));
 
-        assertThatThrownBy(() -> new DeleteColumnService(access, provisioner, boardRepository, storyRepository)
+        assertThatThrownBy(() -> new DeleteColumnService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new DeleteColumnCommand(ownerId, workspace.getId(), todo.getId(), null)))
                 .isInstanceOf(BusinessRuleException.class);
         verify(boardRepository, never()).deleteColumn(any());
@@ -280,7 +281,7 @@ class BoardServicesTest {
         when(storyRepository.findAllByColumnId(todo.getId())).thenReturn(List.of(moved));
         when(storyRepository.findAllByColumnId(progress.getId())).thenReturn(List.of(existing));
 
-        new DeleteColumnService(access, provisioner, boardRepository, storyRepository)
+        new DeleteColumnService(access, provisioner, boardRepository, storyRepository, TestEvents.silent())
                 .execute(new DeleteColumnCommand(ownerId, workspace.getId(), todo.getId(), progress.getId()));
 
         ArgumentCaptor<List<UserStory>> saved = ArgumentCaptor.forClass(List.class);

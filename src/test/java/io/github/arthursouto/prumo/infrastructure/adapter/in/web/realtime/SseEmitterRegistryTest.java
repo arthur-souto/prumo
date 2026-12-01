@@ -108,6 +108,32 @@ class SseEmitterRegistryTest {
     }
 
     @Test
+    void aSlowStreamDoesNotHoldUpThePublisherAndIsClosedWhenItsQueueOverflows() {
+        List<Runnable> pending = new java.util.ArrayList<>();
+        SseEmitterRegistry registry = new SseEmitterRegistry(JsonMapper.builder().build(), clock, 10, 10,
+                (workspaceId, userId, sessionId) -> {
+                }, pending::add, 3);
+        RealtimeStream slow = registry.open(workspace, UUID.randomUUID(), UUID.randomUUID(), expiry);
+        RealtimeMessage message = new RealtimeMessage(RealtimeMessage.PRESENCE_LEFT, Map.of("userId", "x"));
+
+        // nothing is written yet: the publisher only queues, and one writing task is scheduled per stream
+        registry.broadcast(workspace, message);
+        registry.broadcast(workspace, message);
+        registry.deliverSerialized(workspace, "{}");
+        assertThat(pending).hasSize(1);
+        assertThat(isOpen(registry, slow)).isTrue();
+
+        registry.broadcast(workspace, message);
+
+        assertThat(isOpen(registry, slow)).isFalse();
+        RealtimeStream fresh = registry.open(workspace, UUID.randomUUID(), UUID.randomUUID(), expiry);
+        registry.broadcast(workspace, message);
+        assertThat(isOpen(registry, fresh)).isTrue();
+        pending.forEach(Runnable::run);
+        assertThat(isOpen(registry, fresh)).isTrue();
+    }
+
+    @Test
     void aReplacedStreamHandsTheControllerAClosedEmitter() {
         SseEmitterRegistry registry = registry(10, 10);
 

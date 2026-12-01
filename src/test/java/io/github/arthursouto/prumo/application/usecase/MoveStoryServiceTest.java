@@ -76,7 +76,8 @@ class MoveStoryServiceTest {
                 new BoardProvisioner(boardRepository),
                 new StoryLookup(access, storyRepository),
                 storyRepository,
-                new ActivityLog(activityRepository)
+                new ActivityLog(activityRepository),
+                TestEvents.silent()
         );
         lenient().when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(boardRepository.findByWorkspaceId(workspace.getId())).thenReturn(Optional.of(board));

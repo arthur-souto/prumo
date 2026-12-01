@@ -219,7 +219,7 @@ class GithubServicesTest {
     @Test
     void linkAndUnlinkAStoryToAConnectedRepository() {
         when(repositoryPort.findById(repository.getId())).thenReturn(Optional.of(repository));
-        LinkStoryRepositoryService service = new LinkStoryRepositoryService(lookup, storyRepository, repositoryPort);
+        LinkStoryRepositoryService service = new LinkStoryRepositoryService(lookup, storyRepository, repositoryPort, TestEvents.silent());
 
         service.execute(new LinkStoryRepositoryCommand(memberId, workspace.getId(), "PRU-12", repository.getId()));
         assertThat(story.getRepositoryId()).isEqualTo(repository.getId());
@@ -233,7 +233,7 @@ class GithubServicesTest {
         ConnectedRepository foreign = ConnectedRepository.connect(UUID.randomUUID(), "x", "y", "main", "u", ownerId);
         when(repositoryPort.findById(foreign.getId())).thenReturn(Optional.of(foreign));
 
-        assertThatThrownBy(() -> new LinkStoryRepositoryService(lookup, storyRepository, repositoryPort)
+        assertThatThrownBy(() -> new LinkStoryRepositoryService(lookup, storyRepository, repositoryPort, TestEvents.silent())
                 .execute(new LinkStoryRepositoryCommand(ownerId, workspace.getId(), "PRU-12", foreign.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(story.getRepositoryId()).isNull();
@@ -248,7 +248,7 @@ class GithubServicesTest {
         ArgumentCaptor<ConnectedRepository> saved = ArgumentCaptor.forClass(ConnectedRepository.class);
         when(repositoryPort.save(saved.capture())).thenAnswer(call -> call.getArgument(0));
 
-        UserStory updated = new CreateStoryRepositoryService(lookup, storyRepository, tokens, github, connector)
+        UserStory updated = new CreateStoryRepositoryService(lookup, storyRepository, tokens, github, connector, TestEvents.silent())
                 .execute(new CreateStoryRepositoryCommand(ownerId, workspace.getId(), "PRU-12", "pru-12", " desc ", true));
 
         assertThat(updated.getRepositoryId()).isEqualTo(saved.getValue().getId());
@@ -257,7 +257,7 @@ class GithubServicesTest {
 
     @Test
     void plainMembersCannotCreateRepositories() {
-        assertThatThrownBy(() -> new CreateStoryRepositoryService(lookup, storyRepository, tokens, github, connector)
+        assertThatThrownBy(() -> new CreateStoryRepositoryService(lookup, storyRepository, tokens, github, connector, TestEvents.silent())
                 .execute(new CreateStoryRepositoryCommand(memberId, workspace.getId(), "PRU-12", "x", null, false)))
                 .isInstanceOf(ForbiddenException.class);
         verify(github, never()).createRepository(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());

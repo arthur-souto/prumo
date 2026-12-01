@@ -88,7 +88,7 @@ class CommentServicesTest {
     }
 
     private AddCommentService adder() {
-        return new AddCommentService(stories, subtasks, commentRepository, authors);
+        return new AddCommentService(stories, subtasks, commentRepository, authors, TestEvents.silent());
     }
 
     private Comment existing(UUID author, String body) {
@@ -167,7 +167,7 @@ class CommentServicesTest {
     void theAuthorEditsAndTheCommentIsMarkedAsEdited() {
         Comment comment = existing(memberId, "old");
 
-        CommentView view = new EditCommentService(commentAccess, commentRepository, authors)
+        CommentView view = new EditCommentService(commentAccess, commentRepository, authors, TestEvents.silent())
                 .execute(new EditCommentCommand(memberId, workspace.getId(), comment.getId(), "  new  "));
 
         assertThat(view.comment().getBody()).isEqualTo("new");
@@ -179,7 +179,7 @@ class CommentServicesTest {
     void savingTheSameTextLeavesNoEditedMarkAndWritesNothing() {
         Comment comment = existing(memberId, "same");
 
-        new EditCommentService(commentAccess, commentRepository, authors)
+        new EditCommentService(commentAccess, commentRepository, authors, TestEvents.silent())
                 .execute(new EditCommentCommand(memberId, workspace.getId(), comment.getId(), "same "));
 
         assertThat(comment.getEditedAt()).isNull();
@@ -190,10 +190,10 @@ class CommentServicesTest {
     void nobodyButTheAuthorEditsOrDeletesAComment() {
         Comment comment = existing(memberId, "mine");
 
-        assertThatThrownBy(() -> new EditCommentService(commentAccess, commentRepository, authors)
+        assertThatThrownBy(() -> new EditCommentService(commentAccess, commentRepository, authors, TestEvents.silent())
                 .execute(new EditCommentCommand(ownerId, workspace.getId(), comment.getId(), "hijacked")))
                 .isInstanceOf(ForbiddenException.class);
-        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository)
+        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository, TestEvents.silent())
                 .execute(new DeleteCommentCommand(ownerId, workspace.getId(), comment.getId())))
                 .isInstanceOf(ForbiddenException.class);
 
@@ -206,7 +206,7 @@ class CommentServicesTest {
     void theAuthorDeletesTheComment() {
         Comment comment = existing(memberId, "bye");
 
-        new DeleteCommentService(commentAccess, commentRepository)
+        new DeleteCommentService(commentAccess, commentRepository, TestEvents.silent())
                 .execute(new DeleteCommentCommand(memberId, workspace.getId(), comment.getId()));
 
         verify(commentRepository).delete(comment);
@@ -217,10 +217,10 @@ class CommentServicesTest {
         Comment foreign = Comment.create(UUID.randomUUID(), UUID.randomUUID(), null, memberId, "elsewhere");
         when(commentRepository.findById(foreign.getId())).thenReturn(Optional.of(foreign));
 
-        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository)
+        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository, TestEvents.silent())
                 .execute(new DeleteCommentCommand(memberId, workspace.getId(), foreign.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> new EditCommentService(commentAccess, commentRepository, authors)
+        assertThatThrownBy(() -> new EditCommentService(commentAccess, commentRepository, authors, TestEvents.silent())
                 .execute(new EditCommentCommand(memberId, workspace.getId(), UUID.randomUUID(), "x")))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
@@ -230,7 +230,7 @@ class CommentServicesTest {
         Comment orphan = Comment.create(workspace.getId(), story.getId(), null, null, "left behind");
         when(commentRepository.findById(orphan.getId())).thenReturn(Optional.of(orphan));
 
-        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository)
+        assertThatThrownBy(() -> new DeleteCommentService(commentAccess, commentRepository, TestEvents.silent())
                 .execute(new DeleteCommentCommand(ownerId, workspace.getId(), orphan.getId())))
                 .isInstanceOf(ForbiddenException.class);
     }

@@ -106,7 +106,8 @@ class SubtaskPullRequestSyncTest {
         syncer = new PullRequestSyncer(
                 connectionRepository, cipher, github, storyRepository, subtaskRepository,
                 new SubtaskWorkflow(subtaskRepository, storyRepository, new ActivityLog(activityRepository)), boardRepository, repositoryPort,
-                workspaceRepository, Clock.fixed(now, ZoneOffset.UTC)
+                workspaceRepository, Clock.fixed(now, ZoneOffset.UTC),
+                TestEvents.silent()
         );
         lenient().when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         lenient().when(connectionRepository.findByUserId(userId))

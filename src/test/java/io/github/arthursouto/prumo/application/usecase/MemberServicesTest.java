@@ -68,8 +68,8 @@ class MemberServicesTest {
         workspace.addMember(memberId, WorkspaceRole.MEMBER, Instant.parse("2026-12-01T12:00:00Z"));
         when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         WorkspaceAccess access = new WorkspaceAccess(workspaceRepository);
-        remove = new RemoveWorkspaceMemberService(access, workspaceRepository, presences);
-        leave = new LeaveWorkspaceService(access, workspaceRepository, presences);
+        remove = new RemoveWorkspaceMemberService(access, workspaceRepository, presences, TestEvents.silent());
+        leave = new LeaveWorkspaceService(access, workspaceRepository, presences, TestEvents.silent());
         changeRole = new ChangeMemberRoleService(access, workspaceRepository, userRepository);
     }
 

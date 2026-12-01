@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { originSession } from "./origin";
 import { RealtimeProvider, useRealtime, useRealtimeSession, useRealtimeStatus } from "./RealtimeProvider";
 
 type Answer = number | string[] | "hang" | "fail";
@@ -133,6 +134,16 @@ describe("RealtimeProvider", () => {
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(status()).toBe("open"));
+  });
+
+  it("lends this tab's id to the changes it sends while mounted", async () => {
+    stubFetch("hang");
+    const view = mount();
+    await vi.waitFor(() => expect(status()).toBe("open"));
+
+    expect(originSession()).toBe(screen.getByTestId("session").textContent);
+    view.unmount();
+    expect(originSession()).toBeNull();
   });
 
   it("aborts the stream when it unmounts", async () => {

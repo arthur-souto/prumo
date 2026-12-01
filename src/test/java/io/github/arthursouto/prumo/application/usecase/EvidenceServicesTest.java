@@ -434,7 +434,7 @@ class EvidenceServicesTest {
         Evidence onFirst = uploaded(memberId, criterion.id()).evidence();
         Evidence onSecond = uploaded(memberId, secondCriterion.id()).evidence();
 
-        new UpdateStoryService(stories, storyRepository, activity, evidenceRepository).execute(new UpdateStoryCommand(
+        new UpdateStoryService(stories, storyRepository, activity, evidenceRepository, TestEvents.silent()).execute(new UpdateStoryCommand(
                 memberId, workspace.getId(), "PRU-1", "Login", null, StoryPriority.MEDIUM, null, List.of(),
                 List.of(new ChecklistInput(secondCriterion.id(), "Remembers the email address", true))));
 
@@ -448,7 +448,7 @@ class EvidenceServicesTest {
         uploaded(memberId, null);
         uploaded(ownerId, criterion.id());
 
-        new DeleteStoryService(stories, storyRepository, evidenceRepository, storage).execute(new DeleteStoryCommand(adminId, workspace.getId(), "PRU-1"));
+        new DeleteStoryService(stories, storyRepository, evidenceRepository, storage, TestEvents.silent()).execute(new DeleteStoryCommand(adminId, workspace.getId(), "PRU-1"));
 
         verify(storyRepository).deleteById(story.getId());
         assertThat(storage.keys()).isEmpty();
@@ -457,7 +457,7 @@ class EvidenceServicesTest {
     @Test
     void aMemberEditsTheStoryButCannotDeleteItNorItsEvidenceFiles() {
         uploaded(memberId, null);
-        DeleteStoryService delete = new DeleteStoryService(stories, storyRepository, evidenceRepository, storage);
+        DeleteStoryService delete = new DeleteStoryService(stories, storyRepository, evidenceRepository, storage, TestEvents.silent());
 
         assertThatThrownBy(() -> delete.execute(new DeleteStoryCommand(memberId, workspace.getId(), "PRU-1")))
                 .isInstanceOfSatisfying(PermissionDeniedException.class,
