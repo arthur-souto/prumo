@@ -31,7 +31,7 @@
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
 - **Perfil e papéis:** cada pessoa troca nome, foto e senha em Configurações; donos e admins dão uma foto ao workspace; e todo membro vê quem está no workspace e o que cada papel pode fazer. Veja [docs/perfil.md](docs/perfil.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
-- **Histórico de atividade** de cada história, com o que foi feito por pessoas e pelo GitHub, e comentários em Markdown.
+- **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
 - **Português e inglês**, tema claro e escuro.
 
@@ -64,6 +64,16 @@
     <td width="50%">
       <img src="docs/imagens/evidencia-ampliada.png" alt="Evidência ampliada mostrando um print do quadro, com autor, data, tamanho, setas de navegação, Abrir original, lixeira e o seletor Comprova o critério de aceite">
       <p align="center"><sub><b>Evidência ampliada</b>: autor, navegação e o vínculo com um critério de aceite.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/imagens/convite.png" alt="Página do convite com o workspace, o papel Membro, quem convidou, a validade do link e o botão Aceitar convite">
+      <p align="center"><sub><b>Convite</b>: quem abre o link vê o workspace, o papel e até quando ele vale.</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/imagens/membros-e-papeis.png" alt="Card Membros com as pessoas do workspace, suas fotos e papéis, e o que cada papel pode fazer, com o papel de quem vê destacado">
+      <p align="center"><sub><b>Membros e papéis</b>: quem está no workspace e o que cada papel pode fazer.</sub></p>
     </td>
   </tr>
 </table>

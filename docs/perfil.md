@@ -12,6 +12,11 @@ Em **Configurações → Perfil**:
 
 Quem entrou com o GitHub começa com a foto do GitHub. Enviar uma foto a substitui; remover volta às iniciais.
 
+<p align="center">
+  <img src="imagens/historico-com-fotos.png" alt="Histórico de atividade de uma história, com a foto de cada pessoa ao lado de cada mudança e o ícone do GitHub nas mudanças automáticas" width="100%">
+</p>
+<p align="center"><sub><b>Histórico</b>: cada mudança mostra a foto de quem a fez; as do GitHub ficam com o ícone de robô.</sub></p>
+
 ## Senha
 
 Em **Configurações → Senha**, informe a senha atual e a nova (de 8 a 72 caracteres, digitada duas vezes).
@@ -41,6 +46,11 @@ O card **Membros** lista as pessoas (dono, admins e membros, nessa ordem), marca
 | `MEMBER` | Trabalha no quadro: cria, edita e move histórias e subtarefas, comenta, envia evidências e cria branches. Não muda configurações, sprints nem convites. |
 
 As permissões são sempre checadas no servidor; a interface só esconde o que o papel não permite. Ainda não há como mudar o papel de quem já entrou.
+
+<p align="center">
+  <img src="imagens/membros-e-papeis.png" alt="Card Membros com duas pessoas, uma Dono e outra Membro, cada uma com sua foto, e a lista do que cada papel pode fazer com o papel Dono destacado como Seu papel" width="100%">
+</p>
+<p align="center"><sub><b>Membros</b>: quem está no workspace, com foto e papel, e o que cada papel pode fazer.</sub></p>
 
 ## API
 
