@@ -15,7 +15,6 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { Alert } from "@/components/ui/Alert";
 import { useToast } from "@/components/ui/Toast";
 import { Plus, RefreshCw, Columns3 } from "lucide-react";
@@ -391,7 +390,6 @@ export function BoardView({
           onPick={openPicked}
         />
         <div className={styles.toolbarActions}>
-          <PresenceAvatars />
           {canEdit && repositories.length > 0 ? (
             <Button size="sm" loading={syncing} icon={<RefreshCw size={14} aria-hidden="true" />} onClick={syncPullRequests}>
               {syncing ? t("board.syncing") : t("board.syncNow")}
