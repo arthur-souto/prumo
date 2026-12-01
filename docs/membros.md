@@ -57,7 +57,7 @@ O Prumo não troca o token sozinho por outro membro: isso daria a alguém acesso
 
 ## Na tela
 
-Em **Configurações do workspace** (`/workspaces/{id}`), o card **Membros** mostra uma tabela com foto, nome, e-mail, papel e data de entrada de cada pessoa (dono, admins e membros, nessa ordem; você aparece marcado com "(você)"). Enquanto carrega, aparecem linhas de esqueleto; se a lista não carregar, há um aviso com **Tentar de novo**.
+Na aba **Membros** da barra lateral (`/workspaces/{id}/members`), aberta a todos os membros, o card **Membros** mostra uma tabela com foto, nome, e-mail, papel e data de entrada de cada pessoa (dono, admins e membros, nessa ordem; você aparece marcado com "(você)"). Enquanto carrega, aparecem linhas de esqueleto; se a lista não carregar, há um aviso com **Tentar de novo**.
 
 - **Trocar papel:** quem tem `MANAGE_MEMBERS` (donos e admins) vê, na coluna **Papel**, um seletor com Admin, Membro e Leitor em cada linha, menos na do dono, que mostra só o selo (o papel do dono não muda). Escolher outro papel já salva. O resultado ("Zoe agora é Leitor") aparece num aviso e é anunciado para leitores de tela. Depois, a lista e as permissões da página são recarregadas, porque a troca pode ser a sua. Se o servidor recusar (por exemplo, o último admin), a mensagem da regra aparece e o seletor volta ao papel de antes. Membros e leitores veem o papel de cada pessoa como um selo, sem seletor.
 - **Remover:** donos e admins veem o botão **Remover** em cada linha, menos na do dono e na própria. Antes de remover, uma confirmação diz o nome da pessoa e que as histórias dela ficam sem responsável. Depois, a lista é recarregada.

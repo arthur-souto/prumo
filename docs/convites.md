@@ -38,7 +38,7 @@ Regras na criação:
 
 ## Na interface
 
-Em **Configurações** do workspace, donos e admins veem o cartão **Convites**. Membros comuns não veem esse cartão, e a API recusa as rotas mesmo assim.
+Na aba **Membros** do workspace, donos e admins veem o cartão **Convites**. Membros comuns não veem esse cartão, e a API recusa as rotas mesmo assim.
 
 1. Preencha o **e-mail** (opcional) e escolha o **papel** (Membro, Admin ou Leitor).
 2. Clique em **Gerar link**. O link aparece logo abaixo, já selecionado, com o botão **Copiar** e a data até quando ele vale. Ele só aparece nesse momento: se sair da página sem copiar, use *Gerar novo link*.
