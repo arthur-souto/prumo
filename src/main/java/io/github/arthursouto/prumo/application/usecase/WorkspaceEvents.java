@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceEventPort;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventActor;
+import io.github.arthursouto.prumo.application.port.out.realtime.LatePayload;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
 import io.github.arthursouto.prumo.domain.model.comment.Comment;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
@@ -93,7 +94,13 @@ public class WorkspaceEvents {
             return add(new Pending(BoardPayloads.STORY_UPDATED, storyId, null, new LinkedHashSet<>(changed)));
         }
 
-        /** The story is already saved in its new place; {@code afterStoryId} is the story right above it there. */
+        /**
+         * The story is already saved in its new place; {@code afterStoryId} is the story right above it there, as the
+         * move found it. The event carries the story above it <em>when it gets its version</em>, read from the column
+         * under the workspace's sequencer: two moves into the same column that were saved in one order and published
+         * in the other still tell the clients the order the database has. {@code afterStoryId} is what is sent when
+         * that cannot be read (the story is no longer in the column, or the read fails).
+         */
         public Batch storyMoved(UserStory story, UUID fromColumnId, UUID afterStoryId) {
             keys.put(story.getId(), story.getKey());
             return add(new Pending(BoardPayloads.STORY_MOVED, story.getId(), new BoardPayloads.StoryMoved(story.getId(),
@@ -186,7 +193,9 @@ public class WorkspaceEvents {
             return switch (change.type()) {
                 case BoardPayloads.STORY_CREATED, BoardPayloads.STORY_UPDATED -> keyOf(change.storyId())
                         .map(key -> event(change.type(), new BoardPayloads.StoryChanged(change.storyId(), key, List.copyOf(change.changed()))));
-                case BoardPayloads.STORY_MOVED, BoardPayloads.STORY_DELETED -> Optional.of(event(change.type(), change.data()));
+                case BoardPayloads.STORY_MOVED -> Optional.of(new WorkspaceEvent(change.type(), actor,
+                        (LatePayload) () -> placedNow((BoardPayloads.StoryMoved) change.data())));
+                case BoardPayloads.STORY_DELETED -> Optional.of(event(change.type(), change.data()));
                 case BoardPayloads.SUBTASK_CREATED, BoardPayloads.SUBTASK_UPDATED, BoardPayloads.SUBTASK_DELETED -> {
                     Subtask subtask = (Subtask) change.data();
                     yield keyOf(change.storyId()).map(storyKey -> event(change.type(), new BoardPayloads.SubtaskChanged(
@@ -208,6 +217,22 @@ public class WorkspaceEvents {
                             new BoardPayloads.CommentChanged(comment.getId(), storyKey, comment.getSubtaskKey(), null)));
                 }
             };
+        }
+
+        /** The move as the column is now: the story right above it, or the one the move found when it cannot be read. */
+        private BoardPayloads.StoryMoved placedNow(BoardPayloads.StoryMoved moved) {
+            try {
+                List<UserStory> column = storyRepository.findAllByColumnId(moved.columnId());
+                for (int index = 0; index < column.size(); index++) {
+                    if (column.get(index).getId().equals(moved.storyId())) {
+                        return new BoardPayloads.StoryMoved(moved.storyId(), moved.key(), moved.fromColumnId(), moved.columnId(),
+                                index == 0 ? null : column.get(index - 1).getId(), moved.columnSource());
+                    }
+                }
+            } catch (RuntimeException unreadable) {
+                // the move's own answer stands
+            }
+            return moved;
         }
 
         private WorkspaceEvent event(String type, Object payload) {
