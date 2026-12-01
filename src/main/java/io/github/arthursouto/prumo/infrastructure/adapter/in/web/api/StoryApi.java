@@ -78,7 +78,19 @@ public interface StoryApi {
             @PathVariable String key
     );
 
-    @Operation(summary = "Update a story", security = @SecurityRequirement(name = "bearerAuth"))
+    @Operation(
+            summary = "Update a story",
+            description = "Replaces the editable fields, if the story is still at the `version` sent. If someone else changed it since, "
+                    + "nothing is written and the answer is 409 with code STORY_VERSION_CONFLICT, the story as it is now "
+                    + "(`current`, `currentVersion`) and the fields that conflict (`conflicts`).",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Story updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid fields, or no version"),
+            @ApiResponse(responseCode = "404", description = "Story not found or the user is not a member"),
+            @ApiResponse(responseCode = "409", description = "The story changed since the version sent (STORY_VERSION_CONFLICT)")
+    })
     @PutMapping("/{key}")
     StoryResponse update(
             @Parameter(hidden = true) Authentication authentication,

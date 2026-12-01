@@ -38,13 +38,27 @@ public final class BoardPayloads {
     private BoardPayloads() {
     }
 
-    /** A story was created or changed: the client fetches it. {@code changed} names the fields, empty on creation. */
-    public record StoryChanged(UUID storyId, String key, List<String> changed) {
+    /**
+     * A story was created or changed: the client fetches it. {@code changed} names the fields, empty on creation.
+     * {@code version} is the story's version after the change (see {@code UserStory.getVersion}), null when unknown.
+     */
+    public record StoryChanged(UUID storyId, String key, List<String> changed, Long version) {
+
+        public StoryChanged(UUID storyId, String key, List<String> changed) {
+            this(storyId, key, changed, null);
+        }
     }
 
-    /** A story moved; {@code afterStoryId} is the story right above it in its column after the move, null at the top. */
+    /**
+     * A story moved; {@code afterStoryId} is the story right above it in its column after the move, null at the top.
+     * {@code version} is the story's version after the move, null when unknown.
+     */
     public record StoryMoved(UUID storyId, String key, UUID fromColumnId, UUID columnId, UUID afterStoryId,
-                             ChangeSource columnSource) {
+                             ChangeSource columnSource, Long version) {
+
+        public StoryMoved(UUID storyId, String key, UUID fromColumnId, UUID columnId, UUID afterStoryId, ChangeSource columnSource) {
+            this(storyId, key, fromColumnId, columnId, afterStoryId, columnSource, null);
+        }
     }
 
     public record StoryDeleted(UUID storyId, String key) {

@@ -13,6 +13,7 @@ public record UpdateStoryCommand(
         StoryPriority priority,
         Integer storyPoints,
         List<String> labels,
-        List<ChecklistInput> acceptanceCriteria
+        List<ChecklistInput> acceptanceCriteria,
+        Long version
 ) {
 }

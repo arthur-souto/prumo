@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationExcep
 import io.github.arthursouto.prumo.application.exceptions.InvalidAuthorizationCodeException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidRefreshTokenException;
 import io.github.arthursouto.prumo.application.exceptions.InviteUnavailableException;
+import io.github.arthursouto.prumo.application.exceptions.StoryVersionConflictException;
 import io.github.arthursouto.prumo.application.exceptions.WrongPasswordException;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
@@ -13,6 +14,7 @@ import io.github.arthursouto.prumo.domain.exceptions.DomainException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
 import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.StoryResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -125,6 +127,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDataIntegrity(DataIntegrityViolationException exception) {
         LOGGER.warn("Data integrity violation", exception);
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The request conflicts with existing data");
+    }
+
+    /**
+     * The edit started from an old version of the story. Besides the code, it answers the story as it is now and the
+     * fields that conflict, so the client can show both versions; everything in it is already readable by the caller,
+     * who holds EDIT_STORIES on the workspace.
+     */
+    @ExceptionHandler(StoryVersionConflictException.class)
+    public ProblemDetail handleStoryVersionConflict(StoryVersionConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("code", StoryVersionConflictException.CODE);
+        problem.setProperty("currentVersion", exception.getCurrent().getVersion());
+        problem.setProperty("current", StoryResponse.from(exception.getCurrent()));
+        problem.setProperty("conflicts", exception.getConflicts());
+        return problem;
     }
 
     @ExceptionHandler(ConflictException.class)

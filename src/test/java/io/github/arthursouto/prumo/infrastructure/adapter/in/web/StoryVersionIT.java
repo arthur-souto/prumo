@@ -1,0 +1,226 @@
+package io.github.arthursouto.prumo.infrastructure.adapter.in.web;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Saving from an outdated copy of a story, from the HTTP request down to PostgreSQL: the version starts at 0 and grows
+ * with every write to the story (an edit, a move), an edit from the version the form saw is applied, an edit from an
+ * older one answers 409 with the story as it is now and writes nothing, and an edit without a version is a 400.
+ */
+@Testcontainers
+@SpringBootTest
+@AutoConfigureMockMvc
+class StoryVersionIT {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+
+    private static final String PASSWORD = "s3cret-pass";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        Path keys = writeKeyPair();
+        registry.add("app.security.jwt.private-key", () -> "file:" + keys.resolve("private.pem"));
+        registry.add("app.security.jwt.public-key", () -> "file:" + keys.resolve("public.pem"));
+        registry.add("spring.security.oauth2.client.registration.github.client-id", () -> "test-client");
+        registry.add("spring.security.oauth2.client.registration.github.client-secret", () -> "test-secret");
+        registry.add("app.github.polling.enabled", () -> "false");
+        registry.add("app.sprints.snapshots.enabled", () -> "false");
+        registry.add("app.storage.cleanup.enabled", () -> "false");
+        registry.add("app.storage.webp.convert-stored", () -> "false");
+        registry.add("app.storage.root", () -> temporaryFolder("prumo-story-version").toString());
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    private record Account(UUID id, String email, String token) {
+    }
+
+    private static Path temporaryFolder(String prefix) {
+        try {
+            Path folder = Files.createTempDirectory(prefix);
+            folder.toFile().deleteOnExit();
+            return folder;
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static Path writeKeyPair() {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            KeyPair pair = generator.generateKeyPair();
+            Path dir = temporaryFolder("prumo-jwt");
+            Files.writeString(dir.resolve("private.pem"), pem("PRIVATE KEY", pair.getPrivate().getEncoded()));
+            Files.writeString(dir.resolve("public.pem"), pem("PUBLIC KEY", pair.getPublic().getEncoded()));
+            return dir;
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static String pem(String type, byte[] der) {
+        return "-----BEGIN " + type + "-----\n"
+                + Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(der)
+                + "\n-----END " + type + "-----\n";
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    private Account account() throws Exception {
+        String email = UUID.randomUUID() + "@test.dev";
+        JsonNode user = body(mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"U\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        JsonNode tokens = body(mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn());
+
+        return new Account(UUID.fromString(user.get("id").asString()), email, tokens.get("access_token").asString());
+    }
+
+    private static <T extends AbstractMockHttpServletRequestBuilder<?>> T as(Account account, T request) {
+        request.header(HttpHeaders.AUTHORIZATION, "Bearer " + account.token());
+        return request;
+    }
+
+    private UUID workspaceOf(Account owner) throws Exception {
+        JsonNode workspace = body(mockMvc.perform(as(owner, post("/api/v1/workspaces")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Team\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        return UUID.fromString(workspace.get("id").asString());
+    }
+
+    private void join(UUID workspaceId, Account account, String role) {
+        jdbc.update("INSERT INTO workspace_members (id, workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?, now())",
+                UUID.randomUUID(), workspaceId, account.id(), role);
+    }
+
+    private String base(UUID workspaceId) {
+        return "/api/v1/workspaces/" + workspaceId;
+    }
+
+    private int history(UUID workspaceId) {
+        return jdbc.queryForObject("SELECT count(*) FROM workspace_activity WHERE workspace_id = ?", Integer.class, workspaceId);
+    }
+
+    private JsonNode createStory(Account owner, UUID workspaceId, String title) throws Exception {
+        return body(mockMvc.perform(as(owner, post(base(workspaceId) + "/stories")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + title + "\",\"labels\":[\"api\"]}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+    }
+
+    private MvcResult edit(Account who, UUID workspaceId, String key, String body) throws Exception {
+        return mockMvc.perform(as(who, put(base(workspaceId) + "/stories/" + key)).contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    @Test
+    void theVersionGrowsWithEveryWriteAndAnEditFromAnOldOneIsRefusedWithoutWritingAnything() throws Exception {
+        Account ana = account();
+        Account bia = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, bia, "MEMBER");
+        JsonNode created = createStory(ana, workspaceId, "First");
+        String key = created.get("key").asString();
+        assertThat(created.get("version").asLong()).isZero();
+
+        // both open the story at version 0; Bia edits it, then moves it
+        MvcResult biaEdit = edit(bia, workspaceId, key, "{\"title\":\"By Bia\",\"labels\":[\"api\"],\"version\":0}");
+        assertThat(biaEdit.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(biaEdit).get("version").asLong()).isEqualTo(1L);
+        JsonNode board = body(mockMvc.perform(as(bia, get(base(workspaceId) + "/board"))).andExpect(status().isOk()).andReturn());
+        String doing = board.get("columns").get(1).get("id").asString();
+        mockMvc.perform(as(bia, put(base(workspaceId) + "/stories/" + key + "/move")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"columnId\":\"" + doing + "\"}")).andExpect(status().isOk());
+        JsonNode now = body(mockMvc.perform(as(ana, get(base(workspaceId) + "/stories/" + key))).andExpect(status().isOk()).andReturn());
+        assertThat(now.get("version").asLong()).isEqualTo(2L);
+
+        // Ana still has version 0 (and then 1, which a move has made old too)
+        for (long stale : new long[] {0, 1}) {
+            MvcResult refused = edit(ana, workspaceId, key, "{\"title\":\"By Ana\",\"labels\":[\"web\"],\"version\":" + stale + "}");
+            JsonNode problem = body(refused);
+            assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+            assertThat(refused.getResponse().getContentType()).contains("application/problem+json");
+            assertThat(problem.get("code").asString()).isEqualTo("STORY_VERSION_CONFLICT");
+            assertThat(problem.get("currentVersion").asLong()).isEqualTo(2L);
+            assertThat(problem.get("current").get("title").asString()).isEqualTo("By Bia");
+            assertThat(problem.get("current").get("columnId").asString()).isEqualTo(doing);
+            assertThat(problem.get("conflicts").isArray()).isTrue();
+            assertThat(problem.get("conflicts").size()).isZero();
+            assertThat(refused.getResponse().getContentAsString()).doesNotContain("@test.dev");
+        }
+        assertThat(jdbc.queryForObject("SELECT title FROM user_stories WHERE story_key = ? AND workspace_id = ?", String.class, key, workspaceId))
+                .isEqualTo("By Bia");
+        assertThat(jdbc.queryForList("SELECT label FROM story_labels WHERE story_id = ?", String.class, UUID.fromString(created.get("id").asString())))
+                .containsExactly("api");
+
+        // reading the story again and editing from its version works
+        MvcResult retried = edit(ana, workspaceId, key, "{\"title\":\"By Ana\",\"labels\":[\"api\",\"web\"],\"version\":2}");
+        assertThat(retried.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(retried).get("version").asLong()).isEqualTo(3L);
+    }
+
+    @Test
+    void anEditWithoutAVersionIsABadRequestAndAViewerIsStillForbidden() throws Exception {
+        Account ana = account();
+        Account viewer = account();
+        UUID workspaceId = workspaceOf(ana);
+        join(workspaceId, viewer, "VIEWER");
+        String key = createStory(ana, workspaceId, "First").get("key").asString();
+
+        assertThat(edit(ana, workspaceId, key, "{\"title\":\"No version\"}").getResponse().getStatus()).isEqualTo(400);
+        assertThat(edit(ana, workspaceId, key, "{\"title\":\"Negative\",\"version\":-3}").getResponse().getStatus()).isEqualTo(400);
+        assertThat(edit(viewer, workspaceId, key, "{\"title\":\"Viewer\",\"version\":0}").getResponse().getStatus()).isEqualTo(403);
+        assertThat(edit(account(), workspaceId, key, "{\"title\":\"Stranger\",\"version\":0}").getResponse().getStatus()).isEqualTo(404);
+    }
+}

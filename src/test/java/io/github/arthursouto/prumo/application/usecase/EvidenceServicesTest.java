@@ -436,7 +436,7 @@ class EvidenceServicesTest {
 
         new UpdateStoryService(stories, storyRepository, activity, evidenceRepository, TestEvents.silent()).execute(new UpdateStoryCommand(
                 memberId, workspace.getId(), "PRU-1", "Login", null, StoryPriority.MEDIUM, null, List.of(),
-                List.of(new ChecklistInput(secondCriterion.id(), "Remembers the email address", true))));
+                List.of(new ChecklistInput(secondCriterion.id(), "Remembers the email address", true)), null));
 
         assertThat(evidenceRepository.findById(onFirst.getId()).orElseThrow().getCriterionId()).isNull();
         assertThat(evidenceRepository.findById(onSecond.getId()).orElseThrow().getCriterionId()).isEqualTo(secondCriterion.id());

@@ -139,7 +139,8 @@ public class StoryController implements StoryApi {
                 request.priority(),
                 request.storyPoints(),
                 request.labels(),
-                inputs(request.acceptanceCriteria())
+                inputs(request.acceptanceCriteria()),
+                request.version()
         )));
     }
 

@@ -1,9 +1,11 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.application.exceptions.StoryVersionConflictException;
 import io.github.arthursouto.prumo.application.port.in.UpdateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
+import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.ChecklistItem;
 import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
@@ -14,7 +16,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Edits a story's fields. The edit says which version of the story it started from: if the story has changed since, it
+ * is not applied and the caller gets a {@link StoryVersionConflictException} with the story as it is now. Losing a race
+ * at the moment of saving (someone saved between the read and the write) is handled the same way: the story is read
+ * again, up to {@link #MAX_ATTEMPTS} times, and the check starts over against what is stored now.
+ */
 public class UpdateStoryService implements UpdateStoryUseCase {
+
+    private static final int MAX_ATTEMPTS = 3;
 
     private final StoryLookup stories;
     private final StoryRepositoryPort storyRepository;
@@ -32,7 +42,25 @@ public class UpdateStoryService implements UpdateStoryUseCase {
 
     @Override
     public UserStory execute(UpdateStoryCommand command) {
-        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
+
+            if (!Objects.equals(command.version(), story.getVersion())) {
+                throw new StoryVersionConflictException(story, List.of());
+            }
+
+            try {
+                return apply(command, story);
+            } catch (StoryChangedException lostTheRace) {
+                // someone saved between the read and the write: read again and check against what is stored now
+            }
+        }
+
+        throw new StoryVersionConflictException(
+                stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES), List.of());
+    }
+
+    private UserStory apply(UpdateStoryCommand command, UserStory story) {
         Snapshot before = Snapshot.of(story);
 
         story.update(

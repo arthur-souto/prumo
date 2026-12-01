@@ -383,7 +383,7 @@ class EvidenceIT {
                 .andExpect(jsonPath("$.criterionId").value(story.criteria().get(0).toString()));
 
         mockMvc.perform(as(owner, put("/api/v1/workspaces/" + story.workspaceId() + "/stories/" + story.key())).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Login\",\"acceptanceCriteria\":[{\"id\":\"" + story.criteria().get(1) + "\",\"text\":\"Remembers the email\",\"done\":true}]}"))
+                        .content("{\"title\":\"Login\",\"acceptanceCriteria\":[{\"id\":\"" + story.criteria().get(1) + "\",\"text\":\"Remembers the email\",\"done\":true}],\"version\":0}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(as(owner, get(url)))

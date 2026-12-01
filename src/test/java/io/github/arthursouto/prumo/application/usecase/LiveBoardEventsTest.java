@@ -134,8 +134,8 @@ class LiveBoardEventsTest {
         UpdateStoryService service = new UpdateStoryService(stories, storyRepository, new ActivityLog(activityRepository),
                 mock(io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort.class), events);
 
-        service.execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Renamed", null, null, 5, List.of(), List.of()));
-        service.execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Renamed", null, null, 5, List.of(), List.of()));
+        service.execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Renamed", null, null, 5, List.of(), List.of(), null));
+        service.execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Renamed", null, null, 5, List.of(), List.of(), null));
 
         assertThat(published.all()).containsExactly(new WorkspaceEvent(BoardPayloads.STORY_UPDATED, me(),
                 new BoardPayloads.StoryChanged(story.getId(), "PRU-1", List.of("title", "points"))));
