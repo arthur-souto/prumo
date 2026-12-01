@@ -39,9 +39,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The real-time channel over a real socket (random port, a plain HTTP client reading the stream) through the real
- * security chain, async dispatch included: a member gets the snapshot first, a stranger gets 404, a removed member's
- * stream closes right away and every stream closes when the token that opened it expires.
+ * The real-time channel and presence over a real socket (random port, a plain HTTP client reading the stream) through
+ * the real security chain, async dispatch included: a member gets the snapshot first, a stranger gets 404, the others
+ * hear who joins, views and leaves, a removed member's stream closes right away, presence expires without heartbeats
+ * or after a closed tab's grace, and every stream closes when the token that opened it expires.
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -55,6 +56,7 @@ class RealtimeIT {
     private static final String CLOSED = "\u0000closed";
     /** Short enough to watch a stream close at the token's expiry. */
     private static final Duration TOKEN_TTL = Duration.ofSeconds(8);
+    private static final Duration PRESENCE_TIMEOUT = Duration.ofSeconds(6);
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -69,6 +71,11 @@ class RealtimeIT {
         registry.add("app.storage.cleanup.enabled", () -> "false");
         registry.add("app.storage.webp.convert-stored", () -> "false");
         registry.add("app.storage.root", () -> temporaryFolder("prumo-realtime").toString());
+        // short timings, so expiry happens within the test; keep-alives also reveal a closed client quickly
+        registry.add("app.realtime.presence-timeout", () -> PRESENCE_TIMEOUT.toMillis() + "ms");
+        registry.add("app.realtime.disconnect-grace", () -> "1s");
+        registry.add("app.realtime.sweep-interval", () -> "300ms");
+        registry.add("app.realtime.keep-alive-interval", () -> "500ms");
     }
 
     @LocalServerPort
@@ -100,6 +107,17 @@ class RealtimeIT {
                 }
                 if (line.startsWith("data:")) {
                     return json.readTree(line.substring("data:".length()));
+                }
+            }
+        }
+
+        /** The next message of {@code type}, skipping others; null when it closed or timed out. */
+        JsonNode next(JsonMapper json, String type, Duration timeout) throws InterruptedException {
+            long deadline = System.nanoTime() + timeout.toNanos();
+            while (true) {
+                JsonNode message = next(json, Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
+                if (message == null || message.get("type").asString().equals(type)) {
+                    return message;
                 }
             }
         }
@@ -207,6 +225,119 @@ class RealtimeIT {
         assertThat(connection.closesWithin(TOKEN_TTL.plusSeconds(5))).isTrue();
     }
 
+    @Test
+    void theOthersHearWhoJoinsAndWhatTheyViewButNobodySeesThemselves() throws Exception {
+        Account owner = account("Owner");
+        Account ana = account("Ana");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, ana, "VIEWER");
+        Connection ownerStream = connect(owner, workspaceId, UUID.randomUUID());
+        assertThat(ownerStream.next(json, "presence.snapshot", Duration.ofSeconds(5)).get("payload").get("members")).isEmpty();
+        UUID anaTab = UUID.randomUUID();
+        Connection anaStream = connect(ana, workspaceId, anaTab);
+        anaStream.next(json, "presence.snapshot", Duration.ofSeconds(5));
+
+        assertThat(heartbeat(ana, workspaceId, anaTab, "pru-1")).isEqualTo(204);
+
+        JsonNode joined = ownerStream.next(json, "presence.joined", Duration.ofSeconds(5));
+        assertThat(joined).isNotNull();
+        assertThat(joined.get("payload").get("userId").asString()).isEqualTo(ana.id().toString());
+        assertThat(joined.get("payload").get("name").asString()).isEqualTo("Ana");
+        assertThat(joined.get("payload").get("viewing").get(0).asString()).isEqualTo("PRU-1");
+        assertThat(joined.get("payload").has("email")).isFalse();
+        assertThat(joined.get("payload").has("role")).isFalse();
+
+        heartbeat(ana, workspaceId, UUID.randomUUID(), "PRU-2");
+        JsonNode viewing = ownerStream.next(json, "presence.viewing", Duration.ofSeconds(5));
+        assertThat(viewing.get("payload").get("viewing").toString()).isEqualTo("[\"PRU-1\",\"PRU-2\"]");
+
+        heartbeat(owner, workspaceId, UUID.randomUUID(), null);
+        assertThat(anaStream.next(json, "presence.joined", Duration.ofSeconds(5)).get("payload").get("userId").asString())
+                .isEqualTo(owner.id().toString());
+
+        Connection anaAgain = connect(ana, workspaceId, UUID.randomUUID());
+        JsonNode snapshot = anaAgain.next(json, "presence.snapshot", Duration.ofSeconds(5));
+        assertThat(snapshot.get("payload").get("members")).hasSize(1);
+        assertThat(snapshot.get("payload").get("members").get(0).get("userId").asString()).isEqualTo(owner.id().toString());
+    }
+
+    @Test
+    void someoneWithoutHeartbeatsLeavesAfterTheTimeout() throws Exception {
+        Account owner = account("Owner");
+        Account ana = account("Ana");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, ana, "MEMBER");
+        Connection ownerStream = connect(owner, workspaceId, UUID.randomUUID());
+        heartbeat(ana, workspaceId, UUID.randomUUID(), null);
+        assertThat(ownerStream.next(json, "presence.joined", Duration.ofSeconds(5))).isNotNull();
+
+        JsonNode left = ownerStream.next(json, "presence.left", PRESENCE_TIMEOUT.plusSeconds(3));
+
+        assertThat(left).isNotNull();
+        assertThat(left.get("payload").get("userId").asString()).isEqualTo(ana.id().toString());
+    }
+
+    @Test
+    void closingTheTabTakesThePersonOfflineAfterTheGraceNotTheTimeout() throws Exception {
+        Account owner = account("Owner");
+        Account ana = account("Ana");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, ana, "MEMBER");
+        Connection ownerStream = connect(owner, workspaceId, UUID.randomUUID());
+        UUID anaTab = UUID.randomUUID();
+        Connection anaStream = connect(ana, workspaceId, anaTab);
+        anaStream.next(json, "presence.snapshot", Duration.ofSeconds(5));
+        heartbeat(ana, workspaceId, anaTab, null);
+        assertThat(ownerStream.next(json, "presence.joined", Duration.ofSeconds(5))).isNotNull();
+        long closedAt = System.nanoTime();
+
+        anaStream.body().close();
+
+        assertThat(ownerStream.next(json, "presence.left", PRESENCE_TIMEOUT)).isNotNull();
+        assertThat(Duration.ofNanos(System.nanoTime() - closedAt)).isLessThan(PRESENCE_TIMEOUT);
+    }
+
+    @Test
+    void aRemovedMemberGoesOfflineForTheOthersAtOnce() throws Exception {
+        Account owner = account("Owner");
+        Account ana = account("Ana");
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, ana, "MEMBER");
+        Connection ownerStream = connect(owner, workspaceId, UUID.randomUUID());
+        heartbeat(ana, workspaceId, UUID.randomUUID(), null);
+        assertThat(ownerStream.next(json, "presence.joined", Duration.ofSeconds(5))).isNotNull();
+
+        http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/members/" + ana.id()))
+                .header("Authorization", "Bearer " + owner.token()).DELETE().build(), HttpResponse.BodyHandlers.discarding());
+
+        JsonNode left = ownerStream.next(json, "presence.left", Duration.ofSeconds(2));
+        assertThat(left).isNotNull();
+        assertThat(left.get("payload").get("userId").asString()).isEqualTo(ana.id().toString());
+        assertThat(heartbeat(ana, workspaceId, UUID.randomUUID(), null)).isEqualTo(404);
+    }
+
+    @Test
+    void aHeartbeatFromAStrangerOrMalformedIsRefused() throws Exception {
+        Account owner = account("Owner");
+        Account stranger = account("Eve");
+        UUID workspaceId = workspaceOf(owner);
+
+        assertThat(heartbeat(stranger, workspaceId, UUID.randomUUID(), null)).isEqualTo(404);
+        assertThat(send(owner, workspaceId, "{\"sessionId\":\"tab\"}")).isEqualTo(400);
+        assertThat(send(owner, workspaceId, "{\"sessionId\":\"" + UUID.randomUUID() + "\",\"storyKey\":\"<script>\"}")).isEqualTo(400);
+    }
+
+    private int heartbeat(Account account, UUID workspaceId, UUID tab, String storyKey) throws Exception {
+        return send(account, workspaceId, "{\"sessionId\":\"" + tab + "\",\"storyKey\":" + (storyKey == null ? "null" : "\"" + storyKey + "\"") + "}");
+    }
+
+    private int send(Account account, UUID workspaceId, String body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/presence/heartbeat"))
+                .header("Authorization", "Bearer " + account.token())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
     private Connection connect(Account account, UUID workspaceId, UUID sessionId) throws Exception {
         HttpResponse<Stream<String>> response = http.send(HttpRequest.newBuilder(uri(workspaceId, sessionId))
                 .header("Authorization", "Bearer " + account.token())
@@ -248,9 +379,13 @@ class RealtimeIT {
     }
 
     private Account account() throws Exception {
+        return account("U");
+    }
+
+    private Account account(String name) throws Exception {
         String email = UUID.randomUUID() + "@test.dev";
         JsonNode user = post("/api/v1/auth/register", null,
-                "{\"name\":\"U\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+                "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
         JsonNode tokens = post("/api/v1/auth/login", null, "{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
         return new Account(UUID.fromString(user.get("id").asString()), tokens.get("access_token").asString());
     }

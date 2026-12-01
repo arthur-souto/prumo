@@ -1,9 +1,10 @@
-import { act, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { PERMISSION_DENIED_EVENT } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
 import { mockFetch } from "@/test/fetch";
 import { router } from "@/test/navigation";
+import { ana, bruno, stubChannel } from "@/test/realtime";
 import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import { AppShell } from "./AppShell";
@@ -82,5 +83,34 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("navigation", { name: /breadcrumb/i })).toHaveTextContent("Members");
   });
-});
 
+  it("shows who else is online in the top bar on any workspace page, not only the board", async () => {
+    const channel = stubChannel();
+    router.at("/workspaces/w1/backlog");
+    renderWithProviders(
+      <AppShell user={user} workspaces={[{ id: "w1", name: "Prumo", role: "MEMBER", permissions: [...ROLE_PERMISSIONS.MEMBER] }]}>
+        <p>Backlog</p>
+      </AppShell>,
+      { permissions: [] },
+    );
+    await vi.waitFor(() => expect(channel.fetch).toHaveBeenCalled());
+
+    act(() => channel.push("presence.snapshot", { members: [ana, bruno] }));
+
+    const banner = screen.getByRole("banner");
+    expect(await within(banner).findByRole("group", { name: "2 people online: Ana and Bruno" })).toBeInTheDocument();
+  });
+
+  it("opens no channel outside a workspace", () => {
+    const channel = stubChannel();
+    router.at("/");
+    renderWithProviders(
+      <AppShell user={user} workspaces={[]}>
+        <p>Home</p>
+      </AppShell>,
+    );
+
+    expect(channel.fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group", { name: /online/ })).not.toBeInTheDocument();
+  });
+});
