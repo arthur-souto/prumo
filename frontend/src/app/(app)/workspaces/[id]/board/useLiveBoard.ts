@@ -19,7 +19,10 @@ import {
   type SubtaskChanged,
 } from "@/lib/board-events";
 import type { BoardSync, Story } from "@/lib/board-types";
-import { useRealtimeSession, useRealtimeTypes } from "@/lib/realtime/RealtimeProvider";
+import { useRealtime, useRealtimeSession, useRealtimeTypes, useResumeFrom } from "@/lib/realtime/RealtimeProvider";
+
+/** What the server says when a stream opens: where the workspace stands, and whether the tab must reload. */
+type WorkspaceSync = { epoch: string; version: number; resync: boolean; replayed: number };
 
 export type Highlight = "changed" | "appeared";
 
@@ -48,6 +51,9 @@ type LiveBoardOptions = {
  *   so the card that was just dragged does not jump or flicker. The exception is a move this tab did not make itself
  *   (a story the server moved to Done when its last subtask was finished here).
  * - **Drag.** While a card is being dragged, events wait and are applied on drop, so no card moves under the pointer.
+ * - **Reconnection.** Every connection carries the board's position, and the server replays what the tab missed right
+ *   after `workspace.sync`; those events go through the same order rules. When it cannot (a restart, too many missed,
+ *   the buffer no longer has them), `workspace.sync` comes with `resync` and the whole board is read again.
  * - **Created and updated stories** are fetched once (`GET .../stories/{key}`) and kept only if not older than what
  *   the board has. Moves, deletions and subtask progress need no request.
  */
@@ -161,6 +167,14 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
     draggingRef.current = dragging;
     if (!dragging) waiting.current.splice(0).forEach(effect);
   }, [dragging, effect]);
+
+  // a reload in progress has no position yet: the stream then opens without one, and the reload's catches up
+  useResumeFrom(() => (reloading.current ? null : position.current));
+
+  useRealtime<WorkspaceSync>("workspace.sync", (sync) => {
+    // without a position (the board never had one, or its last reload failed) there is nothing to replay against
+    if (sync.resync || position.current === null) void resync();
+  });
 
   useRealtimeTypes(BOARD_EVENTS, (message) => {
     const event = asBoardEvent(message);

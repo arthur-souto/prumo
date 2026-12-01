@@ -60,6 +60,19 @@ describe("GET /api/workspaces/[id]/realtime", () => {
     expect(backendFetch).not.toHaveBeenCalled();
   });
 
+  it("passes on where the tab's board stands, and drops a malformed position without echoing it", async () => {
+    const epoch = "6F1C2D3E-4A5B-4C6D-8E7F-901234567890";
+    await call("w1", `?sessionId=${SESSION}&epoch=${epoch}&since=42`).response;
+    await call("w1", `?sessionId=${SESSION}&epoch=<script>&since=42`).response;
+    await call("w1", `?sessionId=${SESSION}&epoch=${epoch}&since=-1`).response;
+    await call("w1", `?sessionId=${SESSION}&epoch=${epoch}&since=9999999999999999`).response;
+    await call("w1", `?sessionId=${SESSION}&since=42`).response;
+
+    const paths = backendFetch.mock.calls.map(([path]) => path);
+    expect(paths[0]).toBe(`/api/v1/workspaces/w1/realtime?sessionId=${SESSION}&epoch=${epoch.toLowerCase()}&since=42`);
+    expect(paths.slice(1)).toEqual(Array(4).fill(`/api/v1/workspaces/w1/realtime?sessionId=${SESSION}`));
+  });
+
   it("answers 401 without a session cookie", async () => {
     readAccessToken.mockResolvedValueOnce(undefined);
 

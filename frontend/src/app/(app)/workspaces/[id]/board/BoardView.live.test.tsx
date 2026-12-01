@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { board, member, story } from "@/test/fixtures";
 import { requests } from "@/test/fetch";
 import { stubChannel } from "@/test/realtime";
@@ -56,6 +56,10 @@ const moved = (target: Story, columnId: string, afterStoryId: string | null) => 
 });
 
 describe("BoardView, live", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("moves a card a colleague moved, right below the story above it, without asking the server", async () => {
     const { channel } = await live();
 
@@ -170,6 +174,41 @@ describe("BoardView, live", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Story details: PRU-1" })).not.toBeInTheDocument());
     expect(await screen.findByText("Ana deleted this story.")).toBeInTheDocument();
+  });
+
+  it("resumes from its position after a drop: replays what it missed, or reloads when the server says so", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const after: Board = board({ stories: [login], sync: { epoch: "e2", version: 1 } });
+    const { channel } = await live({
+      routes: [
+        { method: "GET", path: `${BASE}/board`, body: after },
+        { method: "GET", path: `${BASE}/repositories`, body: [] },
+      ],
+    });
+    act(() => channel.event("story.moved", moved(deploy, "todo", null), { version: 11 }));
+    await waitFor(() => expect(titles("Done")).toEqual([]));
+    const connections = () => channel.fetch.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/realtime"));
+    expect(connections()[0]).toMatch(/&epoch=e1&since=10$/);
+
+    act(() => channel.down());
+    channel.up();
+    await waitFor(() => expect(connections()).toHaveLength(2), { timeout: 3_000 });
+    expect(connections()[1]).toMatch(/&epoch=e1&since=11$/);
+    channel.push("presence.snapshot", { members: [] });
+    channel.push("workspace.sync", { epoch: "e1", version: 12, resync: false, replayed: 1 });
+    act(() => channel.event("story.deleted", { storyId: reset.id, key: "PRU-2" }, { version: 12 }));
+    await waitFor(() => expect(titles("To Do")).toEqual(["Deploy", "Login page"]));
+    expect(requests(channel.fetch, "GET", `${BASE}/board`)).toHaveLength(0);
+
+    act(() => channel.down());
+    channel.up();
+    await waitFor(() => expect(connections()).toHaveLength(3), { timeout: 3_000 });
+    expect(connections()[2]).toMatch(/&epoch=e1&since=12$/);
+    channel.push("presence.snapshot", { members: [] });
+    channel.push("workspace.sync", { epoch: "e2", version: 1, resync: true, replayed: 0 });
+    await waitFor(() => expect(requests(channel.fetch, "GET", `${BASE}/board`)).toHaveLength(1));
+    await waitFor(() => expect(titles("Done")).toEqual([]));
+    expect(titles("To Do")).toEqual(["Login page"]);
   });
 
   it("keeps working as before when the channel never opens", async () => {
