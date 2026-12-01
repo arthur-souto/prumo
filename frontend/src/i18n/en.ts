@@ -6,6 +6,7 @@ export const en = {
     workspaces: "Workspaces",
     workspace: "Workspace",
     settings: "Settings",
+    invite: "Invite",
   },
   common: {
     cancel: "Cancel",
@@ -176,6 +177,50 @@ export const en = {
     revoked: "Invite revoked",
     conflict: "This e-mail already belongs to a member or already has a pending invite.",
     closed: "This invite was already accepted or revoked.",
+  },
+  inviteAccept: {
+    title: "Join {workspace}",
+    lead: "{name} invited you to collaborate on {workspace} in Prumo.",
+    someone: "Someone",
+    workspace: "Workspace",
+    role: "Role",
+    invitedBy: "Invited by",
+    validUntil: "Valid until",
+    signedInAs: "You are signed in as {email}.",
+    signInFirst: "Log in or create an account to accept. You will come back here afterwards.",
+    accept: "Accept invite",
+    login: "Log in",
+    register: "Create an account",
+    alreadyMember: "You were already a member of this workspace.",
+    switchAccount: "Log in with another account",
+    toHome: "Go to the home page",
+    toWorkspaces: "Go to my workspaces",
+    problems: {
+      EXPIRED: {
+        title: "This invite has expired",
+        text: "It was valid until {date}. Ask {name} for a new link.",
+      },
+      REVOKED: {
+        title: "This invite was cancelled",
+        text: "{name} revoked it. Ask for a new invite if you still need access to {workspace}.",
+      },
+      ALREADY_USED: {
+        title: "This invite was already used",
+        text: "Each link works once. If it was you, open your workspaces; if not, ask {name} for a new link.",
+      },
+      EMAIL_MISMATCH: {
+        title: "This invite is for another e-mail",
+        text: "You are signed in as {email}. Log in with the invited e-mail's account, or ask {name} for a new link.",
+      },
+      NOT_FOUND: {
+        title: "Invite not found",
+        text: "The link may be incomplete, or it was replaced by a new one. Ask whoever invited you for a new link.",
+      },
+      UNAVAILABLE: {
+        title: "Could not open the invite",
+        text: "The service is unavailable right now. Try again shortly.",
+      },
+    },
   },
   topbar: {
     searchPlaceholder: "Search",

@@ -8,6 +8,7 @@ export const pt: Messages = {
     workspaces: "Workspaces",
     workspace: "Workspace",
     settings: "Configurações",
+    invite: "Convite",
   },
   common: {
     cancel: "Cancelar",
@@ -178,6 +179,50 @@ export const pt: Messages = {
     revoked: "Convite revogado",
     conflict: "Este e-mail já é de um membro ou já tem um convite pendente.",
     closed: "Este convite já foi aceito ou revogado.",
+  },
+  inviteAccept: {
+    title: "Entrar em {workspace}",
+    lead: "{name} convidou você para colaborar em {workspace} no Prumo.",
+    someone: "Alguém",
+    workspace: "Workspace",
+    role: "Papel",
+    invitedBy: "Convidado por",
+    validUntil: "Válido até",
+    signedInAs: "Você entrou como {email}.",
+    signInFirst: "Entre ou crie uma conta para aceitar. Depois você volta para cá.",
+    accept: "Aceitar convite",
+    login: "Entrar",
+    register: "Criar uma conta",
+    alreadyMember: "Você já era membro deste workspace.",
+    switchAccount: "Entrar com outra conta",
+    toHome: "Ir para o início",
+    toWorkspaces: "Ir para meus workspaces",
+    problems: {
+      EXPIRED: {
+        title: "Este convite expirou",
+        text: "Ele valia até {date}. Peça um novo link a {name}.",
+      },
+      REVOKED: {
+        title: "Este convite foi cancelado",
+        text: "{name} revogou o convite. Peça um novo se ainda precisar de acesso a {workspace}.",
+      },
+      ALREADY_USED: {
+        title: "Este convite já foi usado",
+        text: "Cada link vale uma vez. Se foi você, abra seus workspaces; se não, peça um novo link a {name}.",
+      },
+      EMAIL_MISMATCH: {
+        title: "Este convite é para outro e-mail",
+        text: "Você entrou como {email}. Entre com a conta do e-mail convidado ou peça um novo link a {name}.",
+      },
+      NOT_FOUND: {
+        title: "Convite não encontrado",
+        text: "O link pode estar incompleto ou ter sido trocado por um novo. Peça um novo link a quem convidou você.",
+      },
+      UNAVAILABLE: {
+        title: "Não foi possível abrir o convite",
+        text: "O serviço está indisponível agora. Tente de novo em instantes.",
+      },
+    },
   },
   topbar: {
     searchPlaceholder: "Buscar",
