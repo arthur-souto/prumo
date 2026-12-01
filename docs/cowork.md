@@ -48,7 +48,7 @@ O que um membro muda no quadro chega aos outros membros com o workspace aberto, 
 - comentários: novo, editado, excluído;
 - pull requests sincronizados do GitHub (na história e na subtarefa) e as mudanças que a automação faz por causa deles;
 - histórias que ficam sem responsável quando alguém sai do workspace;
-- o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar ou encerrar sprint) vira um aviso único para recarregar o quadro.
+- o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar, encerrar ou excluir sprint) vira um aviso único para recarregar o quadro.
 
 **Na tela:**
 
@@ -59,7 +59,7 @@ O que um membro muda no quadro chega aos outros membros com o workspace aberto, 
 - **Arrastando um card**, os eventos que chegam esperam e são aplicados quando você solta. Nenhum card se mexe debaixo do ponteiro.
 - **Mudanças de coluna, de configuração, de sprint e em massa** recarregam o quadro inteiro.
 
-**O que não é ao vivo:** evidências, sprints fora iniciar e encerrar (criar, editar, excluir), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
+**O que não é ao vivo:** evidências, sprints fora iniciar, encerrar e excluir (criar, editar), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
 
 ### Eventos
 
@@ -142,6 +142,7 @@ O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.
 - **Posição.** A aba guarda a época e a última versão aplicada, a partir do `sync` do quadro. A versão seguinte é aplicada; uma versão já vista é descartada; um buraco, ou outra época, recarrega o quadro, que traz a nova posição. Eventos que chegam durante a recarga esperam e depois passam pela mesma regra.
 - **Reconexão.** A cada (re)conexão o `RealtimeProvider` pergunta ao quadro onde ele está (`useResumeFrom`) e manda essa posição. Os eventos reenviados passam pela mesma regra de ordem. Com `resync`, ou se o quadro está sem posição (a última recarga falhou), a aba recarrega o quadro. Durante uma recarga, a conexão abre sem posição; a recarga traz a nova.
 - **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se o `updatedAt` dela não for mais antigo.
+- **Aba escondida.** Continua aplicando os eventos. Se ficar escondida por `HIDDEN_RELOAD_AFTER_MS` (60 s, em `useLiveBoard.ts`) ou mais, lê o quadro inteiro uma vez ao voltar a ser exibida, porque o navegador pode ter atrasado ou congelado a conexão. Ausências menores não recarregam.
 - **Sem canal, nada muda.** Se o canal não abrir, o quadro funciona como antes, sem dados ao vivo.
 
 ## Arquitetura
@@ -281,7 +282,7 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId`, do `epoch` e do `since` (juntos, sem eco do valor) e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
 | `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou, e quem reconecta com `since` recebe o `workspace.sync` e os eventos perdidos, ou `resync` com outra época |
 | `board-events.test` | As regras de ordem (aplica a seguinte, descarta repetidas e antigas, recarrega em buraco e em outra época), o move com `afterStoryId` sem duplicar card, a história buscada que não sobrescreve uma mais nova, progresso, comentários no escopo certo e `mine` |
-| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, reconexão com reenvio e com `resync`, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
+| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, aba escondida por muito tempo que recarrega ao voltar, reconexão com reenvio e com `resync`, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
 | `proxy.test`, `client.test` | O id da aba vai em toda mudança enquanto há canal, e o proxy repassa só esse cabeçalho, só se for UUID e nunca em leituras |
 | `LiveBoardEventsTest`, `WorkspaceEventsTest` | Cada tipo de mudança publica o evento certo, como última instrução e nada num caminho que falha; `afterStoryId` do move; progresso da subtarefa; comentário com e sem o texto; a regra de mais de 20 histórias; quem sai só é anunciado depois de ter as conexões fechadas |
 | `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
