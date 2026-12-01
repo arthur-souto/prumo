@@ -659,6 +659,8 @@ export const pt: Messages = {
     removedUser: "Conta removida",
     openOriginal: "Abrir original",
     brokenImage: "Não foi possível carregar a imagem.",
+    download: "Baixar",
+    fileName: "{key}-evidencia-{index}",
     delete: "Remover evidência",
     deleteTitle: "Remover evidência?",
     deleteLead: "A imagem será removida para todos e não poderá ser recuperada.",

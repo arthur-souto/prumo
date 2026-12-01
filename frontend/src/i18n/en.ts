@@ -657,6 +657,8 @@ export const en = {
     removedUser: "Removed account",
     openOriginal: "Open original",
     brokenImage: "The image could not be loaded.",
+    download: "Download",
+    fileName: "{key}-evidence-{index}",
     delete: "Remove evidence",
     deleteTitle: "Remove evidence?",
     deleteLead: "The image will be removed for everyone and cannot be recovered.",

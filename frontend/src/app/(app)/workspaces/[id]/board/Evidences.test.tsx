@@ -150,14 +150,32 @@ describe("Evidences", () => {
     expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Remove evidence" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Previous evidence" }));
 
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove evidence" }));
-    const confirm = await screen.findByRole("dialog", { name: "Remove evidence?" });
-    await user.click(within(confirm).getByRole("button", { name: "Remove evidence" }));
+    // the confirmation is inside the viewer: a dialog of its own would open behind the native modal, out of reach
+    const viewer = screen.getByRole("dialog");
+    await user.click(within(viewer).getByRole("button", { name: "Remove evidence" }));
+    const confirm = within(viewer).getByRole("alertdialog", { name: "Remove evidence?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(within(viewer).queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(requests(fetch, "DELETE")).toHaveLength(0);
+
+    await user.click(within(viewer).getByRole("button", { name: "Remove evidence" }));
+    await user.click(within(within(viewer).getByRole("alertdialog")).getByRole("button", { name: "Remove evidence" }));
 
     await waitFor(() => expect(requests(fetch, "DELETE")).toHaveLength(1));
     expect(await screen.findByText("Evidence removed")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open evidence 2" })).not.toBeInTheDocument();
     expect(onChange).toHaveBeenCalled();
+  });
+
+  it("downloads the evidence with a name made of the story key and its position", async () => {
+    mockFetch([{ method: "GET", path: LIST, body: [evidence(), evidence({ id: "e2" })] }]);
+    const { user } = render();
+
+    await user.click(await screen.findByRole("button", { name: "Open evidence 2" }));
+    const download = within(await screen.findByRole("dialog")).getByRole("link", { name: "Download" });
+
+    expect(download).toHaveAttribute("href", `${BASE}/evidences/e2/content?download=PRU-1-evidence-2`);
+    expect(download).toHaveAttribute("download");
   });
 
   it("offers removal of someone else's evidence to a workspace admin", async () => {

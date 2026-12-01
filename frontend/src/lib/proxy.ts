@@ -97,8 +97,11 @@ const FILE_HEADERS = ["Content-Type", "Content-Length", "Cache-Control", "Conten
 /**
  * Streams a file from the backend with the session's token, so the browser can show it in an <img> without ever
  * holding the token. A redirect to a temporary URL (storage drivers that sign URLs) is handed to the browser as is.
+ *
+ * With `download`, the file comes as an attachment with that name plus the extension of its type. A redirect is then
+ * followed here, without the token, because browsers ignore the download hint for files on another host.
  */
-export async function proxyFile(path: string) {
+export async function proxyFile(path: string, { download }: { download?: string } = {}) {
   const token = await readAccessToken();
 
   if (!token) {
@@ -115,10 +118,20 @@ export async function proxyFile(path: string) {
   }
 
   const location = response.headers.get("Location");
+  if (download && response.status >= 300 && response.status < 400 && location) {
+    const signed = await fetch(location).catch(() => null);
+    return signed ? fileResponse(signed, download) : new NextResponse(null, { status: 502 });
+  }
   if (response.status >= 300 && response.status < 400 && location) {
     return new NextResponse(null, { status: response.status, headers: { Location: location, "Cache-Control": "no-store" } });
   }
 
+  return fileResponse(response, download);
+}
+
+const EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+function fileResponse(response: Response, download?: string) {
   if (!response.ok || !response.body) {
     return new NextResponse(null, { status: response.status });
   }
@@ -127,6 +140,12 @@ export async function proxyFile(path: string) {
   for (const name of FILE_HEADERS) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
+  }
+
+  if (download) {
+    const type = (response.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+    const extension = EXTENSIONS[type];
+    headers.set("Content-Disposition", `attachment; filename="${extension ? `${download}.${extension}` : download}"`);
   }
 
   return new NextResponse(response.body, { status: 200, headers });
