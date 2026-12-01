@@ -6,7 +6,7 @@ Cada pessoa edita o próprio perfil em **Configurações** (`/settings`). Donos 
 
 Em **Configurações → Perfil**:
 
-- **Foto:** envie um PNG, JPEG ou WebP de até 2 MB, ou remova a atual para voltar às iniciais. A foto aparece no menu do topo, nos cards do quadro, na lista de membros e em todo lugar que mostra a pessoa.
+- **Foto:** envie um PNG, JPEG ou WebP de até 2 MB, ou remova a atual para voltar às iniciais. A foto aparece no menu do topo, nos cards do quadro, no histórico das histórias e subtarefas, nos comentários, nas evidências, na lista de membros e em todo lugar que mostra a pessoa.
 - **Nome:** é o nome que os outros membros veem. Tem de 1 a 150 caracteres; espaços nas pontas são removidos.
 - **E-mail:** aparece só para leitura. Ele identifica a conta (login, convites com e-mail, vínculo com o GitHub), por isso não pode ser trocado aqui.
 
