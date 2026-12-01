@@ -405,6 +405,16 @@ export const en = {
     MEDIUM: "Medium",
     LOW: "Low",
   },
+  presence: {
+    online: { one: "1 person online: {names}", other: "{count} people online: {names}" },
+    more: "+{count}",
+    moreLabel: { one: "1 more person online: {names}", other: "{count} more people online: {names}" },
+    andMore: { one: "1 more", other: "{count} more" },
+    viewingOne: "{names} is viewing this story",
+    viewingMany: "{names} are viewing this story",
+    alsoViewingOne: "{names} is also viewing this story",
+    alsoViewingMany: "{names} are also viewing this story",
+  },
   board: {
     formTab: "Form",
     markdownTab: "Markdown",

@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AlsoViewing } from "@/components/presence/StoryViewers";
 import { Drawer } from "@/components/ui/Drawer";
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from "@/components/ui/DropdownMenu";
 import { IconButton } from "@/components/ui/IconButton";
@@ -315,6 +316,7 @@ export function StoryDrawer({
       >
         <form className={styles.layout} onSubmit={save} onKeyDown={onFormKeyDown}>
           <div className={styles.main}>
+            <AlsoViewing storyKey={story.key} />
             {error ? <Alert>{error}</Alert> : null}
             {canEdit ? null : <p className={styles.hint}>{t("story.readOnly")}</p>}
 

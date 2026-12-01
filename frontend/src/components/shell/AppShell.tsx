@@ -7,6 +7,7 @@ import { PERMISSION_DENIED_EVENT } from "@/lib/client";
 import { can } from "@/lib/permissions";
 import { PermissionsProvider } from "@/lib/permissions-context";
 import { RealtimeProvider } from "@/lib/realtime/RealtimeProvider";
+import { PresenceProvider } from "@/lib/realtime/presence";
 import { Sidebar, type NavKey, type WorkspaceRef } from "./Sidebar";
 import { Topbar, type Crumb } from "./Topbar";
 import styles from "./shell.module.css";
@@ -107,37 +108,45 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
   }
 
   return (
-    <div className={`${styles.app} ${collapsed ? styles.collapsed : ""} ${menuOpen ? styles.menuOpen : ""} ${styles.appFill}`}>
-      <Topbar
-        user={user}
-        workspaceId={workspace?.id}
-        role={workspace?.role}
-        canCreate={!workspace || can(workspace.permissions, "EDIT_STORIES")}
-        crumbs={crumbs}
-        onOpenMenu={() => setMenuOpen(true)}
-      />
-      <div className={styles.body}>
-        <Sidebar
-          workspaces={workspaces}
-          workspace={workspace}
-          active={active}
-          collapsed={collapsed}
-          onToggle={toggle}
-          onNavigate={() => setMenuOpen(false)}
+    <Live workspaceId={workspace?.id}>
+      <div className={`${styles.app} ${collapsed ? styles.collapsed : ""} ${menuOpen ? styles.menuOpen : ""} ${styles.appFill}`}>
+        <Topbar
+          user={user}
+          workspaceId={workspace?.id}
+          role={workspace?.role}
+          canCreate={!workspace || can(workspace.permissions, "EDIT_STORIES")}
+          crumbs={crumbs}
+          onOpenMenu={() => setMenuOpen(true)}
         />
-        <button type="button" className={styles.scrim} tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />
-        <main className={`${styles.main} ${styles.mainFill} ${scroll ? styles.mainScroll : ""}`}>
-          <PermissionsProvider permissions={workspace?.permissions ?? []}>
-            {workspace ? (
-              <RealtimeProvider key={workspace.id} workspaceId={workspace.id}>
-                {children}
-              </RealtimeProvider>
-            ) : (
-              children
-            )}
-          </PermissionsProvider>
-        </main>
+        <div className={styles.body}>
+          <Sidebar
+            workspaces={workspaces}
+            workspace={workspace}
+            active={active}
+            collapsed={collapsed}
+            onToggle={toggle}
+            onNavigate={() => setMenuOpen(false)}
+          />
+          <button type="button" className={styles.scrim} tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />
+          <main className={`${styles.main} ${styles.mainFill} ${scroll ? styles.mainScroll : ""}`}>
+            <PermissionsProvider permissions={workspace?.permissions ?? []}>{children}</PermissionsProvider>
+          </main>
+        </div>
       </div>
-    </div>
+    </Live>
+  );
+}
+
+/**
+ * Inside a workspace, the whole shell (the top bar's presence avatars included) shares one real-time channel and one
+ * presence state for this tab; elsewhere there is none.
+ */
+function Live({ workspaceId, children }: { workspaceId?: string; children: ReactNode }) {
+  if (!workspaceId) return <>{children}</>;
+
+  return (
+    <RealtimeProvider key={workspaceId} workspaceId={workspaceId}>
+      <PresenceProvider workspaceId={workspaceId}>{children}</PresenceProvider>
+    </RealtimeProvider>
   );
 }
