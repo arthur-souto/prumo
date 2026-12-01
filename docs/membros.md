@@ -38,7 +38,17 @@ Se a remoção for recusada (403, 404 ou 409), nenhuma história é desatribuíd
 
 ## GitHub
 
-Um repositório conectado usa o token de quem o conectou. Quando essa pessoa sai ou é removida, o Prumo **para de usar o token dela** para esse workspace: a sincronização seguinte não chama o GitHub e marca o repositório com o erro `CONNECTOR_LEFT` ("Quem conectou este repositório não está mais no workspace"). Para voltar a sincronizar, um dono ou admin desconecta o repositório e o conecta de novo com o próprio token.
+Um repositório conectado usa o token de quem o conectou. Quando essa pessoa sai ou é removida, o Prumo **para de usar o token dela** para esse workspace: a sincronização seguinte não chama o GitHub e marca o repositório com o erro `CONNECTOR_LEFT` ("Quem conectou este repositório não está mais no workspace"). Para voltar a sincronizar, um dono ou admin abre **Repositórios** e clica em **Usar meu token** no repositório. Antes de trocar, o servidor confere com o GitHub que o token dessa pessoa enxerga o repositório; se não enxergar, nada muda e a tela mostra o motivo. O repositório continua o mesmo: os PRs ligados às histórias e às subtarefas, e as histórias ligadas a ele, ficam como estavam. Só muda de quem é o token usado.
+
+Não desconecte para resolver isso: desconectar apaga os vínculos dos PRs e tira o repositório das histórias.
+
+O mesmo botão aparece quando o token de quem conectou foi removido ou recusado pelo GitHub (`MISSING_TOKEN`, `INVALID_TOKEN`, `PERMISSION_DENIED`), e só para donos e admins que têm um token salvo.
+
+**Aviso antes:** a confirmação de remover alguém, e a de sair, dizem quantos repositórios aquela pessoa conectou e que eles vão parar de sincronizar.
+
+| Endpoint | Descrição |
+|---|---|
+| `PUT /api/v1/workspaces/{id}/repositories/{repoId}/connector` | Passa a sincronizar o repositório com o token de quem chama. `OWNER`/`ADMIN` (403 para `MEMBER`); 404 se o repositório não é do workspace ou o token não o enxerga (`NOT_FOUND`); 422 sem token (`MISSING_TOKEN`) ou com token recusado. A resposta traz `connectedBy` |
 
 O Prumo não troca o token sozinho por outro membro: isso daria a alguém acesso ao GitHub com a credencial de outra pessoa sem ela saber.
 
