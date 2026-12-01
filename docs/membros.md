@@ -59,10 +59,11 @@ O Prumo não troca o token sozinho por outro membro: isso daria a alguém acesso
 
 Em **Configurações do workspace** (`/workspaces/{id}`), o card **Membros** mostra uma tabela com foto, nome, e-mail, papel e data de entrada de cada pessoa (dono, admins e membros, nessa ordem; você aparece marcado com "(você)"). Enquanto carrega, aparecem linhas de esqueleto; se a lista não carregar, há um aviso com **Tentar de novo**.
 
+- **Trocar papel:** quem tem `MANAGE_MEMBERS` (donos e admins) vê, na coluna **Papel**, um seletor com Admin, Membro e Leitor em cada linha, menos na do dono, que mostra só o selo (o papel do dono não muda). Escolher outro papel já salva. O resultado ("Zoe agora é Leitor") aparece num aviso e é anunciado para leitores de tela. Depois, a lista e as permissões da página são recarregadas, porque a troca pode ser a sua. Se o servidor recusar (por exemplo, o último admin), a mensagem da regra aparece e o seletor volta ao papel de antes. Membros e leitores veem o papel de cada pessoa como um selo, sem seletor.
 - **Remover:** donos e admins veem o botão **Remover** em cada linha, menos na do dono e na própria. Antes de remover, uma confirmação diz o nome da pessoa e que as histórias dela ficam sem responsável. Depois, a lista é recarregada.
-- **Sair do workspace:** no fim do card, para todos menos o dono, com confirmação. Ao sair, você vai para a lista de workspaces (`/`); se não sobrou nenhum, ela mostra o convite para criar um.
+- **Sair do workspace:** no fim do card, para todos menos o dono (leitores inclusive), com confirmação. Ao sair, você vai para a lista de workspaces (`/`); se não sobrou nenhum, ela mostra o convite para criar um.
 - **O dono** não vê o botão de sair, e sim a explicação de que ainda não dá para transferir o workspace (e que ele pode excluí-lo).
-- **Erros do servidor** aparecem com a mensagem da regra (dono protegido, dono não sai, último dono ou admin), e não com um erro genérico. O resultado de uma remoção também é anunciado para leitores de tela.
+- **Erros do servidor** aparecem com a mensagem da regra (dono protegido, dono não sai, último dono ou admin, papel sem permissão), e não com um erro genérico. O resultado de uma remoção ou de uma troca de papel também é anunciado para leitores de tela.
 
 Logo abaixo, o card **O que cada papel pode fazer** explica os papéis e destaca o seu (veja [perfil.md](perfil.md#seu-papel-e-os-membros)).
 

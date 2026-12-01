@@ -40,7 +40,7 @@ Regras na criação:
 
 Em **Configurações** do workspace, donos e admins veem o cartão **Convites**. Membros comuns não veem esse cartão, e a API recusa as rotas mesmo assim.
 
-1. Preencha o **e-mail** (opcional) e escolha o **papel** (Membro ou Admin).
+1. Preencha o **e-mail** (opcional) e escolha o **papel** (Membro, Admin ou Leitor).
 2. Clique em **Gerar link**. O link aparece logo abaixo, já selecionado, com o botão **Copiar** e a data até quando ele vale. Ele só aparece nesse momento: se sair da página sem copiar, use *Gerar novo link*.
 3. Em **Convites pendentes** ficam os convites ainda não aceitos nem revogados, com o papel, quem convidou e a data de expiração. Os expirados aparecem marcados.
 4. Em cada convite:

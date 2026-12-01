@@ -2,16 +2,18 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { repository, story, subtask } from "@/test/fixtures";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import type { Permission } from "@/lib/permissions";
 import { Subtasks } from "./Subtasks";
 
 const BASE = "/api/workspaces/w1";
 const parent = story({ key: "PRU-1", repositoryId: "repo-1" });
 
-function render(storyOverrides = {}) {
+function render(storyOverrides = {}, permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   const onProgress = vi.fn();
   const view = renderWithProviders(
     <Subtasks workspaceId="w1" story={{ ...parent, ...storyOverrides }} repository={repository()} onProgress={onProgress} />,
+    { permissions },
   );
 
   return { ...view, onProgress };
@@ -160,5 +162,16 @@ describe("Subtasks", () => {
 
     await waitFor(() => expect(onProgress).toHaveBeenLastCalledWith({ total: 0, done: 0 }));
     expect(screen.queryByText("First")).not.toBeInTheDocument();
+  });
+
+  it("shows a viewer the subtasks without adding, changing, branching or deleting", async () => {
+    mockFetch([{ method: "GET", path: `${BASE}/stories/PRU-1/subtasks`, body: [subtask({ key: "PRU-11", title: "First" })] }]);
+    render({}, ROLE_PERMISSIONS.VIEWER);
+
+    expect(await screen.findByRole("link", { name: "First" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Subtask status" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Delete subtask" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Add subtask" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

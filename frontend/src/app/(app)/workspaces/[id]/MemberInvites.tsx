@@ -174,6 +174,7 @@ export function MemberInvites({ workspaceId }: { workspaceId: string }) {
             <Select id="invite-role" name="role" value={role} onChange={(event) => setRole(event.target.value as InviteRole)}>
               <option value="MEMBER">{t("workspaces.roles.MEMBER")}</option>
               <option value="ADMIN">{t("workspaces.roles.ADMIN")}</option>
+              <option value="VIEWER">{t("workspaces.roles.VIEWER")}</option>
             </Select>
           </div>
         </div>

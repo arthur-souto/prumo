@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { getBoard, getGithubConnection, getWorkspace, listConnectedRepositories, listMembers, listSprints } from "@/lib/workspaces";
 import { WorkspaceShell } from "../WorkspaceShell";
 import { PlanningView } from "./PlanningView";
+import { can } from "@/lib/permissions";
 
 type SprintsPageProps = {
   params: Promise<{ id: string }>;
@@ -42,7 +43,7 @@ export default async function SprintsPage({ params, searchParams }: SprintsPageP
         repositories={repositories}
         hasGithubToken={connection.connected}
         initialSprints={sprints}
-        canManage={workspace.role === "OWNER" || workspace.role === "ADMIN"}
+        canManage={can(workspace.permissions, "MANAGE_WORKSPACE")}
       />
     </WorkspaceShell>
   );

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { board, sprint, story, storyPage } from "@/test/fixtures";
 import { router } from "@/test/navigation";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import type { Permission } from "@/lib/permissions";
 import type { Story } from "@/lib/board-types";
 import { BacklogView } from "./BacklogView";
 
@@ -11,9 +12,10 @@ const BASE = "/api/workspaces/w1";
 const STORIES = `${BASE}/stories`;
 const planned = sprint({ name: "Sprint 7" });
 
-function render() {
+function render(permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   return renderWithProviders(
     <BacklogView workspaceId="w1" board={board()} repositories={[]} members={[]} sprints={[planned]} hasGithubToken={false} />,
+    { permissions },
   );
 }
 
@@ -167,5 +169,37 @@ describe("BacklogView", () => {
     render();
 
     expect(await screen.findByText('No stories match "zzz"')).toBeInTheDocument();
+  });
+
+  it("shows a viewer the backlog read-only, without selection or bulk actions", async () => {
+    const login = story({ key: "PRU-1", title: "Login" });
+    mockFetch([{ method: "GET", path: STORIES, body: storyPage([login]) }]);
+    render(ROLE_PERMISSIONS.VIEWER);
+
+    expect(await screen.findByRole("button", { name: "Login" })).toBeInTheDocument();
+    expect(screen.getByText(/Your role in this workspace is read-only/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    for (const select of screen.getAllByRole("combobox").filter((candidate) => candidate.getAttribute("aria-label")?.endsWith("PRU-1"))) {
+      expect(select).toBeDisabled();
+    }
+  });
+
+  it("lets a member change stories in bulk, but not delete them", async () => {
+    const login = story({ key: "PRU-1", title: "Login" });
+    mockFetch([{ method: "GET", path: STORIES, body: storyPage([login]) }]);
+    const { user } = render(ROLE_PERMISSIONS.MEMBER);
+
+    await user.click(await screen.findByRole("checkbox", { name: "Select PRU-1" }));
+
+    expect(within(screen.getByRole("region", { name: /selected|Bulk/i })).getByRole("combobox", { name: "Move to…" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
+  it("does not invite a viewer to create the first story", async () => {
+    mockFetch([{ method: "GET", path: STORIES, body: storyPage([]) }]);
+    render(ROLE_PERMISSIONS.VIEWER);
+
+    expect(await screen.findByText("No stories yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Create story/ })).not.toBeInTheDocument();
   });
 });

@@ -184,4 +184,12 @@ describe("MemberInvites", () => {
     expect(await screen.findByText("This invite was already accepted or revoked.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("No pending invites.")).toBeInTheDocument());
   });
+
+  it("offers the viewer role, and never the owner", async () => {
+    mockFetch([{ method: "GET", path: BASE, body: [] }]);
+    render();
+
+    const select = await screen.findByRole("combobox", { name: "Role" });
+    expect(within(select).getAllByRole("option").map((option) => option.getAttribute("value"))).toEqual(["MEMBER", "ADMIN", "VIEWER"]);
+  });
 });

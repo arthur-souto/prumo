@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { repository, subtask } from "@/test/fixtures";
 import { router } from "@/test/navigation";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import type { Permission } from "@/lib/permissions";
 import type { Subtask } from "@/lib/board-types";
 import { SubtaskView } from "./SubtaskView";
 
@@ -16,9 +17,10 @@ const sections = [
   { method: "GET", path: `${BASE}/activity`, body: [] },
 ];
 
-function render(initial: Subtask = item, canBranch = true) {
+function render(initial: Subtask = item, canBranch = true, permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   return renderWithProviders(
     <SubtaskView workspaceId="w1" initial={initial} storyTitle="Reset password" repository={repository()} canBranch={canBranch} />,
+    { permissions },
   );
 }
 
@@ -105,5 +107,19 @@ describe("SubtaskView", () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/workspaces/w1/board"));
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("shows a viewer the subtask read-only", async () => {
+    mockFetch(sections);
+    render(item, true, ROLE_PERMISSIONS.VIEWER);
+
+    expect(screen.getByText(/Read-only: your role in this workspace lets you see this subtask/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("readonly");
+    expect(screen.getByRole("combobox", { name: /Status/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete subtask" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create branch" })).not.toBeInTheDocument();
+    expect(screen.getByText("No branch")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "New comment" })).not.toBeInTheDocument());
   });
 });

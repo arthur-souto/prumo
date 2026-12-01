@@ -7,6 +7,12 @@ export type ApiResult<T> = {
   fields: Record<string, string>;
 };
 
+/**
+ * Fired on the window when the server refuses an action for the current role (403 PERMISSION_DENIED): the role may have
+ * changed since the page loaded, so the shell refetches the workspace and the interface follows the new permissions.
+ */
+export const PERMISSION_DENIED_EVENT = "prumo:permission-denied";
+
 export async function sendJson<T>(url: string, method: string, body?: unknown): Promise<ApiResult<T>> {
   const response = await fetch(url, {
     method,
@@ -33,6 +39,10 @@ async function result<T>(response: Response | null): Promise<ApiResult<T>> {
   }
 
   const data = response && response.status !== 204 ? await response.json().catch(() => null) : null;
+
+  if (response?.status === 403 && data?.reason === "PERMISSION_DENIED") {
+    window.dispatchEvent(new Event(PERMISSION_DENIED_EVENT));
+  }
 
   return {
     ok: Boolean(response?.ok),

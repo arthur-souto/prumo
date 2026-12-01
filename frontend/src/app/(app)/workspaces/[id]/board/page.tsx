@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { getBoard, getGithubConnection, getWorkspace, listConnectedRepositories, listMembers, listSprints } from "@/lib/workspaces";
 import { WorkspaceShell } from "../WorkspaceShell";
 import { BoardView } from "./BoardView";
+import { can } from "@/lib/permissions";
 
 type BoardPageProps = {
   params: Promise<{ id: string }>;
@@ -40,7 +41,7 @@ export default async function BoardPage({ params, searchParams }: BoardPageProps
           members={members}
           sprints={sprints}
           workspaceId={workspace.id}
-          canManageBoard={workspace.role === "OWNER" || workspace.role === "ADMIN"}
+          canManageBoard={can(workspace.permissions, "MANAGE_WORKSPACE")}
           initialBoard={board}
           initialRepositories={repositories}
           hasGithubToken={connection.connected}

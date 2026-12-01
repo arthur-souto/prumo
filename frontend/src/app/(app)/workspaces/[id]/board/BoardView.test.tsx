@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { board, repository, story } from "@/test/fixtures";
 import { router } from "@/test/navigation";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
 import type { Board, Story } from "@/lib/board-types";
+import type { Permission } from "@/lib/permissions";
 import { BoardView } from "./BoardView";
 
 const BASE = "/api/workspaces/w1";
@@ -17,7 +18,12 @@ function drawerOf(key: string) {
   return ["subtasks", "comments", "activity"].map((section) => ({ method: "GET", path: `${BASE}/stories/${key}/${section}`, body: [] }));
 }
 
-function render({ initial = board({ stories: [login, reset, deploy] }), canManageBoard = true, repositories = [] as ReturnType<typeof repository>[] } = {}) {
+function render({
+  initial = board({ stories: [login, reset, deploy] }),
+  canManageBoard = true,
+  repositories = [] as ReturnType<typeof repository>[],
+  permissions = ROLE_PERMISSIONS.OWNER as readonly Permission[],
+} = {}) {
   return renderWithProviders(
     <BoardView
       workspaceId="w1"
@@ -28,6 +34,7 @@ function render({ initial = board({ stories: [login, reset, deploy] }), canManag
       sprints={[]}
       hasGithubToken={false}
     />,
+    { permissions },
   );
 }
 
@@ -35,6 +42,8 @@ function render({ initial = board({ stories: [login, reset, deploy] }), canManag
 const column = (name: string) => screen.getByRole("region", { name, hidden: true });
 // each column also has its own "Create story"; the toolbar one comes first
 const createButton = () => screen.getAllByRole("button", { name: "Create story" })[0];
+// dnd-kit gives each sortable card the button role; aria-disabled tells whether it can be dragged
+const cards = (name: string) => within(column(name)).getAllByRole("button").filter((element) => element.tagName === "LI");
 const drawer = (key: string) => screen.findByRole("dialog", { name: `Story details: ${key}` });
 
 describe("BoardView", () => {
@@ -265,5 +274,29 @@ describe("BoardView", () => {
       "Login page",
       "Reset password",
     ]);
+  });
+
+  it("shows a viewer the board read-only: no creating, dragging or syncing", async () => {
+    mockFetch([]);
+    const { user } = render({ canManageBoard: false, repositories: [repository()], permissions: ROLE_PERMISSIONS.VIEWER });
+
+    expect(screen.queryByRole("button", { name: "Create story" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Your role in this workspace is read-only/)).toBeInTheDocument();
+    for (const card of cards("To Do")) {
+      expect(card).toHaveAttribute("aria-disabled", "true");
+    }
+
+    await user.keyboard("c");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lets a member create and drag, but leaves the column tools to admins", () => {
+    mockFetch([]);
+    render({ canManageBoard: false, permissions: ROLE_PERMISSIONS.MEMBER });
+
+    expect(createButton()).toBeInTheDocument();
+    expect(screen.queryByText(/read-only/)).not.toBeInTheDocument();
+    expect(cards("To Do")[0]).toHaveAttribute("aria-disabled", "false");
   });
 });

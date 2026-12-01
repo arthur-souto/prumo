@@ -73,6 +73,10 @@ export function githubReason(t: Translate, reason: string) {
 }
 
 export function errorMessage(t: Translate, code: string, reason?: string) {
+  if (code === "forbidden" && reason === "PERMISSION_DENIED") {
+    return t("errors.permissionDenied");
+  }
+
   if (reason && (GITHUB_REASONS as readonly string[]).includes(reason)) {
     return githubReason(t, reason);
   }

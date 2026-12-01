@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { member, repository } from "@/test/fixtures";
 import { router } from "@/test/navigation";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import { PERMISSION_DENIED_EVENT } from "@/lib/client";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import { MembersTable } from "./MembersTable";
 
@@ -15,7 +16,9 @@ const ada = member({ id: "u4", name: "Ada", role: "MEMBER", email: "ada@example.
 const everyone = [zoe, bob, ana, ada];
 
 function render(userId: string, role: WorkspaceRole) {
-  return renderWithProviders(<MembersTable workspaceId="w1" workspaceName="Prumo" userId={userId} role={role} />);
+  return renderWithProviders(<MembersTable workspaceId="w1" workspaceName="Prumo" userId={userId} role={role} />, {
+    permissions: ROLE_PERMISSIONS[role],
+  });
 }
 
 const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -184,7 +187,88 @@ describe("MembersTable", () => {
     await user.click(screen.getByRole("button", { name: "Leave workspace" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Leave workspace" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("its last one cannot leave or be removed");
+    expect(await screen.findByRole("alert")).toHaveTextContent("its last one cannot leave, be removed or lose the role");
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("shows every role as a plain badge to members and viewers, without a selector", async () => {
+    mockFetch([{ method: "GET", path: BASE, body: everyone }]);
+
+    const memberView = render("u4", "MEMBER");
+    await screen.findByRole("table");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(row("Bob")).getByText("Admin")).toBeInTheDocument();
+    memberView.unmount();
+
+    render("u4", "VIEWER");
+    await screen.findByRole("table");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave workspace" })).toBeInTheDocument();
+  });
+
+  it("gives admins a role selector for everyone but the owner, without an owner option", async () => {
+    mockFetch([{ method: "GET", path: BASE, body: everyone }]);
+
+    render("u2", "ADMIN");
+    await screen.findByRole("table");
+
+    expect(within(row("Ana")).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(row("Ana")).getByText(/The owner's role cannot change/)).toBeInTheDocument();
+    const select = within(row("Zoe")).getByRole("combobox", { name: "Role of Zoe" });
+    expect(select).toHaveValue("MEMBER");
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual(["Admin", "Member", "Viewer"]);
+    expect(within(row("Bob")).getByRole("combobox", { name: "Role of Bob" })).toHaveValue("ADMIN");
+  });
+
+  it("changes a role, announces it and refetches the permissions", async () => {
+    const fetch = mockFetch([
+      { method: "GET", path: BASE, answers: [{ body: everyone }, { body: [ana, bob, ada, { ...zoe, role: "VIEWER" }] }] },
+      { method: "PUT", path: `${BASE}/u3/role`, body: { ...zoe, role: "VIEWER" } },
+    ]);
+    const { user } = render("u1", "OWNER");
+    await screen.findByRole("table");
+
+    await user.selectOptions(within(row("Zoe")).getByRole("combobox", { name: "Role of Zoe" }), "VIEWER");
+
+    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(1));
+    expect(requests(fetch, "PUT")[0].body).toEqual({ role: "VIEWER" });
+    await waitFor(() => expect(screen.getAllByText("Zoe is now Viewer").length).toBeGreaterThan(0));
+    expect(screen.getAllByRole("status").some((status) => status.textContent === "Zoe is now Viewer")).toBe(true);
+    expect(within(row("Zoe")).getByRole("combobox")).toHaveValue("VIEWER");
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("explains a refused role change and reloads the list", async () => {
+    const fetch = mockFetch([
+      { method: "GET", path: BASE, body: everyone },
+      { method: "PUT", path: `${BASE}/u2/role`, status: 409, body: { code: "conflict", reason: "LAST_ADMIN" } },
+    ]);
+    const { user } = render("u1", "OWNER");
+    await screen.findByRole("table");
+
+    await user.selectOptions(within(row("Bob")).getByRole("combobox", { name: "Role of Bob" }), "MEMBER");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("its last one cannot leave, be removed or lose the role");
+    await waitFor(() => expect(requests(fetch, "GET", BASE)).toHaveLength(2));
+    expect(within(row("Bob")).getByRole("combobox")).toHaveValue("ADMIN");
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("says the role no longer allows it and asks the shell to refetch when the server answers 403", async () => {
+    mockFetch([
+      { method: "GET", path: BASE, body: everyone },
+      { method: "PUT", path: `${BASE}/u3/role`, status: 403, body: { code: "forbidden", reason: "PERMISSION_DENIED" } },
+    ]);
+    let denied = 0;
+    const listener = () => (denied += 1);
+    window.addEventListener(PERMISSION_DENIED_EVENT, listener);
+    const { user } = render("u2", "ADMIN");
+    await screen.findByRole("table");
+
+    await user.selectOptions(within(row("Zoe")).getByRole("combobox", { name: "Role of Zoe" }), "ADMIN");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your role in this workspace does not allow this.");
+    expect(denied).toBe(1);
+    window.removeEventListener(PERMISSION_DENIED_EVENT, listener);
   });
 });

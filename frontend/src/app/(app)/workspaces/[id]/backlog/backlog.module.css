@@ -147,3 +147,9 @@
   color: var(--text-subtlest);
   font-size: var(--font-size-sm);
 }
+
+.hint {
+  margin: 0;
+  color: var(--text-subtlest);
+  font-size: var(--font-size-sm);
+}

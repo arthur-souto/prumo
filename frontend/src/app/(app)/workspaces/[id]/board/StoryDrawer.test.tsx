@@ -2,7 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
 import { COLUMNS, member, repository, sprint, story, subtask } from "@/test/fixtures";
-import { renderWithProviders } from "@/test/render";
+import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
+import type { Permission } from "@/lib/permissions";
 import type { Story } from "@/lib/board-types";
 import { StoryDrawer } from "./StoryDrawer";
 
@@ -19,7 +20,11 @@ const sections = [
   { method: "GET", path: `${STORY}/activity`, body: [] },
 ];
 
-function render(overrides: Partial<Story> = {}, props: Partial<Parameters<typeof StoryDrawer>[0]> = {}) {
+function render(
+  overrides: Partial<Story> = {},
+  props: Partial<Parameters<typeof StoryDrawer>[0]> = {},
+  permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER,
+) {
   const current = story({ key: "PRU-1", title: "Reset password", priority: "MEDIUM", labels: ["api"], storyPoints: 3, ...overrides });
   const handlers = {
     onChange: vi.fn(),
@@ -40,6 +45,7 @@ function render(overrides: Partial<Story> = {}, props: Partial<Parameters<typeof
       {...handlers}
       {...props}
     />,
+    { permissions },
   );
 
   return { ...view, ...handlers, current };
@@ -259,5 +265,39 @@ describe("StoryDrawer", () => {
     await user.click(within(dialog).getByRole("button", { name: "Copy as Markdown" }));
     expect(await screen.findByText("Story copied as Markdown")).toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toContain("# PRU-1: Reset password");
+  });
+
+  it("opens read-only for a viewer: fields disabled, no save, no delete, no comment box", async () => {
+    mockFetch(sections);
+    const { user } = render({ description: "Some **notes**", acceptanceCriteria: [{ id: "c1", text: "Works", done: false }] }, {}, ROLE_PERMISSIONS.VIEWER);
+
+    expect(screen.getByText(/Read-only: your role in this workspace lets you see this story/)).toBeInTheDocument();
+    expect(titleField()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "To Do" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Works" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(screen.getByText("notes")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Write" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "New comment" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Add images" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Add subtask" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Copy as Markdown" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete story" })).not.toBeInTheDocument();
+  });
+
+  it("lets a member edit and comment, but leaves deleting the story to admins", async () => {
+    mockFetch(sections);
+    const { user } = render({}, {}, ROLE_PERMISSIONS.MEMBER);
+
+    expect(titleField()).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "New comment" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Copy as Markdown" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete story" })).not.toBeInTheDocument();
   });
 });

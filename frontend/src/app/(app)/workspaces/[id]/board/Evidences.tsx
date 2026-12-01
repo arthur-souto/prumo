@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { errorMessage, useI18n } from "@/i18n/client";
 import { sendJson, uploadFile } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import type { ChecklistItem, Evidence } from "@/lib/board-types";
 import styles from "./evidences.module.css";
 
@@ -38,6 +39,8 @@ function imagesIn(files: FileList | null | undefined) {
 
 export function Evidences({ workspaceId, storyKey, criteria, version, onChange }: EvidencesProps) {
   const { t, locale } = useI18n();
+  /* Viewers open the evidence; adding it or linking it to a criterion needs EDIT_STORIES. Removal follows `removable`. */
+  const canEdit = useCan()("EDIT_STORIES");
   const toast = useToast();
   const base = `/api/workspaces/${workspaceId}`;
   const input = useRef<HTMLInputElement>(null);
@@ -107,7 +110,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
 
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      if (isEditable(event.target)) return;
+      if (!canEdit || isEditable(event.target)) return;
 
       const files = imagesIn(event.clipboardData?.files).filter((file) => file.type.startsWith("image/"));
       if (files.length === 0) return;
@@ -118,7 +121,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
 
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, [upload]);
+  }, [upload, canEdit]);
 
   function onDragOver(event: DragEvent) {
     if (!event.dataTransfer.types.includes("Files")) return;
@@ -213,9 +216,12 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
           {t("evidences.title")}
           {list.length > 0 ? <span className={styles.count}>{list.length}</span> : null}
         </h3>
-        <Button type="button" size="sm" icon={<ImagePlus size={14} aria-hidden="true" />} onClick={() => input.current?.click()}>
-          {t("evidences.add")}
-        </Button>
+        {canEdit ? (
+          <Button type="button" size="sm" icon={<ImagePlus size={14} aria-hidden="true" />} onClick={() => input.current?.click()}>
+            {t("evidences.add")}
+          </Button>
+        ) : null}
+        {canEdit ? (
         <input
           ref={input}
           type="file"
@@ -228,15 +234,16 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
             event.target.value = "";
           }}
         />
+        ) : null}
       </div>
 
       <div
         className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`}
-        onDragOver={onDragOver}
+        onDragOver={canEdit ? onDragOver : undefined}
         onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
+        onDrop={canEdit ? onDrop : undefined}
       >
-        <p className={styles.hint}>{dragging ? t("evidences.dropHere") : t("evidences.dropHint")}</p>
+        {canEdit ? <p className={styles.hint}>{dragging ? t("evidences.dropHere") : t("evidences.dropHint")}</p> : null}
 
         {failed && evidences === null ? <p className={styles.hint}>{t("evidences.failed")}</p> : null}
         {evidences !== null && list.length === 0 && pending === 0 ? <p className={styles.hint}>{t("evidences.empty")}</p> : null}
@@ -356,7 +363,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
               <span>{t("evidences.criterion")}</span>
               <Select
                 value={current.criterionId && linkable.some((item) => item.id === current.criterionId) ? current.criterionId : ""}
-                disabled={linking}
+                disabled={linking || !canEdit}
                 onChange={(event) => void link(current, event.target.value)}
               >
                 <option value="">{t("evidences.noCriterion")}</option>

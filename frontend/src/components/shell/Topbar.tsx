@@ -7,9 +7,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { StorySuggestions, useStorySuggestions } from "@/components/search/StorySuggestions";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Lozenge } from "@/components/ui/Lozenge";
 import { useT } from "@/i18n/client";
 import type { Sprint, Story } from "@/lib/board-types";
 import { replaceSearchParams } from "@/lib/url-state";
+import type { WorkspaceRole } from "@/lib/workspace-types";
 import { UserMenu } from "./UserMenu";
 import styles from "./shell.module.css";
 
@@ -18,6 +20,10 @@ export type Crumb = { label: string; href?: string };
 type TopbarProps = {
   user: { name: string; email: string; avatarUrl?: string | null };
   workspaceId?: string;
+  /** The user's role in the workspace being viewed, shown next to their avatar. */
+  role?: WorkspaceRole;
+  /** Whether the create button makes sense here: outside a workspace it creates one, inside it needs EDIT_STORIES. */
+  canCreate?: boolean;
   crumbs: Crumb[];
   onOpenMenu: () => void;
 };
@@ -27,7 +33,7 @@ function isTyping(target: EventTarget | null) {
   return Boolean(element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)));
 }
 
-export function Topbar({ user, workspaceId, crumbs, onOpenMenu }: TopbarProps) {
+export function Topbar({ user, workspaceId, role, canCreate = true, crumbs, onOpenMenu }: TopbarProps) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -145,9 +151,17 @@ export function Topbar({ user, workspaceId, crumbs, onOpenMenu }: TopbarProps) {
       </form>
 
       <div className={styles.topbarRight}>
-        <Button appearance="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={create}>
-          {t("topbar.create")}
-        </Button>
+        {canCreate ? (
+          <Button appearance="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={create}>
+            {t("topbar.create")}
+          </Button>
+        ) : null}
+        {role ? (
+          <span className={styles.role} title={t("topbar.roleHint")}>
+            <span className={styles.srOnly}>{t("topbar.roleLabel")} </span>
+            <Lozenge>{t(`workspaces.roles.${role}`)}</Lozenge>
+          </span>
+        ) : null}
         <UserMenu name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
       </div>
     </header>

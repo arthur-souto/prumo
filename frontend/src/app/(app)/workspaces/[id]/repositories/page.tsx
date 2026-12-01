@@ -6,6 +6,7 @@ import { getGithubConnection, getWorkspace, listConnectedRepositories } from "@/
 import { GithubSettings } from "../GithubSettings";
 import { WorkspaceShell } from "../WorkspaceShell";
 import styles from "../workspace.module.css";
+import { can } from "@/lib/permissions";
 
 type RepositoriesPageProps = {
   params: Promise<{ id: string }>;
@@ -37,7 +38,7 @@ export default async function RepositoriesPage({ params, searchParams }: Reposit
         <GithubSettings
           workspaceId={workspace.id}
           userId={user.id}
-          canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
+          canEdit={can(workspace.permissions, "MANAGE_WORKSPACE")}
           connection={connection}
           repositories={repositories}
         />

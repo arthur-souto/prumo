@@ -16,6 +16,7 @@ import { errorMessage, useI18n } from "@/i18n/client";
 import { SUBTASK_STATUSES, type PullRequestState, type Repository, type Story, type Subtask, type SubtaskStatus } from "@/lib/board-types";
 import { isHttpUrl } from "@/lib/board-utils";
 import { sendJson, type ApiResult } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import styles from "./Subtasks.module.css";
 
 type SubtasksProps = {
@@ -104,7 +105,9 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
   const [deleting, setDeleting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [branching, setBranching] = useState(false);
-  const canBranch = story.repositoryId !== null;
+  /* Viewers see the subtasks and follow their links, without creating, changing or deleting them. */
+  const canEdit = useCan()("EDIT_STORIES");
+  const canBranch = canEdit && story.repositoryId !== null;
   const branchless = (items ?? []).filter((subtask) => subtask.branchName === null);
   const allSelected = branchless.length > 0 && branchless.every((subtask) => selected.has(subtask.key));
 
@@ -315,6 +318,7 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
                 variant="quiet"
                 aria-label={t("story.subtaskStatus")}
                 value={subtask.status}
+                disabled={!canEdit}
                 onChange={(event) => void changeStatus(subtask, event.target.value as SubtaskStatus)}
               >
                 {SUBTASK_STATUSES.map((status) => (
@@ -323,7 +327,9 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
                   </option>
                 ))}
               </Select>
-              <IconButton size="sm" label={t("story.subtaskDelete")} icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setToDelete(subtask)} />
+              {canEdit ? (
+                <IconButton size="sm" label={t("story.subtaskDelete")} icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setToDelete(subtask)} />
+              ) : null}
             </div>
             {subtask.branchName || subtask.pullRequests.length > 0 ? (
               <div className={styles.extras}>
@@ -335,6 +341,7 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
         ))}
       </ul>
 
+      {canEdit ? (
       <div className={styles.form} onKeyDown={onAddKeyDown}>
         <div className={styles.addRow}>
           <TextField
@@ -365,6 +372,7 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
           />
         ) : null}
       </div>
+      ) : null}
 
       <ConfirmDialog
         open={toDelete !== null}

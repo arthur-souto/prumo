@@ -16,6 +16,7 @@ import { errorMessage, useT } from "@/i18n/client";
 import { PRIORITIES, type Board, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
 import { allLabels } from "@/lib/board-utils";
 import { sendJson } from "@/lib/client";
+import { useCan } from "@/lib/permissions-context";
 import {
   DEFAULT_STORY_ORDER,
   STORY_ORDERS,
@@ -47,6 +48,10 @@ type BacklogViewProps = {
 export function BacklogView({ workspaceId, board, repositories: initialRepositories, members, sprints, hasGithubToken }: BacklogViewProps) {
   const t = useT();
   const toast = useToast();
+  const allowed = useCan();
+  /* Viewers read the backlog; members change stories in bulk but only admins delete them. */
+  const canEdit = allowed("EDIT_STORIES");
+  const canDelete = allowed("DELETE_STORIES");
   const base = `/api/workspaces/${workspaceId}`;
   const { filters, applied, setFilters } = useStoryFilters();
   const params = useSearchParams();
@@ -277,11 +282,13 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
         title={t("backlog.emptyTitle")}
         description={t("backlog.emptyText")}
         action={
-          <Link href={`/workspaces/${workspaceId}/board?create=1`}>
-            <Button appearance="primary" icon={<Plus size={16} aria-hidden="true" />} tabIndex={-1}>
-              {t("board.createStory")}
-            </Button>
-          </Link>
+          canEdit ? (
+            <Link href={`/workspaces/${workspaceId}/board?create=1`}>
+              <Button appearance="primary" icon={<Plus size={16} aria-hidden="true" />} tabIndex={-1}>
+                {t("board.createStory")}
+              </Button>
+            </Link>
+          ) : undefined
         }
       />
     );
@@ -312,6 +319,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
           </span>
         ) : null}
       </StoryFilterBar>
+      {canEdit ? null : <p className={styles.hint}>{t("board.readOnly")}</p>}
 
       {failed ? (
         <ErrorState compact onRetry={reload} />
@@ -332,6 +340,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
           <table className={styles.table}>
             <thead>
               <tr>
+                {canEdit ? (
                 <th scope="col" className={styles.check}>
                   <input
                     ref={selectAll}
@@ -341,6 +350,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
                     onChange={(event) => setSelected(event.target.checked ? new Set(rows.map((story) => story.id)) : new Set())}
                   />
                 </th>
+                ) : null}
                 <th scope="col">{t("backlog.key")}</th>
                 <th scope="col">{t("backlog.title")}</th>
                 <th scope="col">{t("backlog.status")}</th>
@@ -358,14 +368,16 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
 
                 return (
                   <tr key={story.id} className={checked ? styles.selected : undefined}>
-                    <td className={styles.check}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        aria-label={t("backlog.selectRow", { key: story.key })}
-                        onChange={(event) => toggle(story.id, event.target.checked)}
-                      />
-                    </td>
+                    {canEdit ? (
+                      <td className={styles.check}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          aria-label={t("backlog.selectRow", { key: story.key })}
+                          onChange={(event) => toggle(story.id, event.target.checked)}
+                        />
+                      </td>
+                    ) : null}
                     <td className={styles.key}>{story.key}</td>
                     <td className={styles.titleCell}>
                       <button type="button" className={styles.titleButton} onClick={() => setOpened(story)}>
@@ -386,7 +398,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
                         compact
                         variant="quiet"
                         value={story.columnId}
-                        disabled={busy}
+                        disabled={busy || !canEdit}
                         aria-label={`${t("backlog.status")}: ${story.key}`}
                         onChange={(event) => void inline(story, () => moveToColumn(story, event.target.value))}
                       >
@@ -402,7 +414,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
                         compact
                         variant="quiet"
                         value={story.sprintId ?? ""}
-                        disabled={busy}
+                        disabled={busy || !canEdit}
                         aria-label={`${t("sprints.sprint")}: ${story.key}`}
                         onChange={(event) => void inline(story, () => planInto(story, event.target.value))}
                       >
@@ -421,7 +433,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
                         compact
                         variant="quiet"
                         value={story.priority}
-                        disabled={busy}
+                        disabled={busy || !canEdit}
                         aria-label={`${t("backlog.priority")}: ${story.key}`}
                         onChange={(event) => void inline(story, () => changePriority(story, event.target.value as Priority))}
                       >
@@ -498,9 +510,11 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
               </option>
             ))}
           </Select>
-          <Button size="sm" appearance="danger" icon={<Trash2 size={14} aria-hidden="true" />} disabled={bulkBusy} onClick={() => setConfirmingDelete(true)}>
-            {t("backlog.delete")}
-          </Button>
+          {canDelete ? (
+            <Button size="sm" appearance="danger" icon={<Trash2 size={14} aria-hidden="true" />} disabled={bulkBusy} onClick={() => setConfirmingDelete(true)}>
+              {t("backlog.delete")}
+            </Button>
+          ) : null}
           <Button size="sm" appearance="subtle" onClick={() => setSelected(new Set())}>
             {t("backlog.clearSelection")}
           </Button>

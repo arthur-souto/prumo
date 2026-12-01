@@ -6,6 +6,7 @@ import { getBoard, getWorkspace } from "@/lib/workspaces";
 import { getT } from "@/i18n/server";
 import { dateLocale } from "@/i18n/core";
 import { formatDate } from "@/lib/workspace-types";
+import { can } from "@/lib/permissions";
 import { BoardSettings } from "./BoardSettings";
 import { MemberInvites } from "./MemberInvites";
 import { MembersCard } from "./MembersCard";
@@ -60,8 +61,8 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             name={workspace.name}
             description={workspace.description}
             avatarUrl={workspace.avatarUrl}
-            canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
-            canDelete={workspace.role === "OWNER"}
+            canEdit={can(workspace.permissions, "MANAGE_WORKSPACE")}
+            canDelete={can(workspace.permissions, "DELETE_WORKSPACE")}
           />
 
           <BoardSettings
@@ -70,14 +71,14 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             automationEnabled={board.automationEnabled}
             consolidateStories={board.consolidateStories}
             hasStories={board.stories.length > 0}
-            canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
+            canEdit={can(workspace.permissions, "MANAGE_WORKSPACE")}
           />
 
           <MembersTable workspaceId={workspace.id} workspaceName={workspace.name} userId={user.id} role={workspace.role} />
 
           <MembersCard role={workspace.role} />
 
-          {workspace.role === "OWNER" || workspace.role === "ADMIN" ? <MemberInvites workspaceId={workspace.id} /> : null}
+          {can(workspace.permissions, "MANAGE_MEMBERS") ? <MemberInvites workspaceId={workspace.id} /> : null}
         </div>
     </WorkspaceShell>
   );
