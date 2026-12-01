@@ -35,8 +35,9 @@ import java.util.UUID;
 public class PullRequestSyncer {
 
     /**
-     * Sync error saved on a repository whose token belongs to someone who is no longer a member of its workspace. Their
-     * token is not used: an admin connects the repository again with their own.
+     * Sync error saved on a repository whose token belongs to someone who is no longer a member of its workspace, or
+     * whose account was deleted (no connector at all). Their token is not used: an owner or admin syncs the repository
+     * with their own token.
      */
     public static final String CONNECTOR_LEFT = "CONNECTOR_LEFT";
 

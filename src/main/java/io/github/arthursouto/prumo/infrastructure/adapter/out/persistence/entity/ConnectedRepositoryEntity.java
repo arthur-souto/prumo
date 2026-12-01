@@ -36,7 +36,7 @@ public class ConnectedRepositoryEntity {
     @Column(name = "html_url", nullable = false)
     private String htmlUrl;
 
-    @Column(name = "connected_by", nullable = false)
+    @Column(name = "connected_by")
     private UUID connectedBy;
 
     @Column(name = "created_at", nullable = false)

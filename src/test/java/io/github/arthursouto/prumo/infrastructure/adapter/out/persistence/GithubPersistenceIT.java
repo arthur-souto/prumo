@@ -140,6 +140,22 @@ class GithubPersistenceIT {
     }
 
     @Test
+    void deletingTheConnectorsAccountKeepsTheRepositoryWithoutAConnector() {
+        UUID connector = user();
+        ConnectedRepository repository = ConnectedRepository.restore(UUID.randomUUID(), workspaceId, "arthur", "prumo", "main",
+                "url", connector, T0, null, null, null);
+        repositories.save(repository);
+        reload();
+
+        jdbc.update("DELETE FROM users WHERE id = ?", connector);
+        reload();
+
+        ConnectedRepository loaded = repositories.findById(repository.getId()).orElseThrow();
+        assertThat(loaded.getConnectedBy()).isNull();
+        assertThat(loaded.fullName()).isEqualTo("arthur/prumo");
+    }
+
+    @Test
     void handingOverUpdatesTheSameRowAndKeepsItsPullRequests() {
         ConnectedRepository repository = repository(workspaceId, "arthur", "prumo", T0);
         repository.markFailed(T0, "CONNECTOR_LEFT");
