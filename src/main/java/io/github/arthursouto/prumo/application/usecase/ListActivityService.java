@@ -9,10 +9,12 @@ import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.user.User;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class ListActivityService implements ListActivityUseCase {
@@ -46,23 +48,28 @@ public class ListActivityService implements ListActivityUseCase {
             entries = activityRepository.findByStoryId(story.getId(), LIMIT);
         }
 
-        Map<UUID, String> names = new HashMap<>();
+        Map<UUID, Optional<User>> users = new HashMap<>();
 
         return entries.stream()
                 .map(entry -> new ActivityView(
                         entry,
-                        name(names, entry.actorId()),
-                        entry.type() == ActivityType.STORY_ASSIGNED ? name(names, id(entry.fromValue())) : entry.fromValue(),
-                        entry.type() == ActivityType.STORY_ASSIGNED ? name(names, id(entry.toValue())) : entry.toValue()))
+                        name(users, entry.actorId()),
+                        user(users, entry.actorId()).map(User::getAvatarUrl).orElse(null),
+                        entry.type() == ActivityType.STORY_ASSIGNED ? name(users, id(entry.fromValue())) : entry.fromValue(),
+                        entry.type() == ActivityType.STORY_ASSIGNED ? name(users, id(entry.toValue())) : entry.toValue()))
                 .toList();
     }
 
-    private String name(Map<UUID, String> cache, UUID userId) {
+    private String name(Map<UUID, Optional<User>> cache, UUID userId) {
+        return user(cache, userId).map(User::getName).orElse(null);
+    }
+
+    private Optional<User> user(Map<UUID, Optional<User>> cache, UUID userId) {
         if (userId == null) {
-            return null;
+            return Optional.empty();
         }
 
-        return cache.computeIfAbsent(userId, id -> userRepository.findById(id).map(user -> user.getName()).orElse(null));
+        return cache.computeIfAbsent(userId, userRepository::findById);
     }
 
     private static UUID id(String value) {
