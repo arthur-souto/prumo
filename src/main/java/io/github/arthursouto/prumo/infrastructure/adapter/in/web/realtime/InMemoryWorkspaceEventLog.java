@@ -4,6 +4,8 @@ import io.github.arthursouto.prumo.application.port.out.WorkspaceEventPort;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventActor;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
+import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeMessage;
+import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
 import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * The live board's event log, in memory, on this instance.
@@ -29,6 +32,11 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p><b>Epoch.</b> The log is created with the application, with a random {@code epoch}. A version is only
  * comparable within the same epoch; after a restart, the clients see a new epoch and reload the board.</p>
+ *
+ * <p><b>Joining.</b> A stream opens on the sequencer too ({@link #join}): it is registered, gets the presence snapshot,
+ * a {@code workspace.sync} and the events it missed, all before any new event can be published in the workspace. A tab
+ * that comes back with another epoch, a position past the log's, a gap the buffer no longer covers or more than
+ * {@code maxReplay} missing events gets {@code resync} instead, and reloads the board.</p>
  *
  * <p><b>Bounds.</b> Per workspace, at most {@code bufferSize} events and {@code maxBufferChars} characters are kept,
  * none older than {@code retention}. An event larger than {@code maxEventChars} is sent in its compact form, or as a
@@ -50,10 +58,11 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
     private final int maxBufferChars;
     private final Duration retention;
     private final int maxEventChars;
+    private final int maxReplay;
     private final Map<UUID, Log> logs = new ConcurrentHashMap<>();
 
     public InMemoryWorkspaceEventLog(SseEmitterRegistry registry, JsonMapper jsonMapper, Clock clock, String epoch,
-                                     int bufferSize, int maxBufferChars, Duration retention, int maxEventChars) {
+                                     int bufferSize, int maxBufferChars, Duration retention, int maxEventChars, int maxReplay) {
         this.registry = registry;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
@@ -62,6 +71,7 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
         this.maxBufferChars = maxBufferChars;
         this.retention = retention;
         this.maxEventChars = maxEventChars;
+        this.maxReplay = maxReplay;
     }
 
     /** One event as written on the stream: the common header, then the type's payload. */
@@ -114,6 +124,42 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
         synchronized (log) {
             return new EventPosition(epoch, log.version);
         }
+    }
+
+    @Override
+    public RealtimeStream join(UUID workspaceId, EventPosition resumeFrom, Supplier<RealtimeStream> open) {
+        Log log = logs.computeIfAbsent(workspaceId, id -> new Log());
+
+        synchronized (log) {
+            RealtimeStream stream = open.get();
+            prune(log, clock.instant());
+            List<Entry> replay = replay(log, resumeFrom);
+            boolean resync = resumeFrom != null && replay == null;
+            List<Entry> sent = replay == null ? List.of() : replay;
+
+            registry.send(stream, new RealtimeMessage(BoardPayloads.WORKSPACE_SYNC,
+                    new BoardPayloads.Sync(epoch, log.version, resync, sent.size())));
+            sent.forEach(entry -> registry.sendSerialized(stream, entry.json()));
+            return stream;
+        }
+    }
+
+    /** The events a tab at {@code from} missed; empty when it missed none; null when it cannot catch up. */
+    private List<Entry> replay(Log log, EventPosition from) {
+        if (from == null) {
+            return List.of();
+        }
+        if (!epoch.equals(from.epoch()) || from.version() < 0 || from.version() > log.version) {
+            return null;
+        }
+        long missing = log.version - from.version();
+        if (missing == 0) {
+            return List.of();
+        }
+        if (missing > maxReplay || log.entries.isEmpty() || log.entries.peekFirst().version() > from.version() + 1) {
+            return null;
+        }
+        return log.entries.stream().filter(entry -> entry.version() > from.version()).toList();
     }
 
     /** Drops the events past their retention, so idle workspaces do not keep them. */

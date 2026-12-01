@@ -181,6 +181,13 @@ public class SseEmitterRegistry implements RealtimeChannelPort, RealtimePublishe
         }
     }
 
+    /** Queues an already serialized message on one stream: the replay of a stream that just opened. */
+    void sendSerialized(RealtimeStream target, String json) {
+        for (Stream stream : select(stream -> stream.id().equals(target.id()))) {
+            enqueue(stream, json);
+        }
+    }
+
     /** How many streams are open: for tests and diagnostics. */
     public synchronized int size() {
         return streams.size();

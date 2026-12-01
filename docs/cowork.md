@@ -7,7 +7,7 @@ Cowork é o que o Prumo mostra ao vivo enquanto a equipe trabalha. A primeira pe
 - **Um canal por workspace.** Cada aba aberta num workspace tem uma conexão com o canal dele. Uma mensagem publicada num workspace só chega a quem está nele.
 - **Só membros.** Conectar exige a permissão `VIEW` (qualquer papel). Quem não é membro recebe **404**, como em qualquer rota do workspace, e nenhuma conexão é aberta. A participação é conferida no banco a cada conexão, sem cache.
 - **Saiu, desconectou.** Quem sai do workspace ou é removido tem as conexões dele naquele workspace fechadas na hora, não quando o token vencer.
-- **Snapshot a cada conexão.** A primeira mensagem de toda conexão (e de toda reconexão) é um `presence.snapshot` com o estado atual. O que aconteceu enquanto a aba estava desconectada não é reenviado: o snapshot já traz o estado certo.
+- **Snapshot a cada conexão.** A primeira mensagem de toda conexão (e de toda reconexão) é um `presence.snapshot` com o estado atual da presença, que dispensa reenviar o que mudou nela. Logo depois vem um `workspace.sync`, e, para o quadro ao vivo, os eventos que a aba perdeu (veja [Reconexão](#reconexão-reenvio-ou-recarga)).
 - **A conexão fecha quando o token vence.** O servidor lê a validade do token uma vez, ao conectar, e fecha a conexão nessa hora. A aba reconecta pelo front, que renova a sessão antes (`src/proxy.ts`). Assim, uma conexão nunca dura mais que o token que a abriu.
 - **Sem banco.** Nada do canal é gravado: tudo fica em memória e some quando o backend reinicia (as abas reconectam sozinhas).
 
@@ -105,6 +105,25 @@ Escrever na conexão não acontece com o lock nem na thread da requisição: cad
 
 Os casos de uso publicam pelo `WorkspaceEvents` como **última instrução**, depois da última escrita (em `DeleteStoryService`, depois de apagar). Os serviços não são transacionais (só os adaptadores de persistência são): publicar antes poderia anunciar uma mudança que não foi salva. Um caminho que lança exceção não publica nada.
 
+### Reconexão: reenvio ou recarga
+
+Toda conexão (e reconexão) leva a posição do quadro da aba: `GET .../realtime?sessionId=…&epoch=…&since=…`. O servidor responde, nesta ordem e antes de qualquer evento novo do workspace (tudo dentro do sequenciador):
+
+1. `presence.snapshot`;
+2. `workspace.sync` com `{ epoch, version, resync, replayed }`: a posição atual do workspace, se a aba precisa recarregar e quantos eventos vêm a seguir;
+3. os eventos que a aba perdeu, de `since + 1` até `version`, idênticos aos originais.
+
+`resync: true` (e nenhum evento reenviado) quando a aba não consegue alcançar o servidor pelo log:
+
+- a época é outra (o backend reiniciou);
+- `since` é maior que a versão atual;
+- faltam mais de `PRUMO_REALTIME_EVENTS_MAX_REPLAY` eventos;
+- o buffer já não tem todos os que faltam (passou do tamanho, do total de caracteres ou da retenção).
+
+Nesses casos a aba recarrega o quadro inteiro, como num buraco. Sem `epoch` e `since` (uma tela que não é o quadro), vem só o `workspace.sync`, sem reenvio. Os dois vão juntos ou nenhum: `epoch` precisa ser um UUID e `since` um número de até 15 dígitos, senão a resposta é 400 com uma mensagem fixa, sem repetir o valor. O route handler do Next valida o mesmo e, se algo estiver malformado, conecta sem posição (a aba então recarrega no primeiro evento fora de ordem).
+
+O reenvio não muda nada para quem já está conectado: cada aba só recebe o que perdeu, na sua própria fila. Quanto cada aba pode pedir é limitado por `MAX_REPLAY` e pelo buffer; o servidor nunca guarda mais que o configurado.
+
 ### Eco: a aba que fez a mudança
 
 A aba que fez a mudança já a mostra. Para não aplicá-la de novo, cada mudança vai com o id da aba (o mesmo `sessionId` do canal) no cabeçalho `X-Prumo-Session`, e os eventos que ela causa voltam com esse id em `origin`. A aba ignora os eventos com o seu `origin`; as outras abas da mesma pessoa os aplicam.
@@ -119,6 +138,7 @@ A aba que fez a mudança já a mostra. Para não aplicá-la de novo, cada mudan�
 O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.ts` aplicam os eventos:
 
 - **Posição.** A aba guarda a época e a última versão aplicada, a partir do `sync` do quadro. A versão seguinte é aplicada; uma versão já vista é descartada; um buraco, ou outra época, recarrega o quadro, que traz a nova posição. Eventos que chegam durante a recarga esperam e depois passam pela mesma regra.
+- **Reconexão.** A cada (re)conexão o `RealtimeProvider` pergunta ao quadro onde ele está (`useResumeFrom`) e manda essa posição. Os eventos reenviados passam pela mesma regra de ordem. Com `resync`, ou se o quadro está sem posição (a última recarga falhou), a aba recarrega o quadro. Durante uma recarga, a conexão abre sem posição; a recarga traz a nova.
 - **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se o `updatedAt` dela não for mais antigo.
 - **Sem canal, nada muda.** Se o canal não abrir, o quadro funciona como antes, sem dados ao vivo.
 
@@ -130,14 +150,17 @@ sequenceDiagram
     participant N as Next (route handler /api/workspaces/{id}/realtime)
     participant C as RealtimeController
     participant U as OpenRealtimeChannelService
+    participant L as InMemoryWorkspaceEventLog
     participant R as SseEmitterRegistry
 
-    B->>N: GET ?sessionId=… (cookie httpOnly)
+    B->>N: GET ?sessionId=…&epoch=…&since=… (cookie httpOnly)
     N->>C: GET /api/v1/workspaces/{id}/realtime (Bearer)
-    C->>U: execute(usuário, workspace, sessão, validade do token)
+    C->>U: execute(usuário, workspace, sessão, validade do token, posição)
     U->>U: WorkspaceAccess.require(VIEW) (404 para quem não é membro)
-    U->>R: open(...) (RealtimeChannelPort)
-    U->>R: send(snapshot)
+    U->>L: join(workspace, posição, abrir) (WorkspaceEventPort)
+    Note over L: sob o sequenciador do workspace
+    L->>R: open(...) e send(snapshot), pelo caso de uso
+    L->>R: send(workspace.sync) e os eventos perdidos
     C->>R: emitter(stream)
     R-->>N: text/event-stream
     N-->>B: repassa byte a byte
@@ -148,7 +171,7 @@ A presença em si fica no domínio (`WorkspacePresence`, sem framework), guardad
 
 **Por que SSE e não WebSocket.** As mensagens vão quase todas do servidor para o navegador. SSE é HTTP comum: passa pelo route handler do Next com o cookie httpOnly (o token nunca vai para o navegador nem para uma URL) e funciona com proxies que já atendem o app. Um route handler do Next não mantém um WebSocket. O que vai do navegador para o servidor (como o heartbeat de presença) é um `POST` comum.
 
-**Quadro ao vivo.** Os casos de uso juntam o que mudaram num `WorkspaceEvents.Batch` (classe comum em `application/usecase`, sem anotações do Spring, montada no `UseCaseConfig`) e o publicam pela porta `WorkspaceEventPort`. O adaptador `InMemoryWorkspaceEventLog` fica ao lado do `SseEmitterRegistry`, em `adapter/in/web/realtime`: publicar é enfileirar nas conexões dele sob o lock do workspace, e o `origin` vem da requisição. O teste `LiveBoardPublishersTest` falha se uma classe da aplicação escrever por `StoryRepositoryPort`, `SubtaskRepositoryPort` ou `CommentRepositoryPort` sem publicar (ou sem estar na lista de exceções, com o motivo).
+**Quadro ao vivo.** Os casos de uso juntam o que mudaram num `WorkspaceEvents.Batch` (classe comum em `application/usecase`, sem anotações do Spring, montada no `UseCaseConfig`) e o publicam pela porta `WorkspaceEventPort`. O adaptador `InMemoryWorkspaceEventLog` fica ao lado do `SseEmitterRegistry`, em `adapter/in/web/realtime`: publicar é enfileirar nas conexões dele sob o lock do workspace, e o `origin` vem da requisição. Abrir uma conexão também passa por ela (`join`): o caso de uso entrega à porta o que abrir e o snapshot, e o adaptador faz isso sob o lock, seguido do `workspace.sync` e do reenvio. Assim nenhum evento novo pode cair entre o snapshot e o reenvio, nem chegar antes dele. O teste `LiveBoardPublishersTest` falha se uma classe da aplicação escrever por `StoryRepositoryPort`, `SubtaskRepositoryPort` ou `CommentRepositoryPort` sem publicar (ou sem estar na lista de exceções, com o motivo).
 
 **Por que o registro de conexões fica em `adapter/in/web/realtime`.** O `SseEmitterRegistry` guarda os `SseEmitter`, que são as respostas das requisições que o adaptador web recebeu. Ele implementa as portas de saída `RealtimeChannelPort` e `RealtimePublisherPort`, e o controller pega com ele o emitter da conexão que o caso de uso abriu. Se ficasse em `adapter/out`, o controller dependeria de um adaptador de saída, o que a FF-ADP-01 proíbe; e o controller também não pode falar com a implementação de um caso de uso (FF-ADP-03). A autorização continua no caso de uso (`WorkspaceAccess`), e o controller não conhece permissões (FF-ADP-04).
 
@@ -164,6 +187,7 @@ Cada evento SSE traz um JSON `{ "type": "...", "payload": {...} }` no campo `dat
 | `presence.joined` | Alguém ficou online no workspace | `{ "userId", "name", "avatarUrl", "viewing": [...] }` |
 | `presence.left` | A última aba de alguém sumiu, ou a pessoa saiu do workspace | `{ "userId" }` |
 | `presence.viewing` | As histórias abertas por alguém mudaram | `{ "userId", "viewing": [...] }` |
+| `workspace.sync` | Logo depois do snapshot, em toda conexão | `{ "epoch", "version", "resync", "replayed" }`: veja [Reconexão](#reconexão-reenvio-ou-recarga) |
 
 Os eventos do quadro ao vivo (`story.*`, `subtask.*`, `comment.*`, `board.changed`) estão em [Quadro ao vivo](#quadro-ao-vivo).
 
@@ -175,7 +199,7 @@ Nas mensagens só vai o que todo membro já vê: id, nome e foto da pessoa e a c
 
 | Rota | O quê |
 |---|---|
-| `GET /api/v1/workspaces/{id}/realtime?sessionId={uuid}` | Abre a conexão (`text/event-stream`). `VIEW`; 404 para quem não é membro; 401 sem token. `sessionId` identifica a aba: uma nova conexão da mesma aba substitui a anterior |
+| `GET /api/v1/workspaces/{id}/realtime?sessionId={uuid}[&epoch={uuid}&since={versão}]` | Abre a conexão (`text/event-stream`). `VIEW`; 404 para quem não é membro; 401 sem token. `sessionId` identifica a aba: uma nova conexão da mesma aba substitui a anterior. `epoch` e `since`, juntos, pedem o reenvio do que a aba perdeu; 400 se malformados |
 | `POST /api/v1/workspaces/{id}/presence/heartbeat` | Corpo `{ "sessionId": "<uuid>", "storyKey": "PRU-1" \| null }`, responde 204. `VIEW`; 404 para quem não é membro; 400 se `sessionId` não for UUID ou `storyKey` não tiver o formato de uma chave (`ABC-123`) |
 
 No front, a aba conecta por `GET /api/workspaces/{id}/realtime?sessionId={uuid}`, que repassa a conexão com o token do cookie, e manda o heartbeat por `POST /api/workspaces/{id}/presence/heartbeat`, pelo proxy comum.
@@ -233,8 +257,9 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 - **Proxy reverso.** Na frente do Next ou do backend, o proxy precisa repassar `text/event-stream` sem bufferizar nem comprimir, e com timeout de leitura maior que o keep-alive (15 s). O route handler já manda `X-Accel-Buffering: no` (nginx) e `Cache-Control: no-cache, no-transform`. No nginx, por exemplo: `proxy_buffering off; proxy_read_timeout 1h;`.
 - **Limite de conexões do navegador.** Em HTTP/1.1, o navegador abre no máximo cerca de 6 conexões por origem, e cada aba num workspace usa uma o tempo todo. Com muitas abas abertas no mesmo navegador, as outras requisições podem esperar. Em HTTP/2 (o comum atrás de um proxy com HTTPS) o limite é bem maior.
 - **Uma conexão por aba.** Cada aba abre a sua; compartilhar uma conexão entre as abas do mesmo navegador (uma aba líder repassando às outras) ficou para uma história própria. Em HTTP/2 isso pesa pouco.
-- **Uma instância só.** As conexões, a presença e o log de eventos do quadro ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
-- **Canal fora do ar.** Se o canal cair, as abas tentam reconectar em segundo plano, com espera crescente. Quem usa não vê erro: só deixa de ver os dados ao vivo até a conexão voltar.
+- **Uma instância só.** As conexões, a presença e o log de eventos do quadro ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela, e cada uma teria suas próprias versões. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
+- **Canal fora do ar.** Se o canal cair, as abas tentam reconectar em segundo plano, com espera crescente. Quem usa não vê erro: só deixa de ver os dados ao vivo até a conexão voltar. Ao voltar, o quadro recebe o que perdeu ou recarrega sozinho.
+- **Reinício do backend.** O log de eventos não sobrevive a um reinício: a época muda, e toda aba que reconecta recarrega o quadro uma vez.
 
 ## Testes
 
@@ -243,13 +268,13 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `WorkspacePresenceTest` | O modelo de presença: entrar, várias abas como uma pessoa, "vendo" como união, expiração por timeout e por carência, remoção, limites |
 | `PresencesTest`, `OpenRealtimeChannelServiceTest` | Os casos de uso: quem chega, o que vê e quem sai é avisado a todos menos à própria pessoa; snapshot sem a própria pessoa; 404 para quem não é membro; heartbeat acima do limite ignorado antes de qualquer leitura |
 | `InMemoryPresenceRegistryTest`, `SseEmitterRegistryTest` | Concorrência (muitas abas ao mesmo tempo entram uma vez só, o limite de heartbeats nunca é ultrapassado), contadores que não se acumulam, limites de conexões e fechamento por pessoa |
-| `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId` e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
-| `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, e uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou |
+| `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId`, do `epoch` e do `since` (juntos, sem eco do valor) e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
+| `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou, e quem reconecta com `since` recebe o `workspace.sync` e os eventos perdidos, ou `resync` com outra época |
 | `board-events.test` | As regras de ordem (aplica a seguinte, descarta repetidas e antigas, recarrega em buraco e em outra época), o move com `afterStoryId` sem duplicar card, a história buscada que não sobrescreve uma mais nova, progresso, comentários no escopo certo e `mine` |
-| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
+| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, reconexão com reenvio e com `resync`, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
 | `proxy.test`, `client.test` | O id da aba vai em toda mudança enquanto há canal, e o proxy repassa só esse cabeçalho, só se for UUID e nunca em leituras |
 | `LiveBoardEventsTest`, `WorkspaceEventsTest` | Cada tipo de mudança publica o evento certo, como última instrução e nada num caminho que falha; `afterStoryId` do move; progresso da subtarefa; comentário com e sem o texto; a regra de mais de 20 histórias; quem sai só é anunciado depois de ter as conexões fechadas |
 | `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
-| `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção |
-| `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos |
+| `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção; ao conectar, snapshot, `workspace.sync` e reenvio nessa ordem, `resync` (outra época, posição à frente, buffer estourado, mais que `maxReplay`) e um evento publicado durante a conexão chegando depois do reenvio |
+| `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente e com a posição do quadro naquele momento, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos e só uma posição bem formada |
 | `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba; aba escondida por 2 min para de avisar), avatares na barra do topo de qualquer tela do workspace, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |

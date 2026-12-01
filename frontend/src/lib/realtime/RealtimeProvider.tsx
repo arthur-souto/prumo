@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { backoffDelay } from "./backoff";
 import { setOriginSession } from "./origin";
 import { readEvents, type RealtimeMessage } from "./sse";
@@ -16,6 +16,10 @@ export type RealtimeStatus = "idle" | "connecting" | "open" | "reconnecting" | "
 
 type Handler = (payload: unknown, message: RealtimeMessage) => void;
 
+/** Where the page's live data stands: sent on every (re)connection, so the server replays what the tab missed. */
+export type ResumePosition = { epoch: string; version: number };
+type ResumeFrom = () => ResumePosition | null;
+
 type RealtimeContextValue = {
   status: RealtimeStatus;
   /** Identifies this tab on the channel; heartbeats and changes send it too. */
@@ -23,6 +27,8 @@ type RealtimeContextValue = {
   /** The person signed in, when the shell knows it. */
   userId: string | null;
   subscribe: (type: string, handler: Handler) => () => void;
+  /** Registers what to resume from on the next connections (the live board); null stops it. */
+  resumeFrom: (getter: ResumeFrom | null) => void;
 };
 
 const RealtimeContext = createContext<RealtimeContextValue | null>(null);
@@ -49,7 +55,8 @@ function sleep(ms: number, signal: AbortSignal) {
 /**
  * Keeps one connection to the workspace's real-time channel (Cowork) for this tab, through the Next route handler that
  * adds the session cookie's token. It reconnects by itself with exponential backoff and jitter; every connection starts
- * with a snapshot, so nothing needs replaying. A 401 is retried once at once (the request goes through the proxy,
+ * with a snapshot of presence, and, when a page registered where its data stands ({@link useResumeFrom}), the server
+ * replays the live board's events the tab missed after it (or tells it to resync). A 401 is retried once at once (the request goes through the proxy,
  * which renews the session); 403 and 404 stop for good.
  *
  * Progressive enhancement: if the channel never works, nothing breaks; the page just has no live data. Only the
@@ -59,6 +66,10 @@ export function RealtimeProvider({ workspaceId, userId = null, children }: { wor
   const [status, setStatus] = useState<RealtimeStatus>("connecting");
   const [sessionId] = useState(newSessionId);
   const handlers = useRef(new Map<string, Set<Handler>>());
+  const resume = useRef<ResumeFrom | null>(null);
+  const resumeFrom = useCallback((getter: ResumeFrom | null) => {
+    resume.current = getter;
+  }, []);
 
   useEffect(() => {
     // changes made from this tab carry its id, so the events they cause can be told apart (live board)
@@ -69,7 +80,12 @@ export function RealtimeProvider({ workspaceId, userId = null, children }: { wor
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const url = `/api/workspaces/${encodeURIComponent(workspaceId)}/realtime?sessionId=${sessionId}`;
+    const base = `/api/workspaces/${encodeURIComponent(workspaceId)}/realtime?sessionId=${sessionId}`;
+
+    function url() {
+      const from = resume.current?.() ?? null;
+      return from ? `${base}&epoch=${encodeURIComponent(from.epoch)}&since=${from.version}` : base;
+    }
 
     function deliver(message: RealtimeMessage) {
       for (const handler of handlers.current.get(message.type) ?? []) {
@@ -87,7 +103,7 @@ export function RealtimeProvider({ workspaceId, userId = null, children }: { wor
 
       while (!signal.aborted) {
         const openedAt = Date.now();
-        const response = await fetch(url, { headers: { Accept: "text/event-stream" }, cache: "no-store", signal }).catch(() => null);
+        const response = await fetch(url(), { headers: { Accept: "text/event-stream" }, cache: "no-store", signal }).catch(() => null);
         if (signal.aborted) return;
 
         if (response?.status === 401 && !renewed) {
@@ -133,8 +149,9 @@ export function RealtimeProvider({ workspaceId, userId = null, children }: { wor
           set.delete(handler);
         };
       },
+      resumeFrom,
     }),
-    [status, sessionId, userId],
+    [status, sessionId, userId, resumeFrom],
   );
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
@@ -177,6 +194,25 @@ export function useRealtimeTypes(types: readonly string[], handler: (message: Re
     const unsubscribe = key.split(",").map((type) => subscribe(type, (_payload, message) => latest.current(message)));
     return () => unsubscribe.forEach((stop) => stop());
   }, [subscribe, key]);
+}
+
+/**
+ * Tells the channel where this page's live data stands, so a reconnection replays what was missed. The getter is read
+ * at each connection; it is dropped when the page goes away.
+ */
+export function useResumeFrom(getter: ResumeFrom) {
+  const register = useContext(RealtimeContext)?.resumeFrom;
+  const latest = useRef(getter);
+
+  useEffect(() => {
+    latest.current = getter;
+  });
+
+  useEffect(() => {
+    if (!register) return;
+    register(() => latest.current());
+    return () => register(null);
+  }, [register]);
 }
 
 /** The state of the channel, for an indicator. */

@@ -33,9 +33,20 @@ final class TestEvents implements WorkspaceEventPort {
         batches.add(List.copyOf(events));
     }
 
+    /** The position each stream joined from, in order. */
+    final List<java.util.Optional<EventPosition>> joins = new ArrayList<>();
+
     @Override
     public EventPosition position(UUID workspaceId) {
         return new EventPosition("test", 0);
+    }
+
+    @Override
+    public synchronized io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream join(
+            UUID workspaceId, EventPosition resumeFrom,
+            java.util.function.Supplier<io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream> open) {
+        joins.add(java.util.Optional.ofNullable(resumeFrom));
+        return open.get();
     }
 
     /** Every event published, in order. */

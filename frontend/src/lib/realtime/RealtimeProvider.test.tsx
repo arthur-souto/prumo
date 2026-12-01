@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { originSession } from "./origin";
-import { RealtimeProvider, useRealtime, useRealtimeSession, useRealtimeStatus } from "./RealtimeProvider";
+import { RealtimeProvider, useRealtime, useRealtimeSession, useRealtimeStatus, useResumeFrom, type ResumePosition } from "./RealtimeProvider";
 
 type Answer = number | string[] | "hang" | "fail";
 
@@ -134,6 +134,35 @@ describe("RealtimeProvider", () => {
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(status()).toBe("open"));
+  });
+
+  it("asks each new connection to resume from where the page's data stands at that moment", async () => {
+    const fetch = stubFetch(['data:{"type":"presence.snapshot","payload":{}}\n\n'], "hang");
+    let at: ResumePosition | null = { epoch: "e 1", version: 4 };
+    function Board() {
+      useResumeFrom(() => at);
+      return null;
+    }
+    render(
+      <RealtimeProvider workspaceId="w1">
+        <Board />
+      </RealtimeProvider>,
+    );
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(String(fetch.mock.calls[0][0])).toMatch(/&epoch=e%201&since=4$/);
+    at = { epoch: "e1", version: 9 };
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(String(fetch.mock.calls[1][0])).toMatch(/&epoch=e1&since=9$/);
+  });
+
+  it("connects without a position when no page gave one", async () => {
+    const fetch = stubFetch("hang");
+    mount();
+
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(String(fetch.mock.calls[0][0])).not.toContain("since=");
   });
 
   it("lends this tab's id to the changes it sends while mounted", async () => {

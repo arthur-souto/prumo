@@ -10,6 +10,17 @@ type Context = { params: Promise<{ id: string }> };
 
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VERSION = /^\d{1,15}$/;
+
+/**
+ * Where the tab's board stands (live board), passed on only when both parts are well formed. Anything else is dropped,
+ * never echoed: the tab then just gets no replay, and the first event out of order makes it reload.
+ */
+function resumeFrom(params: URLSearchParams) {
+  const epoch = params.get("epoch") ?? "";
+  const since = params.get("since") ?? "";
+  return UUID.test(epoch) && VERSION.test(since) ? `&epoch=${epoch.toLowerCase()}&since=${since}` : "";
+}
 
 /**
  * Relays the workspace's real-time channel (server-sent events) from the backend, byte for byte, with the session's
@@ -18,7 +29,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function GET(request: Request, { params }: Context) {
   const { id } = await params;
-  const sessionId = new URL(request.url).searchParams.get("sessionId") ?? "";
+  const query = new URL(request.url).searchParams;
+  const sessionId = query.get("sessionId") ?? "";
 
   if (!SEGMENT.test(id) || !UUID.test(sessionId)) {
     return NextResponse.json({ code: "notFound" }, { status: 404 });
@@ -30,7 +42,7 @@ export async function GET(request: Request, { params }: Context) {
     return new Response(null, { status: 401 });
   }
 
-  const upstream = await backendFetch(`/api/v1/workspaces/${id}/realtime?sessionId=${sessionId}`, {
+  const upstream = await backendFetch(`/api/v1/workspaces/${id}/realtime?sessionId=${sessionId}${resumeFrom(query)}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
     signal: request.signal,
   }).catch(() => null);

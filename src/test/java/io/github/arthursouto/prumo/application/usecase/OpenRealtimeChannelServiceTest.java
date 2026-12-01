@@ -3,6 +3,7 @@ package io.github.arthursouto.prumo.application.usecase;
 import io.github.arthursouto.prumo.application.port.in.command.OpenRealtimeChannelCommand;
 import io.github.arthursouto.prumo.application.port.out.RealtimeChannelPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
 import io.github.arthursouto.prumo.application.port.out.realtime.PresencePayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeMessage;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
@@ -43,6 +44,7 @@ class OpenRealtimeChannelServiceTest {
     private Presences presences;
 
     private OpenRealtimeChannelService service;
+    private final TestEvents events = new TestEvents();
     private final UUID ownerId = UUID.randomUUID();
     private final Instant expiresAt = Instant.parse("2026-12-01T12:15:00Z");
     private Workspace workspace;
@@ -50,7 +52,7 @@ class OpenRealtimeChannelServiceTest {
     @BeforeEach
     void setUp() {
         workspace = Workspace.create("Acme", "acme", null, ownerId);
-        service = new OpenRealtimeChannelService(new WorkspaceAccess(workspaceRepository), channel, presences);
+        service = new OpenRealtimeChannelService(new WorkspaceAccess(workspaceRepository), channel, presences, events);
     }
 
     @Test
@@ -62,9 +64,12 @@ class OpenRealtimeChannelServiceTest {
         PresentMember ana = new PresentMember(UUID.randomUUID(), "Ana", null);
         when(presences.connected(workspace.getId(), ownerId, tab)).thenReturn(List.of(new Presence(ana, List.of("PRU-1"))));
 
-        RealtimeStream opened = service.execute(new OpenRealtimeChannelCommand(ownerId, workspace.getId(), tab, expiresAt));
+        EventPosition from = new EventPosition("epoch", 7);
+        RealtimeStream opened = service.execute(new OpenRealtimeChannelCommand(ownerId, workspace.getId(), tab, expiresAt, from));
 
         assertThat(opened).isEqualTo(stream);
+        // opened, with its snapshot, on the live board's sequencer, from where the tab's board stands
+        assertThat(events.joins).containsExactly(Optional.of(from));
         ArgumentCaptor<RealtimeMessage> message = ArgumentCaptor.forClass(RealtimeMessage.class);
         InOrder order = inOrder(channel, presences);
         order.verify(channel).open(workspace.getId(), ownerId, tab, expiresAt);
@@ -84,5 +89,6 @@ class OpenRealtimeChannelServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verifyNoInteractions(channel, presences);
+        assertThat(events.joins).isEmpty();
     }
 }

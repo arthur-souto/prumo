@@ -1116,8 +1116,11 @@ public class UseCaseConfig {
     }
 
     @Bean
-    OpenRealtimeChannelUseCase openRealtimeChannelUseCase(WorkspaceAccess access, RealtimeChannelPort channel, Presences presences) {
-        return new OpenRealtimeChannelService(access, channel, presences);
+    OpenRealtimeChannelUseCase openRealtimeChannelUseCase(WorkspaceAccess access,
+                                                          RealtimeChannelPort channel,
+                                                          Presences presences,
+                                                          WorkspaceEventPort workspaceEvents) {
+        return new OpenRealtimeChannelService(access, channel, presences, workspaceEvents);
     }
 
     @Bean

@@ -2,6 +2,7 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.prumo.application.port.in.OpenRealtimeChannelUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.OpenRealtimeChannelCommand;
+import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.GlobalExceptionHandler;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,6 +99,35 @@ class RealtimeControllerTest {
         mockMvc.perform(get("/api/v1/workspaces/" + workspaceId + "/realtime?sessionId=tab-1").principal(token(expiresAt))
                         .accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(openChannel);
+    }
+
+    @Test
+    void resumesFromTheEpochAndVersionTheTabHas() throws Exception {
+        UUID epoch = UUID.randomUUID();
+        RealtimeStream stream = new RealtimeStream(UUID.randomUUID());
+        OpenRealtimeChannelCommand command = new OpenRealtimeChannelCommand(userId, workspaceId, sessionId, expiresAt,
+                new EventPosition(epoch.toString(), 42));
+        when(openChannel.execute(command)).thenReturn(stream);
+        when(registry.emitter(stream)).thenReturn(new SseEmitter());
+
+        mockMvc.perform(get(realtime() + "&epoch=" + epoch.toString().toUpperCase() + "&since=42").principal(token(expiresAt))
+                        .accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(request().asyncStarted());
+
+        verify(openChannel).execute(command);
+    }
+
+    @Test
+    void anInvalidPositionIsRefusedWithoutEchoingIt() throws Exception {
+        for (String query : List.of("&epoch=<script>&since=1", "&epoch=" + UUID.randomUUID() + "&since=-1",
+                "&epoch=" + UUID.randomUUID() + "&since=1e3", "&epoch=" + UUID.randomUUID() + "&since=9999999999999999",
+                "&epoch=" + UUID.randomUUID(), "&since=3")) {
+            mockMvc.perform(get(realtime() + query).principal(token(expiresAt)).accept(MediaType.TEXT_EVENT_STREAM))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("script"))));
+        }
 
         verifyNoInteractions(openChannel);
     }

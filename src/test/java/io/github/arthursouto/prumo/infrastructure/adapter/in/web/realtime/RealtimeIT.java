@@ -358,6 +358,38 @@ class RealtimeIT {
         assertThat(board(owner, workspaceId).get("sync").get("version").asLong()).isEqualTo(event.get("version").asLong());
     }
 
+    @Test
+    void aTabThatComesBackGetsWhatItMissedOrIsToldToResync() throws Exception {
+        Account owner = account("Owner");
+        UUID workspaceId = workspaceOf(owner);
+        JsonNode before = board(owner, workspaceId).get("sync");
+        String epoch = before.get("epoch").asString();
+        long version = before.get("version").asLong();
+        for (String title : List.of("One", "Two")) {
+            HttpResponse<String> created = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/workspaces/" + workspaceId + "/stories"))
+                    .header("Authorization", "Bearer " + owner.token())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"title\":\"" + title + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(created.statusCode()).isEqualTo(201);
+        }
+
+        Connection back = connect(owner, workspaceId, UUID.randomUUID(), "&epoch=" + epoch + "&since=" + version);
+        assertThat(back.next(json, Duration.ofSeconds(5)).get("type").asString()).isEqualTo("presence.snapshot");
+        JsonNode sync = back.next(json, Duration.ofSeconds(5));
+        assertThat(sync.get("type").asString()).isEqualTo("workspace.sync");
+        assertThat(sync.get("payload").get("resync").asBoolean()).isFalse();
+        assertThat(sync.get("payload").get("replayed").asInt()).isEqualTo(2);
+        assertThat(back.next(json, Duration.ofSeconds(5)).get("version").asLong()).isEqualTo(version + 1);
+        assertThat(back.next(json, Duration.ofSeconds(5)).get("version").asLong()).isEqualTo(version + 2);
+
+        Connection restarted = connect(owner, workspaceId, UUID.randomUUID(), "&epoch=" + UUID.randomUUID() + "&since=" + version);
+        JsonNode resync = restarted.next(json, "workspace.sync", Duration.ofSeconds(5));
+        assertThat(resync.get("payload").get("resync").asBoolean()).isTrue();
+        assertThat(resync.get("payload").get("version").asLong()).isEqualTo(version + 2);
+
+        assertThat(connect(owner, workspaceId, UUID.randomUUID(), "&epoch=x&since=1").status()).isEqualTo(400);
+    }
+
     private int heartbeat(Account account, UUID workspaceId, UUID tab, String storyKey) throws Exception {
         return send(account, workspaceId, "{\"sessionId\":\"" + tab + "\",\"storyKey\":" + (storyKey == null ? "null" : "\"" + storyKey + "\"") + "}");
     }
@@ -377,7 +409,11 @@ class RealtimeIT {
     }
 
     private Connection connect(Account account, UUID workspaceId, UUID sessionId) throws Exception {
-        HttpResponse<Stream<String>> response = http.send(HttpRequest.newBuilder(uri(workspaceId, sessionId))
+        return connect(account, workspaceId, sessionId, "");
+    }
+
+    private Connection connect(Account account, UUID workspaceId, UUID sessionId, String query) throws Exception {
+        HttpResponse<Stream<String>> response = http.send(HttpRequest.newBuilder(URI.create(uri(workspaceId, sessionId) + query))
                 .header("Authorization", "Bearer " + account.token())
                 .header("Accept", "text/event-stream")
                 .build(), HttpResponse.BodyHandlers.ofLines());
