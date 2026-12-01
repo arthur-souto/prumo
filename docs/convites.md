@@ -7,6 +7,7 @@ Este guia é para quem usa e para quem hospeda o Prumo.
 ## Sumário
 
 - [Como convidar](#como-convidar)
+- [Na interface](#na-interface)
 - [Estados de um convite](#estados-de-um-convite)
 - [Gerar novo link e revogar](#gerar-novo-link-e-revogar)
 - [Aceitar um convite](#aceitar-um-convite)
@@ -34,6 +35,17 @@ Regras na criação:
 - Um e-mail que **já é de um membro** do workspace dá 409.
 - Um e-mail que **já tem um convite aberto** (nem aceito nem revogado) no mesmo workspace dá 409. Para mudar o papel, revogue o convite antigo e crie outro.
 - Convites sem e-mail não têm esse limite: dá para criar vários links.
+
+## Na interface
+
+Em **Configurações** do workspace, donos e admins veem o cartão **Convites**. Membros comuns não veem esse cartão, e a API recusa as rotas mesmo assim.
+
+1. Preencha o **e-mail** (opcional) e escolha o **papel** (Membro ou Admin).
+2. Clique em **Gerar link**. O link aparece logo abaixo, já selecionado, com o botão **Copiar** e a data até quando ele vale. Ele só aparece nesse momento: se sair da página sem copiar, use *Gerar novo link*.
+3. Em **Convites pendentes** ficam os convites ainda não aceitos nem revogados, com o papel, quem convidou e a data de expiração. Os expirados aparecem marcados.
+4. Em cada convite:
+   - **Gerar novo link** troca o link (o anterior para de funcionar) e mostra o novo para copiar;
+   - **Revogar** pede confirmação e tira o convite da lista.
 
 ## Estados de um convite
 
