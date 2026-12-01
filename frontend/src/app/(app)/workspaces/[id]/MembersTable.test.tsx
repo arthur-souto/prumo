@@ -108,6 +108,22 @@ describe("MembersTable", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The workspace needs at least one owner or admin");
   });
 
+  it("falls back to the generic messages and reloads the list when a removal fails without a rule", async () => {
+    const fetch = mockFetch([
+      { method: "GET", path: BASE, body: everyone },
+      { method: "DELETE", path: `${BASE}/u3`, status: 404, body: { code: "notFound" } },
+    ]);
+    const { user } = render("u2", "ADMIN");
+    await screen.findByRole("table");
+
+    await user.click(screen.getByRole("button", { name: "Remove Zoe" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not find what you were looking for.");
+    await waitFor(() => expect(requests(fetch, "GET", BASE)).toHaveLength(2));
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it("lets a member leave after a confirmation and takes them to the workspace list", async () => {
     const fetch = mockFetch([
       { method: "GET", path: BASE, body: everyone },

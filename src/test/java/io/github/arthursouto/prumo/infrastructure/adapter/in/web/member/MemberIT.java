@@ -333,4 +333,36 @@ class MemberIT {
         assertThat(count("SELECT count(*) FROM story_activity WHERE story_id = ? AND type = 'STORY_ASSIGNED' AND actor_id = ? AND to_value IS NULL",
                 storyId(workspaceId, key), member.id())).isEqualTo(1);
     }
+
+    @Test
+    void strangersAndMissingTargetsGetNotFoundAndARefusalLeavesTheStoriesAssigned() throws Exception {
+        Account owner = account();
+        Account admin = account();
+        Account otherAdmin = account();
+        Account member = account();
+        Account stranger = account();
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, admin, "ADMIN");
+        join(workspaceId, otherAdmin, "ADMIN");
+        join(workspaceId, member, "MEMBER");
+        String key = story(workspaceId, owner, "Login");
+        assign(workspaceId, owner, key, admin);
+
+        mockMvc.perform(as(stranger, delete(members(workspaceId) + "/" + member.id())))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString(member.email()))));
+        mockMvc.perform(as(stranger, delete(members(workspaceId) + "/me"))).andExpect(status().isNotFound());
+        mockMvc.perform(as(admin, delete(members(workspaceId) + "/" + stranger.id()))).andExpect(status().isNotFound());
+        mockMvc.perform(as(member, delete(members(workspaceId) + "/" + admin.id()))).andExpect(status().isForbidden());
+
+        assertThat(isMember(workspaceId, admin)).isTrue();
+        assertThat(assigneeOf(workspaceId, key)).isEqualTo(admin.id());
+        assertThat(count("SELECT count(*) FROM story_activity WHERE story_id = ? AND type = 'STORY_ASSIGNED' AND to_value IS NULL",
+                storyId(workspaceId, key))).isZero();
+
+        mockMvc.perform(as(otherAdmin, delete(members(workspaceId) + "/" + admin.id()))).andExpect(status().isNoContent());
+
+        assertThat(isMember(workspaceId, admin)).isFalse();
+        assertThat(assigneeOf(workspaceId, key)).isNull();
+    }
 }
