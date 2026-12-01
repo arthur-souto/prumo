@@ -99,6 +99,11 @@ O que pode acontecer ao aceitar:
 
 **Duas pessoas ao mesmo tempo:** marcar o convite como usado e criar o membro acontecem numa única transação, com um `UPDATE` condicional (`... WHERE accepted_at IS NULL AND revoked_at IS NULL AND token_hash = ? AND expires_at > ?`). Se duas pessoas aceitarem o mesmo link no mesmo instante, só uma ganha; a outra recebe `ALREADY_USED`.
 
+<p align="center">
+  <img src="imagens/convite.png" alt="Página do convite com o logo do Prumo, o nome de quem convidou, o workspace, o papel Membro, a validade do link e o botão Aceitar convite" width="60%">
+</p>
+<p align="center"><sub><b>Página do convite</b>: workspace, papel, quem convidou e até quando o link vale.</sub></p>
+
 ## O fluxo completo
 
 ```mermaid
