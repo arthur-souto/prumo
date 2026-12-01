@@ -24,8 +24,9 @@ Na interface, abra a história no quadro ou no backlog. A seção **Evidências*
 
 - **Enviar:** clique em *Adicionar imagens*, arraste arquivos para a área tracejada ou cole um print com Ctrl+V (Cmd+V no Mac). Colar dentro de um campo de texto não envia nada, para não atrapalhar quem está escrevendo. Dá para enviar várias imagens de uma vez.
 - **Ver:** as miniaturas abrem a imagem ampliada, com autor, data e tamanho. As setas (na tela ou no teclado) passam para a anterior e a próxima, e *Abrir original* abre a imagem numa aba.
+- **Baixar:** o ícone de download, ao lado de *Abrir original*, salva a imagem com um nome legível (`PRU-12-evidencia-2.webp`: chave da história, posição e a extensão do tipo real do arquivo). O front pede o arquivo como anexo (`?download=<nome>` na rota do front, que só aceita letras, números, `.`, `_` e `-`). Com o storage S3, que responde com redirecionamento para uma URL assinada, o próprio front busca o arquivo nessa URL (sem o token) e o entrega como anexo, já que o navegador ignora o pedido de download para arquivos de outro domínio.
 - **Ligar a um critério de aceite:** na imagem ampliada, escolha o critério em *Comprova o critério de aceite*. A miniatura passa a mostrar o texto do critério. *Nenhum* desfaz o vínculo. Só aparecem os critérios já salvos na história.
-- **Remover:** na imagem ampliada, o ícone de lixeira aparece para quem enviou e para donos e admins do workspace.
+- **Remover:** na imagem ampliada, o ícone de lixeira aparece para quem enviou e para donos e admins do workspace. A confirmação aparece dentro da própria janela da imagem.
 
 <table>
   <tr>

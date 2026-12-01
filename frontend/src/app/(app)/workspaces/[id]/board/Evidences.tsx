@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, ImagePlus, ListChecks, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, ImageOff, ImagePlus, ListChecks, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
@@ -180,6 +179,11 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
     setBroken((current) => new Set(current).add(id));
   }
 
+  /** The downloaded file's name, without extension (the server adds it from the image type). */
+  function fileName(index: number) {
+    return t("evidences.fileName", { key: storyKey, index: index + 1 });
+  }
+
   function contentUrl(evidence: Evidence) {
     return `${base}/evidences/${evidence.id}/content`;
   }
@@ -287,7 +291,10 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
         ) : null}
       </div>
 
-      <Modal open={current !== null} title={t("evidences.viewerTitle")} size="wide" onClose={() => setViewing(null)}>
+      <Modal open={current !== null} title={t("evidences.viewerTitle")} size="wide" onClose={() => {
+          setViewing(null);
+          setToDelete(null);
+        }}>
         {current ? (
           <div
             className={styles.viewer}
@@ -331,6 +338,15 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
                 <a className={styles.link} href={contentUrl(current)} target="_blank" rel="noreferrer">
                   {t("evidences.openOriginal")} <ExternalLink size={12} aria-hidden="true" />
                 </a>
+                <a
+                  className={styles.iconLink}
+                  href={`${contentUrl(current)}?download=${encodeURIComponent(fileName(viewing ?? 0))}`}
+                  download
+                  aria-label={t("evidences.download")}
+                  title={t("evidences.download")}
+                >
+                  <Download size={14} aria-hidden="true" />
+                </a>
                 {current.removable ? (
                   <IconButton size="sm" label={t("evidences.delete")} icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setToDelete(current)} />
                 ) : null}
@@ -352,6 +368,24 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
               </Select>
               {linkable.length === 0 ? <span className={styles.hint}>{t("evidences.noCriteriaYet")}</span> : null}
             </label>
+            {toDelete?.id === current.id ? (
+              // asked here, inside the viewer: a separate confirmation dialog would open behind this native modal and
+              // could not be clicked
+              <div className={styles.confirmDelete} role="alertdialog" aria-label={t("evidences.deleteTitle")}>
+                <div>
+                  <strong>{t("evidences.deleteTitle")}</strong>
+                  <p>{t("evidences.deleteLead")}</p>
+                </div>
+                <div className={styles.confirmActions}>
+                  <Button type="button" size="sm" appearance="subtle" disabled={deleting} onClick={() => setToDelete(null)}>
+                    {t("common.cancel")}
+                  </Button>
+                  <Button type="button" size="sm" appearance="danger" loading={deleting} onClick={() => void remove()}>
+                    {t("evidences.delete")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <div className={styles.metaActions}>
               <Button type="button" size="sm" appearance="subtle" onClick={() => setViewing(null)}>
                 {t("common.close")}
@@ -361,15 +395,6 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
         ) : null}
       </Modal>
 
-      <ConfirmDialog
-        open={toDelete !== null}
-        title={t("evidences.deleteTitle")}
-        description={t("evidences.deleteLead")}
-        confirmLabel={t("evidences.delete")}
-        busy={deleting}
-        onConfirm={() => void remove()}
-        onCancel={() => setToDelete(null)}
-      />
     </section>
   );
 }

@@ -188,3 +188,46 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.iconLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  color: var(--text-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.iconLink:hover {
+  color: var(--text-default);
+  background: var(--surface-hover);
+}
+
+.iconLink:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.confirmDelete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border-danger);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--font-size-sm);
+}
+
+.confirmDelete p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-subtle);
+}
+
+.confirmActions {
+  display: inline-flex;
+  gap: var(--space-2);
+}

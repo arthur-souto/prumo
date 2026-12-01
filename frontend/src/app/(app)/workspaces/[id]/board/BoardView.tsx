@@ -24,7 +24,7 @@ import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
 import { errorMessage, githubReason, useT } from "@/i18n/client";
 import { allLabels, buildLayout, neighbours, type Layout } from "@/lib/board-utils";
-import { PRIORITIES, type Board, type Column, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
+import { type Board, type Column, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
 import { hasStoryFilters, matchesStoryFilters } from "@/lib/story-filters";
 import { sendJson } from "@/lib/client";
 import { replaceSearchParams } from "@/lib/url-state";
@@ -33,6 +33,7 @@ import settings from "../workspace.module.css";
 import { ActiveSprintBar } from "./ActiveSprintBar";
 import { BoardColumn } from "./BoardColumn";
 import { CardContent } from "./StoryCard";
+import { CreateStoryModal } from "./CreateStoryModal";
 import { StoryDrawer } from "./StoryDrawer";
 import { StoryFilterBar } from "../StoryFilterBar";
 import { useStoryFilters } from "../useStoryFilters";
@@ -246,21 +247,7 @@ export function BoardView({
     await reload();
   }
 
-  async function createStory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const result = await sendJson<Story>(`${base}/stories`, "POST", {
-      title: data.get("title"),
-      priority: data.get("priority"),
-      columnId: creatingIn === "first" ? undefined : creatingIn,
-    });
-
-    if (!result.ok || !result.data) {
-      setError(errorMessage(t, result.code, result.reason));
-      return;
-    }
-
-    const story = result.data;
+  function storyCreated(story: Story) {
     upsert(story);
     setLayout((current) => ({ ...current, [story.columnId]: [...(current[story.columnId] ?? []), story.id] }));
     setCreatingIn(null);
@@ -470,36 +457,13 @@ export function BoardView({
         </DragOverlay>
       </DndContext>
 
-      <Modal open={creatingIn !== null} title={t("board.createStory")} onClose={() => setCreatingIn(null)}>
-        <form className={modal.form} onSubmit={createStory}>
-          <TextField
-            label={t("board.storyTitle")}
-            name="title"
-            maxLength={200}
-            placeholder={t("board.storyTitlePlaceholder")}
-            required
-            autoFocus
-          />
-          <label className={modal.field}>
-            <span>{t("story.priority")}</span>
-            <Select name="priority" defaultValue="MEDIUM">
-              {PRIORITIES.map((priority) => (
-                <option key={priority} value={priority}>
-                  {t(`priority.${priority}`)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <div className={modal.actions}>
-            <Button type="button" appearance="subtle" onClick={() => setCreatingIn(null)}>
-              {t("board.cancel")}
-            </Button>
-            <Button type="submit" appearance="primary">
-              {t("board.create")}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <CreateStoryModal
+        open={creatingIn !== null}
+        base={base}
+        columnId={creatingIn === "first" || creatingIn === null ? undefined : creatingIn}
+        onClose={() => setCreatingIn(null)}
+        onCreated={storyCreated}
+      />
 
       <Modal
         open={dialog?.kind === "create" || dialog?.kind === "rename"}
