@@ -3,6 +3,8 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.web.realtime;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventActor;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
+import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeMessage;
+import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
 import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
 import org.junit.jupiter.api.AfterEach;
@@ -54,10 +56,23 @@ class InMemoryWorkspaceEventLogTest {
             });
         }
 
+        /** What went to one stream, in order: a message's type, or the serialised event. */
+        final List<String> toStream = Collections.synchronizedList(new ArrayList<>());
+
         @Override
         void deliverSerialized(UUID workspaceId, String json) {
             workspaces.add(workspaceId);
             delivered.add(json);
+        }
+
+        @Override
+        public void send(RealtimeStream stream, RealtimeMessage message) {
+            toStream.add(message.type() + " " + JsonMapper.builder().build().writeValueAsString(message.payload()));
+        }
+
+        @Override
+        void sendSerialized(RealtimeStream target, String json) {
+            toStream.add(json);
         }
     }
 
@@ -90,7 +105,40 @@ class InMemoryWorkspaceEventLogTest {
     }
 
     private InMemoryWorkspaceEventLog log(int bufferSize, int maxBufferChars, int maxEventChars) {
-        return new InMemoryWorkspaceEventLog(registry, jsonMapper, clock, "epoch-1", bufferSize, maxBufferChars, Duration.ofMinutes(10), maxEventChars);
+        return log(bufferSize, maxBufferChars, maxEventChars, 200);
+    }
+
+    private InMemoryWorkspaceEventLog log(int bufferSize, int maxBufferChars, int maxEventChars, int maxReplay) {
+        return new InMemoryWorkspaceEventLog(registry, jsonMapper, clock, "epoch-1", bufferSize, maxBufferChars, Duration.ofMinutes(10),
+                maxEventChars, maxReplay);
+    }
+
+    /** Joins with a stream that sends a marker as its snapshot, and returns what the stream got. */
+    private List<String> join(InMemoryWorkspaceEventLog log, EventPosition from) {
+        registry.toStream.clear();
+        RealtimeStream stream = new RealtimeStream(UUID.randomUUID());
+        RealtimeStream joined = log.join(workspace, from, () -> {
+            registry.toStream.add("snapshot");
+            return stream;
+        });
+        assertThat(joined).isEqualTo(stream);
+        return List.copyOf(registry.toStream);
+    }
+
+    private JsonNode sync(List<String> sent) {
+        String line = sent.get(1);
+        assertThat(line).startsWith("workspace.sync ");
+        return jsonMapper.readTree(line.substring("workspace.sync ".length()));
+    }
+
+    private List<Long> replayed(List<String> sent) {
+        return sent.subList(2, sent.size()).stream().map(json -> jsonMapper.readTree(json).get("version").asLong()).toList();
+    }
+
+    private void publish(InMemoryWorkspaceEventLog log, int count) {
+        for (int i = 0; i < count; i++) {
+            log.publish(workspace, List.of(moved(ChangeSource.USER)));
+        }
     }
 
     private WorkspaceEvent moved(ChangeSource source) {
@@ -235,5 +283,86 @@ class InMemoryWorkspaceEventLogTest {
             assertThat(messages.get(index).get("actor").get("source").asString()).isEqualTo(index % 2 == 0 ? "USER" : "GITHUB");
         }
         assertThat(log.position(workspace).version()).isEqualTo(threads * perThread * 2L);
+    }
+
+    @Test
+    void aStreamJoinsWithItsSnapshotThenTheSyncThenWhatItMissed() {
+        InMemoryWorkspaceEventLog log = log(100, 1_000_000, 32_768);
+        publish(log, 5);
+
+        List<String> fresh = join(log, null);
+        assertThat(fresh.getFirst()).isEqualTo("snapshot");
+        assertThat(sync(fresh).get("epoch").asString()).isEqualTo("epoch-1");
+        assertThat(sync(fresh).get("version").asLong()).isEqualTo(5L);
+        assertThat(sync(fresh).get("resync").asBoolean()).isFalse();
+        assertThat(sync(fresh).get("replayed").asInt()).isZero();
+        assertThat(fresh).hasSize(2);
+
+        List<String> behind = join(log, new EventPosition("epoch-1", 2));
+        assertThat(sync(behind).get("resync").asBoolean()).isFalse();
+        assertThat(sync(behind).get("replayed").asInt()).isEqualTo(3);
+        assertThat(replayed(behind)).containsExactly(3L, 4L, 5L);
+
+        List<String> upToDate = join(log, new EventPosition("epoch-1", 5));
+        assertThat(sync(upToDate).get("resync").asBoolean()).isFalse();
+        assertThat(upToDate).hasSize(2);
+    }
+
+    @Test
+    void aTabThatCannotCatchUpIsToldToResync() {
+        InMemoryWorkspaceEventLog log = log(3, 1_000_000, 32_768, 4);
+        publish(log, 6);
+
+        // another epoch (a restart), a position past the log's, a gap the buffer no longer covers, too many missing
+        assertThat(sync(join(log, new EventPosition("epoch-0", 5))).get("resync").asBoolean()).isTrue();
+        assertThat(sync(join(log, new EventPosition("epoch-1", 7))).get("resync").asBoolean()).isTrue();
+        assertThat(sync(join(log, new EventPosition("epoch-1", 2))).get("resync").asBoolean()).isTrue();
+        assertThat(sync(join(log, new EventPosition("epoch-1", 3))).get("replayed").asInt()).isEqualTo(3);
+
+        InMemoryWorkspaceEventLog bounded = log(100, 1_000_000, 32_768, 4);
+        publish(bounded, 10);
+        List<String> tooFar = join(bounded, new EventPosition("epoch-1", 5));
+        assertThat(sync(tooFar).get("resync").asBoolean()).isTrue();
+        assertThat(sync(tooFar).get("replayed").asInt()).isZero();
+        assertThat(tooFar).hasSize(2);
+        assertThat(replayed(join(bounded, new EventPosition("epoch-1", 6)))).containsExactly(7L, 8L, 9L, 10L);
+    }
+
+    @Test
+    void anEventPublishedWhileAStreamJoinsComesAfterItsReplay() throws InterruptedException {
+        InMemoryWorkspaceEventLog log = log(100, 1_000_000, 32_768);
+        publish(log, 2);
+        CountDownLatch opening = new CountDownLatch(1);
+        CountDownLatch publishing = new CountDownLatch(1);
+        Thread publisher = Thread.ofVirtual().start(() -> {
+            try {
+                opening.await();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+            publishing.countDown();
+            publish(log, 1);
+        });
+
+        registry.toStream.clear();
+        log.join(workspace, new EventPosition("epoch-1", 1), () -> {
+            opening.countDown();
+            try {
+                // the publisher is running, but must wait for the join to finish
+                publishing.await();
+                Thread.sleep(50);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+            registry.toStream.add("snapshot");
+            return new RealtimeStream(UUID.randomUUID());
+        });
+        publisher.join();
+
+        List<String> sent = List.copyOf(registry.toStream);
+        assertThat(sync(sent).get("version").asLong()).isEqualTo(2L);
+        assertThat(replayed(sent)).containsExactly(2L);
+        assertThat(log.position(workspace).version()).isEqualTo(3L);
+        assertThat(jsonMapper.readTree(registry.delivered.getLast()).get("version").asLong()).isEqualTo(3L);
     }
 }
