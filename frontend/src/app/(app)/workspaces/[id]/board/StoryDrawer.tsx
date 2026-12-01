@@ -33,12 +33,14 @@ import {
   type Subtask,
 } from "@/lib/board-types";
 import { isHttpUrl, parseLabels } from "@/lib/board-utils";
-import { sendJson } from "@/lib/client";
+import { sendJson, type StoryConflict } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
 import { copyText } from "@/lib/clipboard";
+import { changedFields, reconcile, resolve, startEdit, toRequest, type Edit, type FormValues } from "@/lib/story-edit";
 import { storyMarkdown } from "@/lib/story-markdown";
 import { formatDate } from "@/lib/workspace-types";
 import { ActivityFeed } from "./ActivityFeed";
+import { ConflictDialog } from "./ConflictDialog";
 import { Comments } from "./Comments";
 import { Evidences } from "./Evidences";
 import { Subtasks } from "./Subtasks";
@@ -62,18 +64,6 @@ type StoryDrawerProps = {
 const PR_TONE: Record<PullRequestState, BadgeTone> = { MERGED: "success", OPEN: "info", CLOSED: "neutral" };
 const PR_ICON = { MERGED: GitMerge, OPEN: GitPullRequest, CLOSED: GitPullRequest } as const;
 
-/** The fields the form holds, as one comparable string. */
-function formFieldsOf(story: Story) {
-  return JSON.stringify([
-    story.title,
-    story.description ?? "",
-    story.priority,
-    story.storyPoints,
-    story.labels,
-    story.acceptanceCriteria,
-  ]);
-}
-
 export function StoryDrawer({
   workspaceId,
   story,
@@ -95,12 +85,23 @@ export function StoryDrawer({
   const canEdit = allowed("EDIT_STORIES");
   const canDelete = allowed("DELETE_STORIES");
   const base = `/api/workspaces/${workspaceId}/stories/${story.key}`;
-  const [title, setTitle] = useState(story.title);
-  const [description, setDescription] = useState(story.description ?? "");
-  const [priority, setPriority] = useState<Priority>(story.priority);
-  const [points, setPoints] = useState(story.storyPoints === null ? "" : String(story.storyPoints));
-  const [labels, setLabels] = useState(story.labels.join(", "));
-  const [criteria, setCriteria] = useState<ChecklistItem[]>(story.acceptanceCriteria);
+  /**
+   * The form, what it started from and the version of the story that was (lib/story-edit.ts). It follows the story
+   * while it is open: a field only someone else changed is replaced by their value; a field both changed is left to
+   * the server's merge when saving.
+   */
+  const [edit, setEdit] = useState<Edit>(() => startEdit(story));
+  const { title, description, priority, points, labels, criteria } = edit.form;
+  const setField = useCallback(
+    <K extends keyof FormValues>(field: K, value: FormValues[K]) => setEdit((current) => ({ ...current, form: { ...current.form, [field]: value } })),
+    [],
+  );
+  const setTitle = (value: string) => setField("title", value);
+  const setDescription = (value: string) => setField("description", value);
+  const setPriority = (value: Priority) => setField("priority", value);
+  const setPoints = (value: string) => setField("points", value);
+  const setLabels = (value: string) => setField("labels", value);
+  const setCriteria = (value: ChecklistItem[]) => setField("criteria", value);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -111,25 +112,15 @@ export function StoryDrawer({
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   /** null while closed, "" while loading. */
   const [markdownView, setMarkdownView] = useState<string | null>(null);
-  /**
-   * The version of the story the form was filled from, and the fields it had then. It follows the board only while the
-   * change was on fields this form does not hold (a move, an assignee): if someone else edited a field the form
-   * holds, the version stays, so saving answers 409 instead of silently overwriting their change.
-   */
-  const [loaded, setLoaded] = useState({ version: story.version, fields: formFieldsOf(story) });
   /** The story as someone else saved it while this form was open, offered by "load the latest". */
   const [newer, setNewer] = useState<Story | null>(null);
+  /** Set when saving found that someone else changed the same fields: the dialog that asks which value stays. */
+  const [conflict, setConflict] = useState<StoryConflict | null>(null);
   const [subtaskChanges, setSubtaskChanges] = useState(0);
   const [evidenceChanges, setEvidenceChanges] = useState(0);
   const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
 
-  useEffect(() => {
-    setLoaded((current) =>
-      story.version !== undefined && story.version !== current.version && formFieldsOf(story) === current.fields
-        ? { ...current, version: story.version }
-        : current,
-    );
-  }, [story]);
+  useEffect(() => setEdit((current) => reconcile(current, story)), [story]);
 
   const repository = repositories.find((candidate) => candidate.id === story.repositoryId);
   const plannable = useMemo(
@@ -138,13 +129,7 @@ export function StoryDrawer({
   );
   const orderedColumns = useMemo(() => [...columns].sort((a, b) => a.position - b.position), [columns]);
 
-  const dirty =
-    title !== story.title ||
-    description !== (story.description ?? "") ||
-    priority !== story.priority ||
-    points !== (story.storyPoints === null ? "" : String(story.storyPoints)) ||
-    JSON.stringify(parseLabels(labels)) !== JSON.stringify(story.labels) ||
-    JSON.stringify(criteria) !== JSON.stringify(story.acceptanceCriteria);
+  const dirty = changedFields(edit.form, edit.base).length > 0;
 
   function requestClose() {
     if (dirty) {
@@ -155,38 +140,41 @@ export function StoryDrawer({
     onClose();
   }
 
-  async function save(event?: FormEvent<HTMLFormElement>) {
+  async function save(event?: FormEvent<HTMLFormElement>, from: Edit = edit) {
     event?.preventDefault();
     setSaving(true);
     setError(undefined);
     setFields({});
 
+    // the values the form started from go along, so an outdated edit is merged by field on the server
     const result = await sendJson<Story>(base, "PUT", {
-      title,
-      description,
-      priority,
-      storyPoints: points === "" ? null : Number(points),
-      labels: parseLabels(labels),
-      acceptanceCriteria: criteria,
-      version: loaded.version ?? 0,
+      ...toRequest(from.form),
+      version: from.version ?? 0,
+      base: toRequest(from.base),
     });
 
     setSaving(false);
 
     if (result.ok && result.data) {
       onChange({ ...result.data, subtasks: result.data.subtasks ?? story.subtasks });
-      setTitle(result.data.title);
-      setCriteria(result.data.acceptanceCriteria);
-      setLoaded({ version: result.data.version, fields: formFieldsOf(result.data) });
+      const saved = startEdit(result.data);
+      // what was typed while the request was on its way stays: only the fields that were sent are replaced
+      setEdit((current) => (current.form === from.form || !changedFields(current.form, from.form).length ? saved : { ...saved, form: current.form, base: saved.base }));
       setNewer(null);
+      setConflict(null);
       toast({ tone: "success", title: t("story.saved") });
       return;
     }
 
-    if (result.status === 409 && result.reason === "STORY_VERSION_CONFLICT") {
-      // nothing typed is touched: the fields keep what the person wrote until they choose to load the latest
-      setNewer(result.conflict?.current ?? null);
-      setError(t("story.changedByOthers"));
+    if (result.status === 409 && result.reason === "STORY_VERSION_CONFLICT" && result.conflict) {
+      // nothing typed is touched: the form keeps what the person wrote until they choose
+      setEdit(from);
+      if (result.conflict.conflicts.length > 0) {
+        setConflict(result.conflict);
+      } else {
+        setNewer(result.conflict.current);
+        setError(t("story.changedByOthers"));
+      }
       return;
     }
 
@@ -197,16 +185,18 @@ export function StoryDrawer({
   /** Replaces the form with the story as it is now; what was typed is lost only because the person asked for it. */
   function loadLatest() {
     if (!newer) return;
-    setTitle(newer.title);
-    setDescription(newer.description ?? "");
-    setPriority(newer.priority);
-    setPoints(newer.storyPoints === null ? "" : String(newer.storyPoints));
-    setLabels(newer.labels.join(", "));
-    setCriteria(newer.acceptanceCriteria);
-    setLoaded({ version: newer.version, fields: formFieldsOf(newer) });
+    setEdit(startEdit(newer));
     onChange({ ...newer, subtasks: newer.subtasks ?? story.subtasks });
     setNewer(null);
     setError(undefined);
+  }
+
+  /** The person chose which value stays in each conflicting field: apply it on top of the story as it is now, and save. */
+  async function resolveConflict(choices: Parameters<typeof resolve>[2]) {
+    if (!conflict) return;
+    const resolved = resolve(edit, conflict.current, choices);
+    setEdit(resolved);
+    await save(undefined, resolved);
   }
 
   async function remove() {
@@ -381,6 +371,11 @@ export function StoryDrawer({
                     </Button>
                   </>
                 ) : null}
+              </Alert>
+            ) : null}
+            {edit.others.length > 0 ? (
+              <Alert tone="info">
+                {t("story.changedFieldsByOthers", { fields: edit.others.map((field) => t(`conflict.fields.${field}`)).join(", ") })}
               </Alert>
             ) : null}
             {canEdit ? null : <p className={styles.hint}>{t("story.readOnly")}</p>}
@@ -620,6 +615,16 @@ export function StoryDrawer({
           </footer>
         </form>
 
+        {conflict ? (
+          <ConflictDialog
+            fields={conflict.conflicts.map((entry) => entry.field)}
+            mine={edit.form}
+            current={conflict.current}
+            busy={saving}
+            onResolve={(choices) => void resolveConflict(choices)}
+            onCancel={() => setConflict(null)}
+          />
+        ) : null}
         <ConfirmDialog
           open={confirm === "delete"}
           title={t("story.deleteTitle", { key: story.key })}

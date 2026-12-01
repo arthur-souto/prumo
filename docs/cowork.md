@@ -207,7 +207,14 @@ Qualquer conflito responde 409 e **nada é gravado**; nenhum campo é aplicado p
 
 ### No front
 
-O formulário da história guarda a versão de que partiu. Ela acompanha o quadro só quando a mudança foi em campos que o formulário não tem (um movimento, uma atribuição); se outra pessoa editou um campo do formulário, a versão fica, e salvar responde 409. Ao receber 409, o que foi digitado **não é tocado**: aparece um aviso com o botão "Carregar a última versão", que troca o formulário pela história atual.
+O formulário da história (`StoryDrawer`) guarda, além do que a pessoa digita, a **base** (os valores dos campos como estavam na última vez em que ele estava em dia com a história) e a **versão** dessa base. As regras são funções puras em `src/lib/story-edit.ts`:
+
+- **Mudança de outra pessoa enquanto o formulário está aberto** (evento ao vivo): um campo que só ela mudou é **substituído** pelo valor dela, e um aviso lista quais campos foram; o que a pessoa digitou em outros campos fica. Se as duas fizeram a mesma mudança, só a base avança. Se as duas mudaram o mesmo campo de formas diferentes, o texto da pessoa fica e a **versão não avança**, para o salvar passar pela mesclagem do servidor em vez de sobrescrever.
+- **Ao salvar**, vão `version`, os campos e a `base`. O servidor mescla o que puder.
+- **409 com `conflicts`**: abre o `ConflictDialog`. Para cada campo em conflito mostra o valor da pessoa e o da outra, e, na descrição, as linhas que diferem (`src/lib/text-diff.ts`, diferença por linha). A pessoa escolhe **o meu**, **o da outra pessoa** ou, em título e descrição, **combinar à mão** (um campo de texto que começa pelo texto dela); há atalhos "manter tudo o meu" e "aceitar tudo o dela", e "copiar o meu texto". "Aplicar e salvar" só habilita depois de escolher todos; ele parte da história como está agora e salva de novo. "Voltar ao formulário" fecha sem perder nada.
+- **409 sem `conflicts`** (a história continuou mudando durante a gravação): o texto digitado fica e há o botão "Carregar a última versão".
+- **Nenhum texto digitado se perde sozinho**: só some quando a pessoa escolhe o valor da outra, carrega a última versão ou fecha a gaveta descartando.
+- **Acessibilidade.** O diálogo é um `dialog` do Radix (foco preso e devolvido, Esc fecha); cada campo é um `fieldset` com `legend` e opções `radio`; o aviso de mudança de outra pessoa é `role="status"`; as diferenças não dependem só de cor (prefixos `+`/`-`).
 
 ## Arquitetura
 

@@ -81,6 +81,14 @@ describe("StoryDrawer", () => {
       labels: ["api", "auth"],
       acceptanceCriteria: [{ id: null, text: "Email arrives", done: false }],
       version: 0,
+      base: {
+        title: "Reset password",
+        description: "",
+        priority: "MEDIUM",
+        storyPoints: 3,
+        labels: ["api"],
+        acceptanceCriteria: [],
+      },
     });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ title: "Reset the password" }));
   });
@@ -114,7 +122,7 @@ describe("StoryDrawer", () => {
     expect(screen.queryByText(/Someone saved this story/)).not.toBeInTheDocument();
   });
 
-  it("follows the board's version only when the change was on fields the form does not hold", async () => {
+  it("follows another person's change to a field it did not touch, and tells the person", async () => {
     const fetch = mockFetch([...sections, { method: "PUT", path: STORY, body: story({ key: "PRU-1", version: 9 }) }]);
     const first = story({ key: "PRU-1", title: "Reset password", priority: "MEDIUM", labels: ["api"], storyPoints: 3, version: 3 });
     const { user, rerender, element } = render({ version: 3 });
@@ -123,15 +131,75 @@ describe("StoryDrawer", () => {
     again({ ...first, version: 4, columnId: "doing" });
     await user.clear(titleField());
     await user.type(titleField(), "Mine");
+    again({ ...first, priority: "HIGH", version: 5 });
+
+    expect(await screen.findByText(/Someone else changed Priority/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Priority" })).toHaveValue("HIGH");
+    expect(titleField()).toHaveValue("Mine");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(1));
-    expect(requests(fetch, "PUT")[0].body.version).toBe(4);
+    expect(requests(fetch, "PUT")[0].body).toMatchObject({ version: 5, title: "Mine", priority: "HIGH", base: { title: "Reset password", priority: "HIGH" } });
+  });
 
-    again({ ...first, title: "Theirs", version: 10 });
-    await user.type(titleField(), "!");
+  it("keeps the old version while both changed the same field, so the server decides", async () => {
+    const fetch = mockFetch([...sections, { method: "PUT", path: STORY, body: story({ key: "PRU-1", version: 9 }) }]);
+    const first = story({ key: "PRU-1", title: "Reset password", priority: "MEDIUM", labels: ["api"], storyPoints: 3, version: 3 });
+    const { user, rerender, element } = render({ version: 3 });
+
+    await user.clear(titleField());
+    await user.type(titleField(), "Mine");
+    rerender(element({ ...first, title: "Theirs", version: 6 }));
+    expect(titleField()).toHaveValue("Mine");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(2));
-    expect(requests(fetch, "PUT")[1].body.version).toBe(9);
+
+    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(1));
+    expect(requests(fetch, "PUT")[0].body).toMatchObject({ version: 3, title: "Mine", base: { title: "Reset password" } });
+  });
+
+  it("asks which value stays when both changed the same field, keeps the typing if closed, and saves the choice", async () => {
+    const theirs = story({ key: "PRU-1", title: "Theirs", description: "line one\ntheir line", version: 5, labels: ["api"], storyPoints: 3, priority: "MEDIUM" });
+    const refused = {
+      status: 409,
+      body: {
+        code: "conflict",
+        reason: "STORY_VERSION_CONFLICT",
+        fields: {},
+        conflict: { currentVersion: 5, current: theirs, conflicts: [{ field: "title", base: "Reset password", current: "Theirs", mine: "Mine" }] },
+      },
+    };
+    const fetch = mockFetch([
+      ...sections,
+      {
+        method: "PUT",
+        path: STORY,
+        answers: [
+          refused,
+          refused,
+          { body: story({ key: "PRU-1", title: "Mine", version: 6 }) },
+        ],
+      },
+    ]);
+    const { user } = render({ version: 3 });
+
+    await user.clear(titleField());
+    await user.type(titleField(), "Mine");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Someone changed the same fields" });
+    expect(within(dialog).getByRole("group", { name: "Title" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Apply and save" })).toBeDisabled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Back to the form" }));
+    expect(titleField()).toHaveValue("Mine");
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const again = await screen.findByRole("dialog", { name: "Someone changed the same fields" });
+    await user.click(within(again).getByRole("radio", { name: /^Mine/ }));
+    await user.click(within(again).getByRole("button", { name: "Apply and save" }));
+
+    await waitFor(() => expect(requests(fetch, "PUT")).toHaveLength(3));
+    expect(requests(fetch, "PUT")[2].body).toMatchObject({ title: "Mine", version: 5, base: { title: "Theirs", description: "line one\ntheir line" } });
+    expect(await screen.findByText("Changes saved")).toBeInTheDocument();
   });
 
   it("clearing the points sends null, not zero", async () => {
