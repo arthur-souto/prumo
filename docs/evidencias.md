@@ -27,6 +27,19 @@ Na interface, abra a história no quadro ou no backlog. A seção **Evidências*
 - **Ligar a um critério de aceite:** na imagem ampliada, escolha o critério em *Comprova o critério de aceite*. A miniatura passa a mostrar o texto do critério. *Nenhum* desfaz o vínculo. Só aparecem os critérios já salvos na história.
 - **Remover:** na imagem ampliada, o ícone de lixeira aparece para quem enviou e para donos e admins do workspace.
 
+<table>
+  <tr>
+    <td width="50%">
+      <img src="imagens/evidencias-galeria.png" alt="Seção Evidências de uma história, com o botão Adicionar imagens, a área para arrastar ou colar prints e três miniaturas">
+      <p align="center"><sub><b>Galeria</b>: arraste, cole um print ou escolha arquivos; as miniaturas ficam logo abaixo.</sub></p>
+    </td>
+    <td width="50%">
+      <img src="imagens/evidencia-ampliada.png" alt="Evidência ampliada mostrando um print do quadro, com autor, data, tamanho, setas de navegação, Abrir original, lixeira e o seletor Comprova o critério de aceite">
+      <p align="center"><sub><b>Imagem ampliada</b>: autor, data e tamanho, navegação, remoção e o vínculo com um critério de aceite.</sub></p>
+    </td>
+  </tr>
+</table>
+
 As imagens chegam ao navegador pelo front (`/api/workspaces/{id}/evidences/{evidenceId}/content`), que repassa o token da sessão ao backend. O token nunca fica exposto à página.
 
 Pela API (todas as rotas exigem o token de acesso):

@@ -30,6 +30,7 @@
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
 - **Histórico de atividade** de cada história, com o que foi feito por pessoas e pelo GitHub, e comentários em Markdown.
+- **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
 - **Português e inglês**, tema claro e escuro.
 
 <table>
@@ -51,6 +52,16 @@
     <td width="50%">
       <img src="docs/imagens/atividade.png" alt="Histórico de atividade de uma história, com mudanças feitas por uma pessoa e pela automação do GitHub">
       <p align="center"><sub><b>Atividade</b>: quem mudou o quê, inclusive o que o GitHub moveu sozinho.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/imagens/evidencias-galeria.png" alt="Seção Evidências de uma história, com o botão Adicionar imagens, a área para arrastar ou colar prints e três miniaturas">
+      <p align="center"><sub><b>Evidências</b>: arraste, cole um print ou escolha arquivos.</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/imagens/evidencia-ampliada.png" alt="Evidência ampliada mostrando um print do quadro, com autor, data, tamanho, setas de navegação, Abrir original, lixeira e o seletor Comprova o critério de aceite">
+      <p align="center"><sub><b>Evidência ampliada</b>: autor, navegação e o vínculo com um critério de aceite.</sub></p>
     </td>
   </tr>
 </table>
