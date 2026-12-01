@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { mockFetch, requests } from "@/test/fetch";
-import { COLUMNS, member, repository, sprint, story } from "@/test/fixtures";
+import { COLUMNS, member, repository, sprint, story, subtask } from "@/test/fixtures";
 import { renderWithProviders } from "@/test/render";
 import type { Story } from "@/lib/board-types";
 import { StoryDrawer } from "./StoryDrawer";
@@ -206,5 +206,58 @@ describe("StoryDrawer", () => {
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: "repo-1" })));
     expect(requests(fetch, "PUT")[0].body).toEqual({ repositoryId: "repo-1" });
+  });
+
+  it("copies the story as Markdown, with the unsaved edits, the criteria and each subtask's branch", async () => {
+    const branched = subtask({ key: "PRU-2", title: "Token table", branchName: "feature/PRU-2-token-table" });
+    mockFetch([{ method: "GET", path: `${STORY}/subtasks`, body: [branched] }, ...sections.slice(1)]);
+    const { user } = render({ assigneeId: ana.id, sprintId: active.id, acceptanceCriteria: [{ id: "c1", text: "Email arrives", done: true }] });
+
+    await user.clear(titleField());
+    await user.type(titleField(), "Reset the password");
+    await user.click(screen.getByRole("button", { name: "Copy as Markdown" }));
+
+    expect(await screen.findByText("Story copied as Markdown")).toBeInTheDocument();
+    const markdown = await navigator.clipboard.readText();
+    expect(markdown).toContain("# PRU-1: Reset the password");
+    expect(markdown).toContain("- **Assignee:** Ana");
+    expect(markdown).toContain("- **Sprint:** Sprint 7");
+    expect(markdown).toContain("- **Labels:** api");
+    expect(markdown).toContain("- [x] Email arrives");
+    expect(markdown).toContain("- [ ] **PRU-2**: Token table (To do)\n  - Branch: `feature/PRU-2-token-table`");
+  });
+
+  it("copies from the menu too, and shows the text to copy by hand when the browser blocks the clipboard", async () => {
+    mockFetch(sections);
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    const { user } = render();
+
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Copy as Markdown" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Copy the story" });
+    expect(within(dialog).getByRole("textbox")).toHaveValue("# PRU-1: Reset password\n\n- **Priority:** Medium\n- **Points:** 3\n- **Column:** To Do\n- **Labels:** api\n");
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Copy the story" })).not.toBeInTheDocument();
+  });
+
+  it("shows the story as Markdown, rendered or as code, and copies it from there", async () => {
+    const branched = subtask({ key: "PRU-2", title: "Token table", branchName: "feature/PRU-2-token-table" });
+    mockFetch([{ method: "GET", path: `${STORY}/subtasks`, body: [branched] }, ...sections.slice(1)]);
+    const { user } = render({ acceptanceCriteria: [{ id: "c1", text: "Email arrives", done: true }] });
+
+    await user.click(screen.getByRole("button", { name: "View as Markdown" }));
+    const dialog = await screen.findByRole("dialog", { name: "PRU-1 in Markdown" });
+    expect(await within(dialog).findByRole("heading", { name: "PRU-1: Reset password" })).toBeInTheDocument();
+    // the criterion is done, the subtask is not
+    expect(within(dialog).getAllByRole("checkbox").map((box) => (box as HTMLInputElement).checked)).toEqual([true, false]);
+
+    await user.click(within(dialog).getByRole("tab", { name: "Code" }));
+    expect(within(dialog).getByText(/- \[x\] Email arrives/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Branch: `feature\/PRU-2-token-table`/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy as Markdown" }));
+    expect(await screen.findByText("Story copied as Markdown")).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toContain("# PRU-1: Reset password");
   });
 });

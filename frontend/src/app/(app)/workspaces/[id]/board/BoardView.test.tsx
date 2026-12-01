@@ -78,6 +78,65 @@ describe("BoardView", () => {
     expect(within(column("To Do")).getByText("New story")).toBeInTheDocument();
   });
 
+  it("creates a whole story from the Markdown template: fields, criteria, then each subtask", async () => {
+    const created: Story = story({ key: "PRU-9", title: "Story title", columnId: "todo" });
+    const fetch = mockFetch([
+      { method: "POST", path: `${BASE}/stories`, status: 201, body: created },
+      { method: "POST", path: `${BASE}/stories/PRU-9/subtasks`, status: 201, body: {} },
+      { method: "GET", path: `${BASE}/stories/PRU-9`, body: { ...created, subtasks: { total: 2, done: 0 } } },
+      ...drawerOf("PRU-9"),
+    ]);
+    const { user } = render();
+
+    await user.click(createButton());
+    const dialog = screen.getByRole("dialog", { name: "Create story" });
+    await user.click(within(dialog).getByRole("tab", { name: "Markdown" }));
+    expect((within(dialog).getByRole("textbox", { name: "Story in Markdown" }) as HTMLTextAreaElement).value).toContain("## Acceptance criteria");
+    expect(within(dialog).getByText("Creates “Story title” with 3 criteria and 2 subtasks.")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("tab", { name: "Preview" }));
+    expect(within(dialog).getByRole("heading", { name: "Story title" })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(5);
+
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    expect(await drawer("PRU-9")).toBeInTheDocument();
+    const posts = requests(fetch, "POST");
+    expect(posts[0].body).toEqual({
+      title: "Story title",
+      description: "As a [type of user], I want [goal], so that [benefit].",
+      priority: "MEDIUM",
+      storyPoints: 3,
+      labels: ["backend", "frontend"],
+      acceptanceCriteria: [
+        { text: "First acceptance criterion", done: false },
+        { text: "Second acceptance criterion", done: false },
+        { text: "Third acceptance criterion", done: false },
+      ],
+    });
+    expect(posts.slice(1).map((post) => post.body)).toEqual([
+      { title: "First subtask", description: "Optional details, indented by two spaces. Markdown works here." },
+      { title: "Second subtask" },
+    ]);
+  });
+
+  it("asks for a title before creating from Markdown", async () => {
+    const fetch = mockFetch([]);
+    const { user } = render();
+
+    await user.click(createButton());
+    const dialog = screen.getByRole("dialog", { name: "Create story" });
+    await user.click(within(dialog).getByRole("tab", { name: "Markdown" }));
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Story in Markdown" }), { target: { value: "## Acceptance criteria\n\n- [ ] Something" } });
+    await user.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Start with the title in a # heading.");
+    expect(fetch).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Restore the template" }));
+    expect((within(dialog).getByRole("textbox", { name: "Story in Markdown" }) as HTMLTextAreaElement).value).toContain("# Story title");
+  });
+
   it("opens the create dialog with the c shortcut, but not while typing", async () => {
     mockFetch([{ method: "GET", path: `${BASE}/stories`, body: { items: [], page: 0, size: 6, totalItems: 0, totalPages: 0 } }]);
     const { user } = render();

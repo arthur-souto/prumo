@@ -432,3 +432,22 @@
   border-radius: var(--radius-full);
   color: var(--text-subtle);
 }
+
+.markdownSource textarea {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.markdownPreview {
+  max-height: 28rem;
+  padding: var(--space-3) var(--space-4);
+  overflow-y: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.resetTemplate {
+  margin-right: auto;
+}

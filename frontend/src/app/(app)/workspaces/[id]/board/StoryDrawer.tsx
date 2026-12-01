@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ExternalLink, GitMerge, GitPullRequest, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+import { ClipboardCopy, Copy, ExternalLink, FileCode2, GitMerge, GitPullRequest, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -11,6 +11,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from "@/components/ui/DropdownMenu";
 import { IconButton } from "@/components/ui/IconButton";
 import { Markdown } from "@/components/ui/Markdown";
+import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { TextArea } from "@/components/ui/TextArea";
@@ -28,9 +29,12 @@ import {
   type Repository,
   type Sprint,
   type Story,
+  type Subtask,
 } from "@/lib/board-types";
 import { isHttpUrl, parseLabels } from "@/lib/board-utils";
 import { sendJson } from "@/lib/client";
+import { copyText } from "@/lib/clipboard";
+import { storyMarkdown } from "@/lib/story-markdown";
 import { formatDate } from "@/lib/workspace-types";
 import { ActivityFeed } from "./ActivityFeed";
 import { Comments } from "./Comments";
@@ -86,6 +90,9 @@ export function StoryDrawer({
   const [deleting, setDeleting] = useState(false);
   const [githubError, setGithubError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
+  /** null while closed, "" while loading. */
+  const [markdownView, setMarkdownView] = useState<string | null>(null);
   const [subtaskChanges, setSubtaskChanges] = useState(0);
   const [evidenceChanges, setEvidenceChanges] = useState(0);
   const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
@@ -196,6 +203,41 @@ export function StoryDrawer({
     }
   }
 
+  /** The story as Markdown, with the subtasks read fresh; on screen values, unsaved edits included. */
+  function buildMarkdown() {
+    return sendJson<Subtask[]>(`${base}/subtasks`, "GET").then((loaded) =>
+      storyMarkdown(t, {
+        key: story.key,
+        title,
+        description,
+        priority,
+        storyPoints: points,
+        labels: parseLabels(labels),
+        criteria,
+        columnName: columns.find((column) => column.id === story.columnId)?.name ?? null,
+        assigneeName: members.find((member) => member.id === story.assigneeId)?.name ?? null,
+        sprintName: sprints.find((sprint) => sprint.id === story.sprintId)?.name ?? null,
+        repositoryName: repository?.fullName ?? null,
+        pullRequests: story.pullRequests,
+        subtasks: loaded.ok && loaded.data ? loaded.data : null,
+      }),
+    );
+  }
+
+  async function copyMarkdown(markdown: Promise<string> = buildMarkdown()) {
+    if (await copyText(markdown)) {
+      toast({ tone: "success", title: t("story.markdownCopied") });
+    } else {
+      setMarkdownView(null);
+      setManualCopy(await markdown);
+    }
+  }
+
+  async function viewMarkdown() {
+    setMarkdownView("");
+    setMarkdownView(await buildMarkdown());
+  }
+
   async function github<T>(path: string, method: string, body: unknown, after?: (data: T) => void) {
     setBusy(true);
     setGithubError(undefined);
@@ -239,6 +281,9 @@ export function StoryDrawer({
         onClose={requestClose}
         title={<span className={styles.key}>{story.key}</span>}
         headerActions={
+          <>
+            <IconButton size="sm" label={t("story.viewMarkdown")} icon={<FileCode2 size={18} aria-hidden="true" />} onClick={viewMarkdown} />
+            <IconButton size="sm" label={t("story.copyMarkdown")} icon={<ClipboardCopy size={18} aria-hidden="true" />} onClick={() => copyMarkdown()} />
           <DropdownMenu>
             <DropdownTrigger>
               <IconButton size="sm" label={t("story.moreActions")} icon={<MoreHorizontal size={18} aria-hidden="true" />} />
@@ -247,11 +292,18 @@ export function StoryDrawer({
               <DropdownItem icon={<Copy size={16} aria-hidden="true" />} onSelect={copyKey}>
                 {t("story.copyKey")}
               </DropdownItem>
+              <DropdownItem icon={<ClipboardCopy size={16} aria-hidden="true" />} onSelect={() => copyMarkdown()}>
+                {t("story.copyMarkdown")}
+              </DropdownItem>
+              <DropdownItem icon={<FileCode2 size={16} aria-hidden="true" />} onSelect={viewMarkdown}>
+                {t("story.viewMarkdown")}
+              </DropdownItem>
               <DropdownItem icon={<Trash2 size={16} aria-hidden="true" />} danger onSelect={() => setConfirm("delete")}>
                 {t("story.delete")}
               </DropdownItem>
             </DropdownContent>
           </DropdownMenu>
+          </>
         }
       >
         <form className={styles.layout} onSubmit={save} onKeyDown={onFormKeyDown}>
@@ -492,6 +544,54 @@ export function StoryDrawer({
           onConfirm={onClose}
           onCancel={() => setConfirm(null)}
         />
+        <Modal open={markdownView !== null} title={t("story.markdownViewTitle", { key: story.key })} size="wide" onClose={() => setMarkdownView(null)}>
+          {markdownView === "" ? (
+            <p className={styles.manualCopyLead}>{t("story.markdownLoading")}</p>
+          ) : (
+            <Tabs defaultValue="preview">
+              <TabsList aria-label={t("story.viewMarkdown")}>
+                <TabsTrigger value="preview">{t("story.markdownPreview")}</TabsTrigger>
+                <TabsTrigger value="code">{t("story.markdownCode")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="preview">
+                <div className={styles.markdownView}>
+                  <Markdown>{markdownView ?? ""}</Markdown>
+                </div>
+              </TabsContent>
+              <TabsContent value="code">
+                <pre className={`${styles.markdownView} ${styles.markdownCode}`}>
+                  <code>{markdownView}</code>
+                </pre>
+              </TabsContent>
+            </Tabs>
+          )}
+          <div className={styles.manualCopyActions}>
+            <Button onClick={() => setMarkdownView(null)}>{t("story.close")}</Button>
+            <Button
+              appearance="primary"
+              icon={<ClipboardCopy size={16} aria-hidden="true" />}
+              disabled={!markdownView}
+              onClick={() => copyMarkdown(Promise.resolve(markdownView ?? ""))}
+            >
+              {t("story.copyMarkdown")}
+            </Button>
+          </div>
+        </Modal>
+        <Modal open={manualCopy !== null} title={t("story.markdownManualTitle")} size="wide" onClose={() => setManualCopy(null)}>
+          <p className={styles.manualCopyLead}>{t("story.markdownManualLead")}</p>
+          <TextArea
+            label={t("story.copyMarkdown")}
+            hideLabel
+            readOnly
+            autoFocus
+            rows={16}
+            value={manualCopy ?? ""}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <div className={styles.manualCopyActions}>
+            <Button onClick={() => setManualCopy(null)}>{t("story.close")}</Button>
+          </div>
+        </Modal>
       </Drawer>
     </>
   );
