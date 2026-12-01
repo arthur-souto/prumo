@@ -5,6 +5,7 @@ import io.github.arthursouto.prumo.application.port.in.command.SetChecklistItemD
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 public class SetChecklistItemDoneService implements SetChecklistItemDoneUseCase {
 
@@ -18,7 +19,7 @@ public class SetChecklistItemDoneService implements SetChecklistItemDoneUseCase 
 
     @Override
     public UserStory execute(SetChecklistItemDoneCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
 
         if (!story.setChecklistItemDone(command.itemId(), command.done())) {
             throw new ResourceNotFoundException("Checklist item not found");

@@ -8,6 +8,7 @@ import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.ChecklistItem;
 import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ public class UpdateStoryService implements UpdateStoryUseCase {
 
     @Override
     public UserStory execute(UpdateStoryCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
         Snapshot before = Snapshot.of(story);
 
         story.update(

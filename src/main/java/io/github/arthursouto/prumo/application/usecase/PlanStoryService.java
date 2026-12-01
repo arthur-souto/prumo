@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.model.sprint.Sprint;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 public class PlanStoryService implements PlanStoryUseCase {
 
@@ -21,7 +22,7 @@ public class PlanStoryService implements PlanStoryUseCase {
 
     @Override
     public UserStory execute(PlanStoryCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
 
         if (command.sprintId() != null) {
             Sprint sprint = sprints.find(command.workspaceId(), command.sprintId());

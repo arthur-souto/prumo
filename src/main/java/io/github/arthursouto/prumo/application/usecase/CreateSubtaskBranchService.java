@@ -11,6 +11,7 @@ import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.github.ConnectedRepository;
 import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 public class CreateSubtaskBranchService implements CreateSubtaskBranchUseCase {
 
@@ -34,7 +35,7 @@ public class CreateSubtaskBranchService implements CreateSubtaskBranchUseCase {
 
     @Override
     public SubtaskView execute(CreateSubtaskBranchCommand command) {
-        Subtask subtask = lookup.asMember(command.userId(), command.workspaceId(), command.key());
+        Subtask subtask = lookup.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
         UserStory story = lookup.storyOf(subtask);
 
         if (subtask.getBranchName() != null) {

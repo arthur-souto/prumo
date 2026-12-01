@@ -5,9 +5,11 @@ import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.AssignStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.AuthenticateUserUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeAvatarUseCase;
+import io.github.arthursouto.prumo.application.port.in.ChangeMemberRoleUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangePasswordUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeSubtaskStatusUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
+import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
 import io.github.arthursouto.prumo.application.port.in.CloseSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.ConnectRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateColumnUseCase;
@@ -21,14 +23,12 @@ import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteCommentUseCase;
-import io.github.arthursouto.prumo.application.port.in.CleanOrphanEvidenceFilesUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DisconnectRepositoryUseCase;
-import io.github.arthursouto.prumo.application.port.in.TakeOverRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.EditCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ExchangeOAuthCodeUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetAvatarUseCase;
@@ -47,12 +47,12 @@ import io.github.arthursouto.prumo.application.port.in.GetVelocityUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.IssueTokensUseCase;
 import io.github.arthursouto.prumo.application.port.in.LeaveWorkspaceUseCase;
+import io.github.arthursouto.prumo.application.port.in.LinkEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkOAuthIdentityUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkStoryRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListAccessibleRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListCommentsUseCase;
-import io.github.arthursouto.prumo.application.port.in.LinkEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListConnectedRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListEvidencesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
@@ -83,6 +83,7 @@ import io.github.arthursouto.prumo.application.port.in.StartSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.SuggestSubtaskBranchUseCase;
 import io.github.arthursouto.prumo.application.port.in.SyncAllPullRequestsUseCase;
 import io.github.arthursouto.prumo.application.port.in.SyncWorkspacePullRequestsUseCase;
+import io.github.arthursouto.prumo.application.port.in.TakeOverRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.UnlinkOAuthIdentityUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateBoardSettingsUseCase;
 import io.github.arthursouto.prumo.application.port.in.UpdateProfileUseCase;
@@ -98,12 +99,12 @@ import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeReposit
 import io.github.arthursouto.prumo.application.port.out.AvatarRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
-import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
-import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
+import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
 import io.github.arthursouto.prumo.application.port.out.PasswordHasherPort;
@@ -126,9 +127,11 @@ import io.github.arthursouto.prumo.application.usecase.AuthenticateUserService;
 import io.github.arthursouto.prumo.application.usecase.AvatarImages;
 import io.github.arthursouto.prumo.application.usecase.BoardProvisioner;
 import io.github.arthursouto.prumo.application.usecase.ChangeAvatarService;
+import io.github.arthursouto.prumo.application.usecase.ChangeMemberRoleService;
 import io.github.arthursouto.prumo.application.usecase.ChangePasswordService;
 import io.github.arthursouto.prumo.application.usecase.ChangeSubtaskStatusService;
 import io.github.arthursouto.prumo.application.usecase.ChangeWorkspaceAvatarService;
+import io.github.arthursouto.prumo.application.usecase.CleanOrphanEvidenceFilesService;
 import io.github.arthursouto.prumo.application.usecase.CloseSprintService;
 import io.github.arthursouto.prumo.application.usecase.CommentAccess;
 import io.github.arthursouto.prumo.application.usecase.CommentAuthors;
@@ -144,14 +147,12 @@ import io.github.arthursouto.prumo.application.usecase.CreateSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.CreateWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteColumnService;
 import io.github.arthursouto.prumo.application.usecase.DeleteCommentService;
-import io.github.arthursouto.prumo.application.usecase.CleanOrphanEvidenceFilesService;
 import io.github.arthursouto.prumo.application.usecase.DeleteEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSprintService;
 import io.github.arthursouto.prumo.application.usecase.DeleteStoryService;
 import io.github.arthursouto.prumo.application.usecase.DeleteSubtaskService;
 import io.github.arthursouto.prumo.application.usecase.DeleteWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.DisconnectRepositoryService;
-import io.github.arthursouto.prumo.application.usecase.TakeOverRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.EditCommentService;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAccess;
 import io.github.arthursouto.prumo.application.usecase.EvidenceAuthors;
@@ -177,12 +178,12 @@ import io.github.arthursouto.prumo.application.usecase.InviteTokens;
 import io.github.arthursouto.prumo.application.usecase.InviteViews;
 import io.github.arthursouto.prumo.application.usecase.IssueTokensService;
 import io.github.arthursouto.prumo.application.usecase.LeaveWorkspaceService;
+import io.github.arthursouto.prumo.application.usecase.LinkEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.LinkOAuthIdentityService;
 import io.github.arthursouto.prumo.application.usecase.LinkStoryRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.ListAccessibleRepositoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListCommentsService;
-import io.github.arthursouto.prumo.application.usecase.LinkEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.ListConnectedRepositoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListEvidencesService;
 import io.github.arthursouto.prumo.application.usecase.ListInvitesService;
@@ -221,6 +222,7 @@ import io.github.arthursouto.prumo.application.usecase.SubtaskWorkflow;
 import io.github.arthursouto.prumo.application.usecase.SuggestSubtaskBranchService;
 import io.github.arthursouto.prumo.application.usecase.SyncAllPullRequestsService;
 import io.github.arthursouto.prumo.application.usecase.SyncWorkspacePullRequestsService;
+import io.github.arthursouto.prumo.application.usecase.TakeOverRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.UnlinkOAuthIdentityService;
 import io.github.arthursouto.prumo.application.usecase.UpdateBoardSettingsService;
 import io.github.arthursouto.prumo.application.usecase.UpdateProfileService;
@@ -774,6 +776,13 @@ public class UseCaseConfig {
     @Bean
     RemoveWorkspaceMemberUseCase removeWorkspaceMemberUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
         return new RemoveWorkspaceMemberService(access, workspaceRepository);
+    }
+
+    @Bean
+    ChangeMemberRoleUseCase changeMemberRoleUseCase(WorkspaceAccess access,
+                                                    WorkspaceRepositoryPort workspaceRepository,
+                                                    UserRepositoryPort userRepository) {
+        return new ChangeMemberRoleService(access, workspaceRepository, userRepository);
     }
 
     @Bean

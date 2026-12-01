@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.SyncWorkspacePullRequests
 import io.github.arthursouto.prumo.application.port.in.command.SyncWorkspacePullRequestsCommand;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.github.ConnectedRepository;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.util.List;
 
@@ -23,7 +24,7 @@ public class SyncWorkspacePullRequestsService implements SyncWorkspacePullReques
 
     @Override
     public List<ConnectedRepository> execute(SyncWorkspacePullRequestsCommand command) {
-        access.member(command.userId(), command.workspaceId());
+        access.require(command.userId(), command.workspaceId(), Permission.EDIT_STORIES);
         repositoryPort.findAllByWorkspaceId(command.workspaceId()).forEach(syncer::sync);
 
         return repositoryPort.findAllByWorkspaceId(command.workspaceId());

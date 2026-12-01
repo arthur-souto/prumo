@@ -13,6 +13,7 @@ import io.github.arthursouto.prumo.application.port.out.result.OptimizedImage;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -73,7 +74,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     @Override
     public EvidenceView execute(UploadEvidenceCommand command) {
         try (InputStream content = command.content()) {
-            UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.storyKey());
+            UserStory story = stories.require(command.userId(), command.workspaceId(), command.storyKey(), Permission.EDIT_STORIES);
             EvidenceCriteria.require(story, command.criterionId());
             byte[] head = content.readNBytes(HEAD_SIZE);
             String contentType = detector.detect(head)

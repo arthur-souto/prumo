@@ -1,12 +1,14 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.ChangeMemberRoleUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateInviteUseCase;
-import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
 import io.github.arthursouto.prumo.application.port.in.LeaveWorkspaceUseCase;
+import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveWorkspaceMemberUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
+import io.github.arthursouto.prumo.application.port.in.command.ChangeMemberRoleCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateInviteCommand;
 import io.github.arthursouto.prumo.application.port.in.command.LeaveWorkspaceCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ListInvitesQuery;
@@ -15,6 +17,7 @@ import io.github.arthursouto.prumo.application.port.in.command.ReissueInviteComm
 import io.github.arthursouto.prumo.application.port.in.command.RemoveWorkspaceMemberCommand;
 import io.github.arthursouto.prumo.application.port.in.command.RevokeInviteCommand;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.api.MemberApi;
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.ChangeMemberRoleRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.CreateInviteRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.InviteResponse;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.IssuedInviteResponse;
@@ -37,6 +40,7 @@ public class MemberController implements MemberApi {
     private final RevokeInviteUseCase revokeInvite;
     private final RemoveWorkspaceMemberUseCase removeMember;
     private final LeaveWorkspaceUseCase leaveWorkspace;
+    private final ChangeMemberRoleUseCase changeRole;
 
     public MemberController(ListWorkspaceMembersUseCase listMembers,
                             CreateInviteUseCase createInvite,
@@ -44,7 +48,8 @@ public class MemberController implements MemberApi {
                             ReissueInviteUseCase reissueInvite,
                             RevokeInviteUseCase revokeInvite,
                             RemoveWorkspaceMemberUseCase removeMember,
-                            LeaveWorkspaceUseCase leaveWorkspace) {
+                            LeaveWorkspaceUseCase leaveWorkspace,
+                            ChangeMemberRoleUseCase changeRole) {
         this.listMembers = listMembers;
         this.createInvite = createInvite;
         this.listInvites = listInvites;
@@ -52,6 +57,7 @@ public class MemberController implements MemberApi {
         this.revokeInvite = revokeInvite;
         this.removeMember = removeMember;
         this.leaveWorkspace = leaveWorkspace;
+        this.changeRole = changeRole;
     }
 
     @Override
@@ -72,6 +78,11 @@ public class MemberController implements MemberApi {
     public ResponseEntity<Void> remove(Authentication authentication, UUID workspaceId, UUID userId) {
         removeMember.execute(new RemoveWorkspaceMemberCommand(userId(authentication), workspaceId, userId));
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public MemberResponse changeRole(Authentication authentication, UUID workspaceId, UUID userId, ChangeMemberRoleRequest request) {
+        return MemberResponse.from(changeRole.execute(new ChangeMemberRoleCommand(userId(authentication), workspaceId, userId, request.role())));
     }
 
     @Override

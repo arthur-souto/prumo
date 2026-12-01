@@ -208,14 +208,15 @@ Cada workspace tem um quadro criado no primeiro acesso, com as colunas *To Do*, 
 | `PUT /board/settings` | Prefixo da chave (travado depois da primeira história), automação com o GitHub e consolidação das histórias (`consolidateStories`). `OWNER`/`ADMIN` |
 | `POST /board/columns`, `PUT /board/columns/{id}`, `PUT /board/columns/order`, `DELETE /board/columns/{id}?moveTo=` | Gerência das colunas. `OWNER`/`ADMIN` |
 | `POST /stories`, `GET /stories?label=&priority=&q=` | Cria e lista (filtros por label, prioridade e texto) |
-| `GET/PUT/DELETE /stories/{key}` | Detalhe, edição e exclusão |
+| `GET/PUT/DELETE /stories/{key}` | Detalhe, edição e exclusão (a exclusão é só para `OWNER`/`ADMIN`) |
 | `PATCH /stories/{key}/checklist/{itemId}` | Marca um critério de aceite |
 | `PUT /stories/{key}/assignee` | Define ou remove o responsável (`assigneeId`, um membro do workspace) |
 | `GET /members` | Membros do workspace, com `avatarUrl` (foto do GitHub, quando o usuário entrou por ele), `email` e `joinedAt` |
+| `PUT /members/{userId}/role` | Troca o papel de alguém para `ADMIN`, `MEMBER` ou `VIEWER` (`OWNER`/`ADMIN`) |
 | `DELETE /members/{userId}`, `DELETE /members/me` | Remove alguém (`OWNER`/`ADMIN`) ou sai do workspace. O dono não sai nem é removido, e sempre sobra um dono ou admin (409 `LAST_ADMIN`). Veja [docs/membros.md](docs/membros.md) |
 | `PUT /stories/{key}/move` | Move para uma coluna entre dois vizinhos (`afterStoryId`/`beforeStoryId`); grava só o card movido |
 
-A ordem dos cards usa rank fracionário em base 62 (`Rank`), então mover um card não reescreve os outros; se um rank esgotar, a coluna é reequilibrada. Qualquer membro trabalha com histórias; estrutura do quadro exige `OWNER`/`ADMIN`. Quem não é membro recebe 404. No front, o quadro fica em `/workspaces/{id}/board` (arrastar e soltar, diálogo de detalhe, filtros e busca). Os cards mostram descrição, responsável, progresso das subtarefas (`2/5`) e indicador de PR.
+A ordem dos cards usa rank fracionário em base 62 (`Rank`), então mover um card não reescreve os outros; se um rank esgotar, a coluna é reequilibrada. `OWNER`, `ADMIN` e `MEMBER` trabalham com histórias; o `VIEWER` só lê; excluir uma história e mexer na estrutura do quadro exigem `OWNER`/`ADMIN` (veja [docs/permissoes.md](docs/permissoes.md)). Quem não é membro recebe 404. No front, o quadro fica em `/workspaces/{id}/board` (arrastar e soltar, diálogo de detalhe, filtros e busca). Os cards mostram descrição, responsável, progresso das subtarefas (`2/5`) e indicador de PR.
 
 No diálogo da história, o botão **Copiar como Markdown** (também no menu "•••") copia a história inteira para a área de transferência: chave e título, prioridade, pontos, coluna, responsável, sprint, labels e repositório, a descrição como foi escrita, os critérios de aceite como lista de tarefas (`- [x]`), cada subtarefa com status, branch, PRs e descrição, e os PRs ligados só à história. Seções vazias ficam de fora, e o texto usa o que está na tela, inclusive edições ainda não salvas. É feito no front, sem endpoint novo; as subtarefas são lidas na hora do clique, e se não carregarem o texto avisa em vez de dizer que não há nenhuma. A cópia começa ainda no clique (com um `ClipboardItem` que espera o texto), porque alguns navegadores, como o Safari, bloqueiam a área de transferência depois de uma requisição. Se o navegador não deixar copiar (por exemplo, com o front aberto pelo IP da rede em http, onde não existe API de área de transferência), abre uma janela com o texto já selecionado para copiar com Ctrl+C.
 
@@ -299,6 +300,10 @@ Como usar pela interface:
 ### Migração para subtarefas
 
 A migration `V11` converte os dados existentes: cada item do checklist de subtarefas vira uma subtarefa (`DONE` se estava marcado, senão `TO_DO`) com chave nova, sem colidir com as existentes; história que tinha branch ganha a subtarefa "Implementação inicial" com a branch e os PRs dessa branch (status conforme os PRs: mergeado `DONE`, aberto `IN_REVIEW`, senão `IN_PROGRESS`); os PRs de outras branches continuam na história. Nada fica órfão. O Flyway Community não tem `undo`, então o script de reversão manual está em `src/main/resources/db/undo/U11__create_story_subtasks.sql` (rode-o e remova a linha `11` de `flyway_schema_history`). A migração é coberta por `StorySubtaskMigrationIT`.
+
+### Exclusão de histórias só para admins
+
+Com os papéis (PRU-43), **excluir uma história passou a exigir `OWNER` ou `ADMIN`**; antes, qualquer membro podia. É a única mudança de comportamento para workspaces que já existiam: excluir uma história é irreversível e apaga junto os arquivos das evidências. Um `MEMBER` continua criando, editando e movendo histórias e excluindo subtarefas, e todo mundo mantém o papel que tinha. Detalhes em [docs/permissoes.md](docs/permissoes.md).
 
 ### Evidências
 
@@ -406,6 +411,7 @@ Regras ativas neste projeto:
 - `FF-ADP-01` (AdaptersTest): Adapters de entrada não dependem de adapters de saída.
 - `FF-ADP-02` (AdaptersTest): Controllers só em adapter.in.
 - `FF-ADP-03` (AdaptersTest): Controllers falam com port.in, não com casos de uso nem repositórios.
+- `FF-ADP-04` (AdaptersTest): Controllers não dependem de `Permission` nem de `WorkspaceRole`; a autorização fica nos casos de uso.
 - `FF-PER-01` (PersistenceTest): @Entity só no pacote de entidades de persistência.
 - `FF-PER-02` (PersistenceTest): Repositórios Spring Data só no pacote jpa de persistência.
 - `FF-COD-01` (CodingRulesTest): Sem @Autowired em campo; injeção por construtor.

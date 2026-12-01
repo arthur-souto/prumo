@@ -8,7 +8,7 @@ public final class WorkspaceMember {
     private final UUID id;
     private final UUID workspaceId;
     private final UUID userId;
-    private final WorkspaceRole role;
+    private WorkspaceRole role;
     private final Instant createdAt;
 
     private WorkspaceMember(UUID id, UUID workspaceId, UUID userId, WorkspaceRole role, Instant createdAt) {
@@ -25,6 +25,10 @@ public final class WorkspaceMember {
                                           WorkspaceRole role,
                                           Instant createdAt) {
         return new WorkspaceMember(id, workspaceId, userId, role, createdAt);
+    }
+
+    void changeRole(WorkspaceRole role) {
+        this.role = role;
     }
 
     static WorkspaceMember join(UUID workspaceId, UUID userId, WorkspaceRole role, Instant createdAt) {

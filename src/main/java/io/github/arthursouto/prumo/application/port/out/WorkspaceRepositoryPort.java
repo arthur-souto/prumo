@@ -2,11 +2,12 @@ package io.github.arthursouto.prumo.application.port.out;
 
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.UUID;
+import java.util.function.Function;
 
 public interface WorkspaceRepositoryPort {
 
@@ -34,4 +35,10 @@ public interface WorkspaceRepositoryPort {
      * @return the ids of the stories that were unassigned
      */
     List<UUID> removeMember(UUID workspaceId, UUID userId, Function<UUID, Activity> historyOf);
+
+    /**
+     * Sets the role of one membership: only that row, whatever else changed in the workspace since it was read
+     * ({@link #save} never updates members). Changing a membership that is already gone changes nothing.
+     */
+    void changeRole(UUID workspaceId, UUID userId, WorkspaceRole role);
 }

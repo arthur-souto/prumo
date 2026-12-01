@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa;
 
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceMemberEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -21,4 +22,8 @@ public interface WorkspaceMemberJpaRepository extends JpaRepository<WorkspaceMem
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from WorkspaceMemberEntity m where m.workspaceId = :workspaceId and m.userId = :userId")
     int deleteByWorkspaceIdAndUserId(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update WorkspaceMemberEntity m set m.role = :role where m.workspaceId = :workspaceId and m.userId = :userId")
+    int updateRole(@Param("workspaceId") UUID workspaceId, @Param("userId") UUID userId, @Param("role") WorkspaceRole role);
 }

@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.DomainException;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 
@@ -211,5 +212,87 @@ class WorkspaceTest {
         workspace.removeMember(admin, member);
 
         assertThat(memberIds(workspace)).containsExactly(admin);
+    }
+
+    @Test
+    void ownersAndAdminsChangeTheRolesOfMembersAndOtherAdmins() {
+        Team team = team();
+
+        RoleChange demoted = team.workspace().changeRole(team.admin(), team.member(), WorkspaceRole.VIEWER);
+        RoleChange admin = team.workspace().changeRole(team.owner(), team.admin(), WorkspaceRole.MEMBER);
+
+        assertThat(demoted).isEqualTo(new RoleChange(team.member(), WorkspaceRole.MEMBER, WorkspaceRole.VIEWER));
+        assertThat(demoted.changed()).isTrue();
+        assertThat(admin).isEqualTo(new RoleChange(team.admin(), WorkspaceRole.ADMIN, WorkspaceRole.MEMBER));
+        assertThat(team.workspace().roleOf(team.member())).contains(WorkspaceRole.VIEWER);
+        assertThat(team.workspace().roleOf(team.admin())).contains(WorkspaceRole.MEMBER);
+        assertThat(team.workspace().can(team.member(), Permission.EDIT_STORIES)).isFalse();
+    }
+
+    @Test
+    void membersAndViewersCannotChangeRolesNotEvenTheirOwnAndThePermissionComesBeforeTheTarget() {
+        Team team = team();
+        UUID viewer = UUID.randomUUID();
+        team.workspace().addMember(viewer, WorkspaceRole.VIEWER, JOINED);
+
+        assertThatThrownBy(() -> team.workspace().changeRole(team.member(), team.member(), WorkspaceRole.ADMIN))
+                .isInstanceOfSatisfying(PermissionDeniedException.class, denied -> assertThat(denied.getPermission()).isEqualTo("MANAGE_MEMBERS"));
+        assertThatThrownBy(() -> team.workspace().changeRole(viewer, viewer, WorkspaceRole.MEMBER))
+                .isInstanceOf(PermissionDeniedException.class);
+        assertThatThrownBy(() -> team.workspace().changeRole(team.member(), UUID.randomUUID(), WorkspaceRole.VIEWER))
+                .isInstanceOf(PermissionDeniedException.class);
+        assertThatThrownBy(() -> team.workspace().changeRole(UUID.randomUUID(), team.member(), WorkspaceRole.VIEWER))
+                .isInstanceOf(PermissionDeniedException.class);
+
+        assertThat(team.workspace().roleOf(team.member())).contains(WorkspaceRole.MEMBER);
+        assertThat(team.workspace().roleOf(viewer)).contains(WorkspaceRole.VIEWER);
+    }
+
+    @Test
+    void theOwnersRoleIsUntouchedAndNobodyBecomesOwner() {
+        Team team = team();
+
+        assertThatThrownBy(() -> team.workspace().changeRole(team.admin(), team.owner(), WorkspaceRole.ADMIN))
+                .isInstanceOf(ForbiddenException.class)
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.OWNER_PROTECTED);
+        assertThatThrownBy(() -> team.workspace().changeRole(team.owner(), team.owner(), WorkspaceRole.MEMBER))
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.OWNER_PROTECTED);
+        assertThatThrownBy(() -> team.workspace().changeRole(team.owner(), team.admin(), WorkspaceRole.OWNER))
+                .isInstanceOf(BusinessRuleException.class);
+
+        assertThat(team.workspace().roleOf(team.owner())).contains(WorkspaceRole.OWNER);
+        assertThat(team.workspace().roleOf(team.admin())).contains(WorkspaceRole.ADMIN);
+    }
+
+    @Test
+    void theSameRoleChangesNothingAndAMissingTargetIsNotFound() {
+        Team team = team();
+
+        RoleChange same = team.workspace().changeRole(team.admin(), team.member(), WorkspaceRole.MEMBER);
+
+        assertThat(same.changed()).isFalse();
+        assertThat(team.workspace().roleOf(team.member())).contains(WorkspaceRole.MEMBER);
+        assertThatThrownBy(() -> team.workspace().changeRole(team.admin(), UUID.randomUUID(), WorkspaceRole.MEMBER))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void theLastOwnerOrAdminCannotLoseTheRoleButAnAdminWithAnOwnerAroundCan() {
+        UUID admin = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        Workspace ownerless = Workspace.restore(UUID.randomUUID(), "Acme", "acme", null, null, UUID.randomUUID(), List.of(
+                WorkspaceMember.restore(UUID.randomUUID(), UUID.randomUUID(), admin, WorkspaceRole.ADMIN, JOINED),
+                WorkspaceMember.restore(UUID.randomUUID(), UUID.randomUUID(), member, WorkspaceRole.MEMBER, JOINED)
+        ), JOINED, JOINED);
+
+        assertThatThrownBy(() -> ownerless.changeRole(admin, admin, WorkspaceRole.MEMBER))
+                .isInstanceOf(ConflictException.class)
+                .extracting(error -> ((DomainException) error).getCode()).isEqualTo(Workspace.LAST_ADMIN);
+        assertThat(ownerless.roleOf(admin)).contains(WorkspaceRole.ADMIN);
+
+        Team team = team();
+        team.workspace().changeRole(team.admin(), team.admin(), WorkspaceRole.VIEWER);
+
+        assertThat(team.workspace().roleOf(team.admin())).contains(WorkspaceRole.VIEWER);
     }
 }

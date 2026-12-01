@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.out.CommentRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ForbiddenException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.comment.Comment;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 import java.util.UUID;
 
@@ -19,7 +20,7 @@ public class CommentAccess {
     }
 
     public Comment ownedBy(UUID userId, UUID workspaceId, UUID commentId) {
-        access.member(userId, workspaceId);
+        access.require(userId, workspaceId, Permission.COMMENT);
 
         Comment comment = commentRepository.findById(commentId)
                 .filter(found -> found.getWorkspaceId().equals(workspaceId))

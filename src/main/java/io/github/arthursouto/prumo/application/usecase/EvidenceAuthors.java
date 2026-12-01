@@ -4,6 +4,8 @@ import io.github.arthursouto.prumo.application.port.in.result.EvidenceView;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.evidence.Evidence;
 import io.github.arthursouto.prumo.domain.model.user.User;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
+import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 import java.util.HashMap;
 import java.util.List;
@@ -27,7 +29,9 @@ public class EvidenceAuthors {
     }
 
     public List<EvidenceView> views(UUID viewerId, UUID workspaceId, List<Evidence> evidences) {
-        boolean manages = access.member(viewerId, workspaceId).canEdit(viewerId);
+        Workspace workspace = access.member(viewerId, workspaceId);
+        boolean edits = workspace.can(viewerId, Permission.EDIT_STORIES);
+        boolean manages = edits && workspace.can(viewerId, Permission.MANAGE_WORKSPACE);
         Map<UUID, Optional<User>> authors = new HashMap<>();
 
         return evidences.stream()
@@ -37,7 +41,7 @@ public class EvidenceAuthors {
                             : authors.computeIfAbsent(evidence.getAuthorId(), userRepository::findById);
 
                     return new EvidenceView(evidence, author.map(User::getName).orElse(null), author.map(User::getAvatarUrl).orElse(null),
-                            manages || evidence.isUploadedBy(viewerId));
+                            manages || edits && evidence.isUploadedBy(viewerId));
                 })
                 .toList();
     }

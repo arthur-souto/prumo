@@ -6,6 +6,7 @@ import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
+import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
 public class LinkStoryRepositoryService implements LinkStoryRepositoryUseCase {
 
@@ -23,7 +24,7 @@ public class LinkStoryRepositoryService implements LinkStoryRepositoryUseCase {
 
     @Override
     public UserStory execute(LinkStoryRepositoryCommand command) {
-        UserStory story = stories.asMember(command.userId(), command.workspaceId(), command.key());
+        UserStory story = stories.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
 
         if (command.repositoryId() == null) {
             story.unlinkRepository();
