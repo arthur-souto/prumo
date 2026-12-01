@@ -487,6 +487,8 @@ export const en = {
     status: "Status",
     details: "Details",
     unsaved: "Unsaved changes",
+    changedByOthers: "Someone saved this story while you were editing. What you typed was kept and nothing was overwritten.",
+    loadLatest: "Load the latest version",
     discardTitle: "Discard your changes?",
     discardLead: "You have edits that were not saved. If you close now they will be lost.",
     discard: "Discard",

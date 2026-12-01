@@ -37,6 +37,17 @@ describe("sendJson", () => {
     expect(result).toEqual({ ok: false, status: 422, data: null, code: "fixFields", reason: "BRANCH_EXISTS", fields: { name: "taken" } });
   });
 
+  it("exposes the story of a version conflict, and only on a 409", async () => {
+    const conflict = { currentVersion: 3, current: { key: "PRU-1" }, conflicts: [] };
+    mockFetch([
+      { method: "PUT", path: "/api/s", status: 409, body: { code: "conflict", reason: "STORY_VERSION_CONFLICT", fields: {}, conflict } },
+      { method: "PUT", path: "/api/t", status: 400, body: { code: "fixFields", fields: {}, conflict } },
+    ]);
+
+    expect((await sendJson("/api/s", "PUT", {})).conflict).toEqual(conflict);
+    expect((await sendJson("/api/t", "PUT", {})).conflict).toBeUndefined();
+  });
+
   it("reports the backend as unavailable when the request never gets an answer", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 

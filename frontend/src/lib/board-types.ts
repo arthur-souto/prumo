@@ -61,6 +61,8 @@ export type Story = {
   pullRequests: PullRequest[];
   createdAt: string;
   updatedAt: string;
+  /** Counts every write to the story; an edit is saved from the version it was read at (409 when it is older). */
+  version?: number;
 };
 
 export type SprintState = "PLANNED" | "ACTIVE" | "CLOSED";
