@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const proxyToBackend = vi.fn(async () => new Response(null, { status: 200 }));
 vi.mock("@/lib/proxy", () => ({ proxyToBackend }));
 
-const { DELETE, GET, POST } = await import("./route");
+const { DELETE, GET, POST, PUT } = await import("./route");
 
 function context(id: string, path: string[]) {
   return { params: Promise.resolve({ id, path }) };
@@ -33,6 +33,16 @@ describe("workspace proxy", () => {
       ["/api/v1/workspaces/w1/members", "GET", undefined],
       ["/api/v1/workspaces/w1/members/u2", "DELETE", undefined],
       ["/api/v1/workspaces/w1/members/me", "DELETE", undefined],
+    ]);
+  });
+
+  it("forwards the workspace history and changing a member's role", async () => {
+    await GET(new Request("http://localhost/x"), context("w1", ["activity"]));
+    await PUT(new Request("http://localhost/x", { method: "PUT", body: JSON.stringify({ role: "VIEWER" }) }), context("w1", ["members", "u2", "role"]));
+
+    expect(proxyToBackend.mock.calls).toEqual([
+      ["/api/v1/workspaces/w1/activity", "GET", undefined],
+      ["/api/v1/workspaces/w1/members/u2/role", "PUT", { role: "VIEWER" }],
     ]);
   });
 

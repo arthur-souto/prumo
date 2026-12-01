@@ -1,12 +1,19 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.prumo.application.port.in.ListActivityUseCase;
+import io.github.arthursouto.prumo.application.port.in.ListWorkspaceActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.ListActivityQuery;
+import io.github.arthursouto.prumo.application.port.in.command.ListWorkspaceActivityQuery;
 import io.github.arthursouto.prumo.application.port.in.result.ActivityView;
+import io.github.arthursouto.prumo.application.port.in.result.WorkspaceActivityView;
+import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
+import io.github.arthursouto.prumo.domain.model.workspace.RoleChange;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +39,9 @@ class ActivityControllerTest {
     @Mock
     private ListActivityUseCase listActivity;
 
+    @Mock
+    private ListWorkspaceActivityUseCase listWorkspaceActivity;
+
     private MockMvc mockMvc;
     private final UUID userId = UUID.randomUUID();
     private final UUID workspaceId = UUID.randomUUID();
@@ -39,7 +49,7 @@ class ActivityControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new ActivityController(listActivity))
+        mockMvc = MockMvcBuilders.standaloneSetup(new ActivityController(listActivity, listWorkspaceActivity))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -89,5 +99,41 @@ class ActivityControllerTest {
 
         mockMvc.perform(get(base + "/stories/PRU-99/activity").principal(principal()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theWorkspaceHistoryNamesWhoChangedWhoseRoleAndKeepsALeftUserAsNull() throws Exception {
+        UUID actor = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        WorkspaceActivity change = WorkspaceActivity.roleChanged(workspaceId, actor, new RoleChange(target, WorkspaceRole.MEMBER, WorkspaceRole.VIEWER));
+        WorkspaceActivity orphan = new WorkspaceActivity(UUID.randomUUID(), workspaceId, null, null, change.type(), "ADMIN", "MEMBER", change.createdAt());
+        when(listWorkspaceActivity.execute(new ListWorkspaceActivityQuery(userId, workspaceId))).thenReturn(List.of(
+                new WorkspaceActivityView(change, "Ana", "/api/v1/avatars/a1", "Zoe"),
+                new WorkspaceActivityView(orphan, null, null, null)));
+
+        mockMvc.perform(get(base + "/activity").principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].type").value("MEMBER_ROLE_CHANGED"))
+                .andExpect(jsonPath("$[0].actorId").value(actor.toString()))
+                .andExpect(jsonPath("$[0].actorName").value("Ana"))
+                .andExpect(jsonPath("$[0].actorAvatarUrl").value("/api/v1/avatars/a1"))
+                .andExpect(jsonPath("$[0].targetUserId").value(target.toString()))
+                .andExpect(jsonPath("$[0].targetName").value("Zoe"))
+                .andExpect(jsonPath("$[0].from").value("MEMBER"))
+                .andExpect(jsonPath("$[0].to").value("VIEWER"))
+                .andExpect(jsonPath("$[1].actorName").doesNotExist())
+                .andExpect(jsonPath("$[1].targetName").doesNotExist());
+    }
+
+    @Test
+    void theWorkspaceHistoryIsRefusedWithTheStandard403() throws Exception {
+        when(listWorkspaceActivity.execute(new ListWorkspaceActivityQuery(userId, workspaceId)))
+                .thenThrow(new PermissionDeniedException("MANAGE_MEMBERS"));
+
+        mockMvc.perform(get(base + "/activity").principal(principal()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PERMISSION_DENIED"))
+                .andExpect(jsonPath("$.permission").value("MANAGE_MEMBERS"));
     }
 }

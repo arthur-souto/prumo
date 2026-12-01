@@ -60,6 +60,7 @@ import io.github.arthursouto.prumo.application.port.in.ListSprintsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListStoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSubtasksUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceMembersUseCase;
+import io.github.arthursouto.prumo.application.port.in.ListWorkspaceActivityUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspacesUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.OptimizeStoredEvidencesUseCase;
@@ -117,6 +118,7 @@ import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.TokenCipherPort;
 import io.github.arthursouto.prumo.application.port.out.UserIdentityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.application.usecase.AcceptInviteService;
@@ -191,6 +193,7 @@ import io.github.arthursouto.prumo.application.usecase.ListSprintsService;
 import io.github.arthursouto.prumo.application.usecase.ListStoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListSubtasksService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceMembersService;
+import io.github.arthursouto.prumo.application.usecase.ListWorkspaceActivityService;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspacesService;
 import io.github.arthursouto.prumo.application.usecase.MoveStoryService;
 import io.github.arthursouto.prumo.application.usecase.OptimizeStoredEvidencesService;
@@ -808,6 +811,15 @@ public class UseCaseConfig {
             UserRepositoryPort userRepository
     ) {
         return new ListActivityService(stories, lookup, activityRepository, userRepository);
+    }
+
+    @Bean
+    ListWorkspaceActivityUseCase listWorkspaceActivityUseCase(
+            WorkspaceAccess access,
+            WorkspaceActivityRepositoryPort workspaceActivityRepository,
+            UserRepositoryPort userRepository
+    ) {
+        return new ListWorkspaceActivityService(access, workspaceActivityRepository, userRepository);
     }
 
     @Bean

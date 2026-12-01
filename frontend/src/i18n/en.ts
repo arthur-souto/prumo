@@ -636,6 +636,13 @@ export const en = {
     roleFor: "Role of {name}",
     roleChanged: "{name} is now {role}",
     roleOwnerHint: "The owner's role cannot change.",
+    history: {
+      title: "Recent changes",
+      empty: "No role changes yet.",
+      failed: "Could not load the recent changes.",
+      removed: "A removed account",
+      roleChanged: "{actor} changed the role of {target} from {from} to {to}",
+    },
     leave: "Leave workspace",
     leaveHint: "You lose access to this workspace. Your stories become unassigned; what you wrote stays.",
     leaveTitle: "Leave {name}?",

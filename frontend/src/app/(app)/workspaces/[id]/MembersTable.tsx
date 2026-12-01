@@ -18,6 +18,7 @@ import { sendJson, type ApiResult } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import { formatDate } from "@/lib/workspace-types";
+import { RoleHistory } from "./RoleHistory";
 import styles from "./members.module.css";
 
 const ROLES: WorkspaceRole[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
@@ -57,6 +58,7 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState<string>();
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [error, setError] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const canManage = useCan()("MANAGE_MEMBERS");
@@ -133,6 +135,7 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
     const done = t("members.roleChanged", { name: member.name, role: t(`workspaces.roles.${next}`) });
     setMembers((current) => current.map((candidate) => (candidate.id === member.id ? { ...candidate, role: next } : candidate)));
     setAnnouncement(done);
+    setHistoryVersion((current) => current + 1);
     toast({ tone: "success", title: done });
     /* The change can be the viewer's own (an admin stepping down), so the shell and the pages refetch the permissions. */
     router.refresh();
@@ -269,6 +272,8 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
       <p className={styles.srOnly} role="status" aria-live="polite">
         {announcement}
       </p>
+
+      {canManage ? <RoleHistory workspaceId={workspaceId} version={historyVersion} /> : null}
 
       <div className={styles.leave}>
         {role === "OWNER" ? (

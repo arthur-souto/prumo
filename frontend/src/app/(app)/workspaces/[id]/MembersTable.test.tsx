@@ -14,6 +14,19 @@ const bob = member({ id: "u2", name: "Bob", role: "ADMIN", email: "bob@example.c
 const zoe = member({ id: "u3", name: "Zoe", role: "MEMBER", email: "zoe@example.com" });
 const ada = member({ id: "u4", name: "Ada", role: "MEMBER", email: "ada@example.com" });
 const everyone = [zoe, bob, ana, ada];
+const HISTORY = "/api/workspaces/w1/activity";
+const promoted = {
+  id: "h1",
+  type: "MEMBER_ROLE_CHANGED",
+  actorId: "u1",
+  actorName: "Ana",
+  actorAvatarUrl: null,
+  targetUserId: "u2",
+  targetName: "Bob",
+  from: "MEMBER",
+  to: "ADMIN",
+  createdAt: "2026-11-30T15:00:00Z",
+};
 
 function render(userId: string, role: WorkspaceRole) {
   return renderWithProviders(<MembersTable workspaceId="w1" workspaceName="Prumo" userId={userId} role={role} />, {
@@ -270,5 +283,36 @@ describe("MembersTable", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Your role in this workspace does not allow this.");
     expect(denied).toBe(1);
     window.removeEventListener(PERMISSION_DENIED_EVENT, listener);
+  });
+
+  it("shows admins the recent role changes, naming a removed account, and reloads them after a change", async () => {
+    const fetch = mockFetch([
+      { method: "GET", path: BASE, body: everyone },
+      { method: "GET", path: HISTORY, answers: [{ body: [promoted, { ...promoted, id: "h2", actorId: null, actorName: null, targetName: null }] }, { body: [] }] },
+      { method: "PUT", path: `${BASE}/u3/role`, body: { ...zoe, role: "VIEWER" } },
+    ]);
+    const { user } = render("u2", "ADMIN");
+
+    const history = await screen.findByRole("region", { name: "Recent changes" });
+    expect(await within(history).findByText("Ana changed the role of Bob from Member to Admin")).toBeInTheDocument();
+    expect(within(history).getByText("A removed account changed the role of A removed account from Member to Admin")).toBeInTheDocument();
+
+    await user.selectOptions(within(row("Zoe")).getByRole("combobox", { name: "Role of Zoe" }), "VIEWER");
+
+    await waitFor(() => expect(requests(fetch, "GET", HISTORY)).toHaveLength(2));
+    expect(await within(history).findByText("No role changes yet.")).toBeInTheDocument();
+  });
+
+  it("never asks members or viewers for the role history", async () => {
+    const fetch = mockFetch([{ method: "GET", path: BASE, body: everyone }]);
+
+    const memberView = render("u4", "MEMBER");
+    await screen.findByRole("table");
+    memberView.unmount();
+    render("u4", "VIEWER");
+    await screen.findByRole("table");
+
+    expect(screen.queryByRole("region", { name: "Recent changes" })).not.toBeInTheDocument();
+    expect(requests(fetch, "GET", HISTORY)).toHaveLength(0);
   });
 });

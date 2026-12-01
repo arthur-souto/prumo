@@ -7,6 +7,7 @@ import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceMember;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.WorkspaceInvitePersistenceAdapter;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.ActivityPersistenceAdapter;
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.WorkspaceActivityPersistenceAdapter;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.WorkspacePersistenceAdapter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Testcontainers
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({WorkspacePersistenceAdapter.class, WorkspaceInvitePersistenceAdapter.class, ActivityPersistenceAdapter.class})
+@Import({WorkspacePersistenceAdapter.class, WorkspaceActivityPersistenceAdapter.class, WorkspaceInvitePersistenceAdapter.class, ActivityPersistenceAdapter.class})
 class WorkspaceInvitePersistenceIT {
 
     @Container

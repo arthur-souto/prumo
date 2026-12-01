@@ -2,10 +2,13 @@ package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence;
 
 import io.github.arthursouto.prumo.application.exceptions.WorkspaceSlugTakenException;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceActivityRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
+import io.github.arthursouto.prumo.domain.model.workspace.RoleChange;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter.WorkspacePersistenceAdapter;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceEntity;
@@ -49,13 +52,16 @@ class WorkspacePersistenceTest {
     @Mock
     private ActivityRepositoryPort activityRepository;
 
+    @Mock
+    private WorkspaceActivityRepositoryPort workspaceActivityRepository;
+
     private WorkspacePersistenceAdapter adapter;
     private UUID userId;
     private Workspace workspace;
 
     @BeforeEach
     void setUp() {
-        adapter = new WorkspacePersistenceAdapter(workspaceRepository, memberRepository, storyRepository, activityRepository);
+        adapter = new WorkspacePersistenceAdapter(workspaceRepository, memberRepository, storyRepository, activityRepository, workspaceActivityRepository);
         userId = UUID.randomUUID();
         workspace = Workspace.create("Acme", "acme", "Desc", userId);
     }
@@ -157,4 +163,17 @@ class WorkspacePersistenceTest {
         verify(activityRepository).save(argThat(activity -> activity.storyId().equals(first)));
         verify(activityRepository).save(argThat(activity -> activity.storyId().equals(second)));
     }
+
+    @Test
+    void aRoleChangeIsRecordedOnlyWhenTheMembershipWasThere() {
+        UUID memberId = UUID.randomUUID();
+        WorkspaceActivity history = WorkspaceActivity.roleChanged(workspace.getId(), userId, new RoleChange(memberId, WorkspaceRole.MEMBER, WorkspaceRole.VIEWER));
+        when(memberRepository.updateRole(workspace.getId(), memberId, WorkspaceRole.VIEWER)).thenReturn(1, 0);
+
+        assertThat(adapter.changeRole(workspace.getId(), memberId, WorkspaceRole.VIEWER, history)).isTrue();
+        assertThat(adapter.changeRole(workspace.getId(), memberId, WorkspaceRole.VIEWER, history)).isFalse();
+
+        verify(workspaceActivityRepository).save(history);
+    }
 }
+

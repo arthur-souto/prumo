@@ -2,6 +2,7 @@ package io.github.arthursouto.prumo.application.port.out;
 
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 
 import java.util.List;
@@ -37,8 +38,15 @@ public interface WorkspaceRepositoryPort {
     List<UUID> removeMember(UUID workspaceId, UUID userId, Function<UUID, Activity> historyOf);
 
     /**
-     * Sets the role of one membership: only that row, whatever else changed in the workspace since it was read
-     * ({@link #save} never updates members). Changing a membership that is already gone changes nothing.
+     * Sets the role of one membership and records it in the workspace history, in one transaction:
+     * <ol>
+     *     <li>updates only that membership row, whatever else changed in the workspace since it was read
+     *     ({@link #save} never updates members);</li>
+     *     <li>saves {@code history}, the entry that describes the change.</li>
+     * </ol>
+     * Either both are saved or neither. A membership that is already gone changes nothing and leaves no entry.
+     *
+     * @return whether the membership existed and was changed
      */
-    void changeRole(UUID workspaceId, UUID userId, WorkspaceRole role);
+    boolean changeRole(UUID workspaceId, UUID userId, WorkspaceRole role, WorkspaceActivity history);
 }

@@ -638,6 +638,13 @@ export const pt: Messages = {
     roleFor: "Papel de {name}",
     roleChanged: "{name} agora é {role}",
     roleOwnerHint: "O papel do dono não pode mudar.",
+    history: {
+      title: "Alterações recentes",
+      empty: "Nenhuma troca de papel ainda.",
+      failed: "Não foi possível carregar as alterações recentes.",
+      removed: "Uma conta removida",
+      roleChanged: "{actor} mudou o papel de {target} de {from} para {to}",
+    },
     leave: "Sair do workspace",
     leaveHint: "Você perde o acesso a este workspace. Suas histórias ficam sem responsável; o que você escreveu continua.",
     leaveTitle: "Sair de {name}?",

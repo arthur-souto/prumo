@@ -23,3 +23,17 @@ export function formatDate(iso: string, locale: string) {
     timeZone: "UTC",
   });
 }
+
+/** One entry of the administrative history of a workspace; only owners and admins can read it. */
+export type WorkspaceActivityEntry = {
+  id: string;
+  type: "MEMBER_ROLE_CHANGED";
+  actorId: string | null;
+  actorName: string | null;
+  actorAvatarUrl: string | null;
+  targetUserId: string | null;
+  targetName: string | null;
+  from: WorkspaceRole | null;
+  to: WorkspaceRole | null;
+  createdAt: string;
+};

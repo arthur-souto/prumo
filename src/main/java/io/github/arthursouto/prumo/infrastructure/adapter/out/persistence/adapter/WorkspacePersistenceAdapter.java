@@ -2,9 +2,11 @@ package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapt
 
 import io.github.arthursouto.prumo.application.exceptions.WorkspaceSlugTakenException;
 import io.github.arthursouto.prumo.application.port.out.ActivityRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceActivityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.activity.Activity;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
+import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceActivity;
 import io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceEntity;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.WorkspaceMemberEntity;
@@ -34,15 +36,18 @@ public class WorkspacePersistenceAdapter implements WorkspaceRepositoryPort {
     private final WorkspaceMemberJpaRepository memberRepository;
     private final UserStoryJpaRepository storyRepository;
     private final ActivityRepositoryPort activityRepository;
+    private final WorkspaceActivityRepositoryPort workspaceActivityRepository;
 
     public WorkspacePersistenceAdapter(WorkspaceJpaRepository workspaceRepository,
                                        WorkspaceMemberJpaRepository memberRepository,
                                        UserStoryJpaRepository storyRepository,
-                                       ActivityRepositoryPort activityRepository) {
+                                       ActivityRepositoryPort activityRepository,
+                                       WorkspaceActivityRepositoryPort workspaceActivityRepository) {
         this.workspaceRepository = workspaceRepository;
         this.memberRepository = memberRepository;
         this.storyRepository = storyRepository;
         this.activityRepository = activityRepository;
+        this.workspaceActivityRepository = workspaceActivityRepository;
     }
 
     @Override
@@ -117,8 +122,13 @@ public class WorkspacePersistenceAdapter implements WorkspaceRepositoryPort {
 
     @Override
     @Transactional
-    public void changeRole(UUID workspaceId, UUID userId, WorkspaceRole role) {
-        memberRepository.updateRole(workspaceId, userId, role);
+    public boolean changeRole(UUID workspaceId, UUID userId, WorkspaceRole role, WorkspaceActivity history) {
+        if (memberRepository.updateRole(workspaceId, userId, role) == 0) {
+            return false;
+        }
+
+        workspaceActivityRepository.save(history);
+        return true;
     }
 
     @Override

@@ -46,6 +46,7 @@ public final class WorkspaceRoutes {
             route("POST", W + "/stories/{key}/new-repository", Permission.MANAGE_WORKSPACE),
             route("PUT", W + "/stories/{key}/sprint", Permission.EDIT_STORIES),
             route("GET", W + "/stories/{key}/activity", Permission.VIEW),
+            route("GET", W + "/activity", Permission.MANAGE_MEMBERS),
 
             route("POST", W + "/stories/{storyKey}/subtasks", Permission.EDIT_STORIES),
             route("GET", W + "/stories/{storyKey}/subtasks", Permission.VIEW),
