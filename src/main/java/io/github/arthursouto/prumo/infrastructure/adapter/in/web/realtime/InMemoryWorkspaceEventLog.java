@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.out.WorkspaceEventPort;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventActor;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
+import io.github.arthursouto.prumo.application.port.out.realtime.LatePayload;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeMessage;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
@@ -29,6 +30,9 @@ import java.util.function.Supplier;
  * publishing at once are therefore serialised, and every stream gets the events in version order. Holding the lock
  * costs only serialising and queueing: the streams are written by {@link SseEmitterRegistry}'s delivery executor, so a
  * slow client never blocks a publisher (it is closed when its queue overflows).</p>
+ *
+ * <p>A {@link LatePayload} (a move's neighbour) is built while holding it, so what the event says is the state at the
+ * moment it gets its version, whatever order the changes were saved in.</p>
  *
  * <p><b>Epoch.</b> The log is created with the application, with a random {@code epoch}. A version is only
  * comparable within the same epoch; after a restart, the clients see a new epoch and reload the board.</p>
@@ -104,7 +108,7 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
                 // only a person's change comes back to the tab that made it; GitHub's goes to every tab
                 UUID origin = event.actor().source() == ChangeSource.USER ? requestOrigin : null;
                 long version = log.version + 1;
-                String json = serialize(event, version, at, origin);
+                String json = serialize(resolved(event), version, at, origin);
 
                 log.version = version;
                 log.entries.addLast(new Entry(version, at, json));
@@ -190,6 +194,11 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
                 || log.entries.peekFirst().at().isBefore(oldest))) {
             log.chars -= log.entries.removeFirst().json().length();
         }
+    }
+
+    /** The event with its late payload (what depends on the board right now) built; this runs under the sequencer. */
+    private static WorkspaceEvent resolved(WorkspaceEvent event) {
+        return event.payload() instanceof LatePayload late ? new WorkspaceEvent(event.type(), event.actor(), late.resolve(), event.compact()) : event;
     }
 
     /** The event as is when it fits; otherwise its compact form, or a {@code board.changed} that makes clients reload. */

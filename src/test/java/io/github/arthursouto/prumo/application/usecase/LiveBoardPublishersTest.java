@@ -35,7 +35,7 @@ class LiveBoardPublishersTest {
             CreateSubtaskBranchService.class, SubtaskWorkflow.class, PullRequestSyncer.class,
             AddCommentService.class, EditCommentService.class, DeleteCommentService.class,
             CreateColumnService.class, RenameColumnService.class, ReorderColumnsService.class, DeleteColumnService.class,
-            UpdateBoardSettingsService.class, StartSprintService.class, CloseSprintService.class,
+            UpdateBoardSettingsService.class, StartSprintService.class, CloseSprintService.class, DeleteSprintService.class,
             // unassigns the stories of whoever leaves, through WorkspaceRepositoryPort.removeMember
             MemberDeparture.class
     );

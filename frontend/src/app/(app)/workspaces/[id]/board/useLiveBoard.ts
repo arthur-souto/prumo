@@ -27,6 +27,12 @@ import { useRealtime, useRealtimeSession, useRealtimeStatus, useRealtimeTypes, u
  */
 export const STALE_BOARD_AFTER_MS = 5_000;
 
+/**
+ * A tab hidden for this long reads the board again when it is shown: browsers throttle or freeze background tabs, so
+ * what it missed is not worth trusting to the stream alone. Shorter absences keep applying events as they come.
+ */
+export const HIDDEN_RELOAD_AFTER_MS = 60_000;
+
 /** What the server says when a stream opens: where the workspace stands, and whether the tab must reload. */
 type WorkspaceSync = { epoch: string; version: number; resync: boolean; replayed: number };
 
@@ -60,6 +66,8 @@ type LiveBoardOptions = {
  * - **Reconnection.** Every connection carries the board's position, and the server replays what the tab missed right
  *   after `workspace.sync`; those events go through the same order rules. When it cannot (a restart, too many missed,
  *   the buffer no longer has them), `workspace.sync` comes with `resync` and the whole board is read again.
+ * - **Hidden tabs.** A hidden tab keeps applying events. When it is shown again after {@link HIDDEN_RELOAD_AFTER_MS}, it
+ *   reads the whole board once.
  * - **Stale.** When a channel that was open stays down for {@link STALE_BOARD_AFTER_MS}, `stale` turns on, until the
  *   next connection's `workspace.sync` has been applied (its replay, or its reload when it succeeds).
  * - **Created and updated stories** are fetched once (`GET .../stories/{key}`) and kept only if not older than what
@@ -181,6 +189,23 @@ export function useLiveBoard({ base, initialSync, setBoard, reload, dragging, cu
 
   // a reload in progress has no position yet: the stream then opens without one, and the reload's catches up
   useResumeFrom(() => (reloading.current ? null : position.current));
+
+  useEffect(() => {
+    let hiddenAt: number | null = document.hidden ? Date.now() : null;
+
+    function onVisibility() {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (away >= HIDDEN_RELOAD_AFTER_MS) void resync();
+    }
+
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [resync]);
 
   const status = useRealtimeStatus();
   const [stale, setStale] = useState(false);

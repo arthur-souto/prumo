@@ -3,6 +3,7 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.web.realtime;
 import io.github.arthursouto.prumo.application.port.out.realtime.BoardPayloads;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventActor;
 import io.github.arthursouto.prumo.application.port.out.realtime.EventPosition;
+import io.github.arthursouto.prumo.application.port.out.realtime.LatePayload;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeMessage;
 import io.github.arthursouto.prumo.application.port.out.realtime.RealtimeStream;
 import io.github.arthursouto.prumo.application.port.out.realtime.WorkspaceEvent;
@@ -283,6 +284,25 @@ class InMemoryWorkspaceEventLogTest {
             assertThat(messages.get(index).get("actor").get("source").asString()).isEqualTo(index % 2 == 0 ? "USER" : "GITHUB");
         }
         assertThat(log.position(workspace).version()).isEqualTo(threads * perThread * 2L);
+    }
+
+    @Test
+    void aLatePayloadIsBuiltUnderTheSequencerInVersionOrder() {
+        InMemoryWorkspaceEventLog log = log(100, 1_000_000, 32_768);
+        List<Long> seenAt = new ArrayList<>();
+        LatePayload payload = () -> {
+            // it runs while the workspace's version is being assigned: the version it will get is the next one
+            seenAt.add(log.position(workspace).version() + 1);
+            return new BoardPayloads.StoryChanged(UUID.randomUUID(), "PRU-1", List.of("late"));
+        };
+        EventActor actor = new EventActor(userId, ChangeSource.USER);
+
+        log.publish(workspace, List.of(new WorkspaceEvent(BoardPayloads.STORY_UPDATED, actor, payload),
+                new WorkspaceEvent(BoardPayloads.STORY_UPDATED, actor, payload)));
+
+        assertThat(seenAt).containsExactly(1L, 2L);
+        assertThat(json(0).get("payload").get("changed").get(0).asString()).isEqualTo("late");
+        assertThat(json(1).get("version").asLong()).isEqualTo(2L);
     }
 
     @Test

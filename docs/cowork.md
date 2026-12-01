@@ -48,7 +48,7 @@ O que um membro muda no quadro chega aos outros membros com o workspace aberto, 
 - comentários: novo, editado, excluído;
 - pull requests sincronizados do GitHub (na história e na subtarefa) e as mudanças que a automação faz por causa deles;
 - histórias que ficam sem responsável quando alguém sai do workspace;
-- o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar ou encerrar sprint) vira um aviso único para recarregar o quadro.
+- o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar, encerrar ou excluir sprint) vira um aviso único para recarregar o quadro.
 
 **Na tela:**
 
@@ -59,7 +59,7 @@ O que um membro muda no quadro chega aos outros membros com o workspace aberto, 
 - **Arrastando um card**, os eventos que chegam esperam e são aplicados quando você solta. Nenhum card se mexe debaixo do ponteiro.
 - **Mudanças de coluna, de configuração, de sprint e em massa** recarregam o quadro inteiro.
 
-**O que não é ao vivo:** evidências, sprints fora iniciar e encerrar (criar, editar, excluir), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
+**O que não é ao vivo:** evidências, sprints fora iniciar, encerrar e excluir (criar, editar), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
 
 ### Eventos
 
@@ -80,7 +80,7 @@ Cada evento é uma mensagem do canal com um cabeçalho comum ao lado de `type` e
 | `type` | `payload` | O que o cliente faz |
 |---|---|---|
 | `story.created`, `story.updated` | `{ storyId, key, changed: [...] }` (`changed` vazio na criação; campos: `title`, `description`, `priority`, `points`, `labels`, `criteria`, `assignee`, `sprint`, `repository`, `pullRequests`) | busca `GET .../stories/{key}` e atualiza o card |
-| `story.moved` | `{ storyId, key, fromColumnId, columnId, afterStoryId, columnSource }`; `afterStoryId` é a história logo acima depois da mudança (`null` = topo) | move o card, sem buscar nada |
+| `story.moved` | `{ storyId, key, fromColumnId, columnId, afterStoryId, columnSource }`; `afterStoryId` é a história logo acima no banco quando o evento ganha a versão (`null` = topo; veja [Ordem](#ordem)) | move o card, sem buscar nada |
 | `story.deleted` | `{ storyId, key }` | tira o card |
 | `subtask.created`, `subtask.updated`, `subtask.deleted` | `{ subtaskId, key, storyId, storyKey, changed, progress: { total, done } }`; `progress` é o da história depois da mudança | atualiza o progresso no card e a lista aberta |
 | `comment.created`, `comment.updated` | `{ commentId, storyKey, subtaskKey, comment }`, com `comment` no formato da lista de comentários, sem `mine` | mostra o comentário |
@@ -102,6 +102,8 @@ Cada evento é uma mensagem do canal com um cabeçalho comum ao lado de `type` e
 Cada workspace tem um **sequenciador**: um lock em volta de "dar a próxima versão, guardar o evento e enfileirar nas conexões do workspace". Duas requisições publicando ao mesmo tempo não se intercalam, e toda conexão recebe os eventos na ordem das versões. Os eventos de uma mesma operação saem juntos, com versões seguidas.
 
 Escrever na conexão não acontece com o lock nem na thread da requisição: cada conexão tem sua fila, escrita por uma thread virtual, uma por vez. Um cliente lento só atrasa a si mesmo. Se a fila dele passar de `PRUMO_REALTIME_EVENTS_MAX_QUEUED_PER_STREAM` mensagens, a conexão é fechada e a aba reconecta.
+
+**A posição de um move é lida sob o lock.** Duas requisições podem salvar dois moves para a mesma coluna numa ordem e publicá-los na outra (salvar e publicar são passos separados). Se o evento carregasse a vizinha que o move achou na hora, as abas aplicariam uma ordem diferente da do banco, e no banco duas histórias movidas ao mesmo tempo para uma coluna vazia até ficam com o mesmo rank. Por isso o evento do move leva um `LatePayload`: o log o monta já com o lock do workspace, lendo a coluna naquele momento (uma consulta por move) para achar a história logo acima. Se a coluna não puder ser lida, ou a história já não estiver nela, vale o que o move achou. Aplicados na ordem das versões, os eventos terminam com a ordem do banco (`RealtimeIT`, dois clientes movendo ao mesmo tempo).
 
 Os casos de uso publicam pelo `WorkspaceEvents` como **última instrução**, depois da última escrita (em `DeleteStoryService`, depois de apagar). Os serviços não são transacionais (só os adaptadores de persistência são): publicar antes poderia anunciar uma mudança que não foi salva. Um caminho que lança exceção não publica nada.
 
@@ -140,6 +142,7 @@ O hook `useLiveBoard` (no quadro) e as funções puras de `src/lib/board-events.
 - **Posição.** A aba guarda a época e a última versão aplicada, a partir do `sync` do quadro. A versão seguinte é aplicada; uma versão já vista é descartada; um buraco, ou outra época, recarrega o quadro, que traz a nova posição. Eventos que chegam durante a recarga esperam e depois passam pela mesma regra.
 - **Reconexão.** A cada (re)conexão o `RealtimeProvider` pergunta ao quadro onde ele está (`useResumeFrom`) e manda essa posição. Os eventos reenviados passam pela mesma regra de ordem. Com `resync`, ou se o quadro está sem posição (a última recarga falhou), a aba recarrega o quadro. Durante uma recarga, a conexão abre sem posição; a recarga traz a nova.
 - **Idempotente.** Os cards são atualizados por id, e o layout nunca repete um card. Uma história buscada só substitui a do quadro se o `updatedAt` dela não for mais antigo.
+- **Aba escondida.** Continua aplicando os eventos. Se ficar escondida por `HIDDEN_RELOAD_AFTER_MS` (60 s, em `useLiveBoard.ts`) ou mais, lê o quadro inteiro uma vez ao voltar a ser exibida, porque o navegador pode ter atrasado ou congelado a conexão. Ausências menores não recarregam.
 - **Sem canal, nada muda.** Se o canal não abrir, o quadro funciona como antes, sem dados ao vivo.
 
 ## Arquitetura
@@ -279,11 +282,149 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId`, do `epoch` e do `since` (juntos, sem eco do valor) e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
 | `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou, e quem reconecta com `since` recebe o `workspace.sync` e os eventos perdidos, ou `resync` com outra época |
 | `board-events.test` | As regras de ordem (aplica a seguinte, descarta repetidas e antigas, recarrega em buraco e em outra época), o move com `afterStoryId` sem duplicar card, a história buscada que não sobrescreve uma mais nova, progresso, comentários no escopo certo e `mine` |
-| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, reconexão com reenvio e com `resync`, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
+| `BoardView.live.test`, `Comments.live.test`, `Subtasks.test` | O quadro com o canal: move sem requisição, criada e editada buscadas uma vez, repetidas ignoradas, recarga em buraco e em outra época, a própria mudança ignorada e a de outra aba da mesma pessoa aplicada, progresso, `board.changed`, eventos segurados durante o arrasto, história aberta excluída por outra pessoa, aba escondida por muito tempo que recarrega ao voltar, reconexão com reenvio e com `resync`, o quadro sem canal; comentários sem tocar no rascunho nem no editor, editor fechado quando o comentário some, lista relida quando o comentário vem sem texto; subtarefas relidas só para a própria história |
 | `proxy.test`, `client.test` | O id da aba vai em toda mudança enquanto há canal, e o proxy repassa só esse cabeçalho, só se for UUID e nunca em leituras |
 | `LiveBoardEventsTest`, `WorkspaceEventsTest` | Cada tipo de mudança publica o evento certo, como última instrução e nada num caminho que falha; `afterStoryId` do move; progresso da subtarefa; comentário com e sem o texto; a regra de mais de 20 histórias; quem sai só é anunciado depois de ter as conexões fechadas |
 | `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
-| `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção; ao conectar, snapshot, `workspace.sync` e reenvio nessa ordem, `resync` (outra época, posição à frente, buffer estourado, mais que `maxReplay`) e um evento publicado durante a conexão chegando depois do reenvio |
+| `RealtimeIT` (dois clientes), `WorkspaceEventsTest` | Dois clientes movendo ao mesmo tempo por `PUT .../move` veem as mesmas versões na mesma ordem, cada evento com o `origin` e o autor da aba que o fez, e aplicar os eventos termina na ordem do banco; a vizinha do move é a de quando o evento ganha a versão, com o `afterStoryId` do move quando não dá para ler; quem foi removido não recebe mais nada e não reconecta |
+| `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, payload tardio montado sob o lock na ordem das versões, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção; ao conectar, snapshot, `workspace.sync` e reenvio nessa ordem, `resync` (outra época, posição à frente, buffer estourado, mais que `maxReplay`) e um evento publicado durante a conexão chegando depois do reenvio |
 | `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente e com a posição do quadro naquele momento, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos e só uma posição bem formada |
 | `ConnectionStatus.test`, `BoardView.live.test` | Os três estados do indicador, nada na tela nem anunciado numa queda curta, anúncio da queda longa e da volta, offline quando o servidor recusa, pt; aviso de quadro desatualizado depois de 5 s fora, que some depois do `workspace.sync`, e nenhum aviso quando o canal nunca abriu |
 | `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba; aba escondida por 2 min para de avisar), avatares na barra do topo de qualquer tela do workspace, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |
+
+## Backlog da v2
+
+O que ficou de fora da v1 do quadro ao vivo, no formato que a aba "Markdown" do "Criar história" aceita (um bloco por história). Cada uma tem o gatilho que a puxa para a frente. O "quem está editando o quê" é o PRU-60 e não se repete aqui.
+
+````markdown
+# Log de eventos do quadro ao vivo que sobrevive a reinícios
+
+- **Priority:** Medium
+- **Points:** 5
+- **Labels:** cowork, v2, backend
+
+## Description
+
+Como membro de um workspace, quero que meu quadro continue ao vivo depois de um deploy ou reinício do backend, para que eu não precise recarregar o quadro inteiro toda vez que o servidor reinicia.
+
+Hoje o log de eventos vive na memória e nasce com uma época nova a cada início, então todas as abas recarregam o quadro uma vez depois de cada reinício. Guardar o log (Postgres, numa tabela `workspace_events` com poda por retenção, ou Redis) mantém a época e as versões entre reinícios. Gatilho: reinícios frequentes ou quadros grandes demais para recarregar.
+
+## Acceptance criteria
+
+- [ ] A época e a versão de cada workspace continuam depois de reiniciar o backend
+- [ ] Uma aba que reconecta depois de um reinício recebe os eventos que perdeu, sem recarregar o quadro
+- [ ] O log respeita o mesmo limite de tamanho, de retenção e de reenvio da v1, agora em disco
+- [ ] Publicar continua sob o sequenciador do workspace e na ordem das versões
+- [ ] Os testes de ordem, reenvio e `resync` da v1 passam contra o novo log
+
+## Subtasks
+
+- [ ] Escolher o armazenamento (Postgres ou Redis)
+  Comparar custo de escrita sob o lock do workspace, poda por retenção e operação. Registrar a decisão em `docs/cowork.md`.
+- [ ] Implementar o adaptador do `WorkspaceEventPort` com o log persistente
+  Época e versão por workspace sobrevivem ao reinício; mesmos limites de buffer, caracteres e retenção da v1.
+- [ ] Reenviar eventos depois de um reinício
+  O `join` lê do log persistente em vez da memória; `resync` só quando o buffer não cobre o buraco.
+- [ ] Rodar os testes de ordem, reenvio e `resync` contra o novo log
+- [ ] Atualizar a documentação (remover "o log não sobrevive a um reinício")
+````
+
+````markdown
+# Quadro ao vivo com várias instâncias do backend
+
+- **Priority:** Medium
+- **Points:** 8
+- **Labels:** cowork, v2, backend, infra
+
+## Description
+
+Como membro de um workspace, quero que o quadro ao vivo funcione igual com várias instâncias do backend, para que o app possa crescer sem que cada pessoa só veja quem está conectado na mesma instância.
+
+Hoje o log de eventos, as conexões e a presença ficam na memória de uma instância: com duas, cada uma só entrega a quem está conectado nela e cada uma teria versões próprias. Pôr um meio compartilhado atrás das mesmas portas (`WorkspaceEventPort`, `RealtimePublisherPort`, `PresenceRegistryPort`): Redis (`INCR` para a versão e pub/sub para distribuir) ou Postgres (`LISTEN/NOTIFY`). Gatilho: a segunda instância do backend.
+
+## Acceptance criteria
+
+- [ ] Uma mudança feita numa instância chega às abas conectadas nas outras, na ordem das versões
+- [ ] A versão de um workspace é única entre as instâncias e cresce sem buracos
+- [ ] A presença de quem está conectado em qualquer instância aparece para todos
+- [ ] O contrato com o front (cabeçalho dos eventos, `workspace.sync`, reenvio) não muda
+- [ ] Um teste de integração com duas instâncias confirma a ordem e o reenvio entre elas
+- [ ] A documentação deixa de listar "uma instância só" como limite
+
+## Subtasks
+
+- [ ] Escolher o meio compartilhado (Redis ou Postgres)
+  Versão única por workspace entre instâncias e distribuição dos eventos. Registrar a decisão em `docs/cowork.md`.
+- [ ] Implementar o `WorkspaceEventPort` compartilhado
+  Sequenciador entre instâncias, com o mesmo contrato de versão e época.
+- [ ] Distribuir as mensagens de presença e dos eventos entre as instâncias
+  Implementação compartilhada de `RealtimePublisherPort` e `PresenceRegistryPort`.
+- [ ] Teste de integração com duas instâncias
+  Ordem, reenvio na reconexão e presença entre elas.
+- [ ] Atualizar a documentação e a seção de operação
+````
+
+````markdown
+# Conflito em edições simultâneas da mesma história
+
+- **Priority:** Medium
+- **Points:** 8
+- **Labels:** cowork, v2, backend, frontend
+
+## Description
+
+Como membro de um workspace, quero ser avisado quando um colega alterou a história que estou editando, para que meu salvamento não apague a mudança dele sem eu perceber.
+
+Hoje, se duas pessoas editam o mesmo campo ao mesmo tempo, vale quem salvar por último, sem aviso. A edição passa a enviar a versão (ou o `updatedAt`) da história que a pessoa viu; se ela mudou desde então, o servidor responde 409 e a tela mostra o que mudou, deixando escolher entre manter o dela, aceitar o do colega ou mesclar. Combina com o "quem está editando o quê" (PRU-60).
+
+## Acceptance criteria
+
+- [ ] A edição envia a versão da história que a pessoa viu
+- [ ] Se a história mudou desde então, o servidor responde 409 sem gravar
+- [ ] A tela mostra o campo em conflito, o valor do colega e o da pessoa, e deixa escolher
+- [ ] Campos diferentes editados ao mesmo tempo não geram conflito
+- [ ] O rascunho de quem editava não se perde ao receber o conflito
+- [ ] Testes cobrem edição sem conflito, com conflito e em campos diferentes
+
+## Subtasks
+
+- [ ] Backend: versão na história e verificação na edição
+  Campo de versão (ou `updatedAt`) comparado na gravação; 409 sem gravar quando mudou.
+- [ ] Backend: dizer quais campos mudaram desde a versão enviada
+  Para campos diferentes não conflitarem e para a tela mostrar o valor do colega.
+- [ ] Front: enviar a versão e tratar o 409
+  Guardar a versão ao abrir a história e atualizar depois de cada salvamento ou evento ao vivo.
+- [ ] Front: tela de resolução do conflito
+  Valor do colega, valor da pessoa e escolha entre manter, aceitar ou mesclar; o rascunho não se perde.
+- [ ] Testes: sem conflito, com conflito e em campos diferentes
+````
+
+````markdown
+# Ordem estável quando duas histórias vão para a mesma posição ao mesmo tempo
+
+- **Priority:** Low
+- **Points:** 3
+- **Labels:** cowork, v2, backend
+
+## Description
+
+Como membro de um workspace, quero que o card que soltei fique na posição em que o soltei, mesmo que um colega solte outro na mesma posição ao mesmo tempo, para que a ordem da coluna seja previsível.
+
+Hoje dois moves simultâneos para a mesma posição calculam o rank a partir da mesma leitura da coluna e podem gravar o mesmo rank. A ordem continua determinística (rank, depois id) e os eventos refletem a ordem do banco, mas a posição final pode não ser a que cada pessoa viu ao soltar. Serializar a escolha do rank por coluna (transação com trava na coluna, ou nova tentativa quando o rank colide) para que cada move ocupe uma posição própria.
+
+## Acceptance criteria
+
+- [ ] Dois moves simultâneos para a mesma posição terminam com ranks diferentes
+- [ ] A ordem final é a da ordem em que os moves foram gravados
+- [ ] Um teste de integração com moves concorrentes confirma ranks únicos na coluna
+- [ ] O tempo de um move não passa de forma perceptível do atual
+
+## Subtasks
+
+- [ ] Escolher a estratégia (trava na coluna ou nova tentativa)
+  Medir o custo no `MoveStoryService` e registrar a decisão.
+- [ ] Implementar a escolha de rank sem colisão
+  Ranks únicos por coluna, inclusive no rebalanceamento.
+- [ ] Teste de integração com moves concorrentes para a mesma posição
+- [ ] Atualizar `docs/cowork.md` (remover a ressalva do rank igual)
+````

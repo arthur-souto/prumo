@@ -7,7 +7,7 @@ import { renderWithProviders } from "@/test/render";
 import { RealtimeProvider } from "@/lib/realtime/RealtimeProvider";
 import type { Board, Story } from "@/lib/board-types";
 import { BoardView } from "./BoardView";
-import { STALE_BOARD_AFTER_MS } from "./useLiveBoard";
+import { HIDDEN_RELOAD_AFTER_MS, STALE_BOARD_AFTER_MS } from "./useLiveBoard";
 
 const BASE = "/api/workspaces/w1";
 const login = story({ key: "PRU-1", title: "Login page", columnId: "todo" });
@@ -238,6 +238,34 @@ describe("BoardView, live", () => {
     channel.push("workspace.sync", { epoch: "e1", version: 10, resync: false, replayed: 0 });
     await waitFor(() => expect(screen.queryByText(warning)).not.toBeInTheDocument());
     vi.useRealTimers();
+  });
+
+  it("reads the board again when it is shown after a long time hidden, and not after a short one", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { channel } = await live({
+      routes: [
+        { method: "GET", path: `${BASE}/board`, body: board({ stories: [login], sync: { epoch: "e1", version: 10 } }) },
+        { method: "GET", path: `${BASE}/repositories`, body: [] },
+      ],
+    });
+    const visibility = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    visibility(true);
+    await elapse(HIDDEN_RELOAD_AFTER_MS - 5_000);
+    visibility(false);
+    await elapse(200);
+    expect(requests(channel.fetch, "GET", `${BASE}/board`)).toHaveLength(0);
+
+    visibility(true);
+    await elapse(HIDDEN_RELOAD_AFTER_MS + 1_000);
+    visibility(false);
+    await waitFor(() => expect(requests(channel.fetch, "GET", `${BASE}/board`)).toHaveLength(1));
+    await waitFor(() => expect(titles("To Do")).toEqual(["Login page"]));
+    vi.useRealTimers();
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
   });
 
   it("never warns when the channel never opened", async () => {

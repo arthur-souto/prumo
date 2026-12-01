@@ -56,6 +56,45 @@ class WorkspaceEventsTest {
     }
 
     @Test
+    void aMoveCarriesTheStoryAboveItWhenTheEventGetsItsVersionNotWhenTheMoveWasMade() {
+        UserStory above = story(1);
+        UserStory moved = story(2);
+        UserStory below = story(3);
+        UUID foundAfter = UUID.randomUUID();
+        // the move found `foundAfter` above, but by the time the event is built the column holds `above` there
+        when(storyRepository.findAllByColumnId(moved.getColumnId())).thenReturn(List.of(above, moved, below));
+
+        events.batch(workspace.getId(), Actor.user(userId)).storyMoved(moved, UUID.randomUUID(), foundAfter).publish();
+
+        BoardPayloads.StoryMoved payload = (BoardPayloads.StoryMoved) published.all().getFirst().payload();
+        assertThat(payload.afterStoryId()).isEqualTo(above.getId());
+        assertThat(payload.storyId()).isEqualTo(moved.getId());
+    }
+
+    @Test
+    void aMoveAtTheTopOfTheColumnHasNoStoryAbove() {
+        UserStory moved = story(1);
+        when(storyRepository.findAllByColumnId(moved.getColumnId())).thenReturn(List.of(moved, story(2)));
+
+        events.batch(workspace.getId(), Actor.user(userId)).storyMoved(moved, UUID.randomUUID(), UUID.randomUUID()).publish();
+
+        assertThat(((BoardPayloads.StoryMoved) published.all().getFirst().payload()).afterStoryId()).isNull();
+    }
+
+    @Test
+    void aMoveKeepsWhatItFoundWhenTheColumnCannotBeReadOrNoLongerHasTheStory() {
+        UserStory moved = story(1);
+        UUID foundAfter = UUID.randomUUID();
+        when(storyRepository.findAllByColumnId(moved.getColumnId())).thenReturn(List.of(story(2))).thenThrow(new IllegalStateException("db down"));
+
+        events.batch(workspace.getId(), Actor.user(userId)).storyMoved(moved, UUID.randomUUID(), foundAfter).publish();
+        events.batch(workspace.getId(), Actor.user(userId)).storyMoved(moved, UUID.randomUUID(), foundAfter).publish();
+
+        assertThat(published.all()).extracting(event -> ((BoardPayloads.StoryMoved) event.payload()).afterStoryId())
+                .containsExactly(foundAfter, foundAfter);
+    }
+
+    @Test
     void anEmptyBatchPublishesNothing() {
         events.batch(workspace.getId(), Actor.user(userId)).storyUpdated(story(1), List.of()).publish();
 
