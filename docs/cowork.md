@@ -22,6 +22,10 @@ Quem está no workspace vê quem mais está online nele e qual história cada pe
 - **Na história aberta**, uma linha "Ana também está vendo esta história" (ou "Ana e Bruno também estão...").
 - As fotos usam a mesma cor de fundo da pessoa em todo o app, e as animações de entrada somem com "reduzir movimento" ligado no sistema.
 
+- **Quem está editando.** Quando alguém digita no título ou na descrição de uma história aberta, as outras pessoas veem "Ana está editando a descrição" acima do campo (`EditingNotice`). É um aviso, não um bloqueio: as duas podem digitar, e o salvar passa pela mesclagem (veja "Edição simultânea").
+  - **Como funciona.** O heartbeat ganha um `editing` opcional (`title` ou `description`), que só vale com uma história aberta (`storyKey`) e só para quem tem `EDIT_STORIES`; para quem só lê, o servidor o ignora sem erro. A mudança sai como `presence.editing {userId, editing: [{storyKey, field}]}` para todos menos a própria pessoa, e `presence.snapshot`/`presence.joined` trazem `editing` em cada pessoa (campo aditivo). Uma pessoa com várias abas mostra a soma dos campos.
+  - **Regra dos 60 s.** O front só manda o campo enquanto a pessoa está com ele em foco e digitou nos últimos 60 s (`EDITING_IDLE_MS`); depois disso o próximo aviso sai sem `editing` e o aviso some para os outros. Sair do campo, fechar a história ou fechar a gaveta o encerra na hora. Uma aba que some leva o `editing` junto, pela regra normal de heartbeat (30 s).
+  - **Cobertura.** Título e descrição. Os outros campos (prioridade, pontos, rótulos, critérios) não têm indicador: a mesclagem cobre o resto.
 - **Quem aparece:** as outras pessoas com o workspace aberto em alguma aba. Ninguém vê a si mesmo. Quem está em várias abas aparece uma vez só, e "vendo" é a soma das histórias abertas nas abas dela.
 - **Quem vê:** só os membros do workspace, de qualquer papel. O que é compartilhado: id, nome, foto e a chave da história aberta. Nunca o e-mail, nunca o papel.
 - **Heartbeat.** Cada aba avisa o servidor a cada 10 s que continua aberta, e na hora em que abre ou fecha uma história. A participação no workspace é conferida a cada aviso (`VIEW`), sem cache: quem perdeu o acesso para de aparecer.
@@ -257,10 +261,11 @@ Cada evento SSE traz um JSON `{ "type": "...", "payload": {...} }` no campo `dat
 
 | `type` | Quando | `payload` |
 |---|---|---|
-| `presence.snapshot` | Primeira mensagem de toda conexão | `{ "members": [{ "userId", "name", "avatarUrl", "viewing": ["PRU-1"] }] }`: todos online, menos quem recebe |
-| `presence.joined` | Alguém ficou online no workspace | `{ "userId", "name", "avatarUrl", "viewing": [...] }` |
+| `presence.snapshot` | Primeira mensagem de toda conexão | `{ "members": [{ "userId", "name", "avatarUrl", "viewing": ["PRU-1"], "editing": [{ "storyKey", "field" }] }] }`: todos online, menos quem recebe |
+| `presence.joined` | Alguém ficou online no workspace | `{ "userId", "name", "avatarUrl", "viewing": [...], "editing": [...] }` |
 | `presence.left` | A última aba de alguém sumiu, ou a pessoa saiu do workspace | `{ "userId" }` |
 | `presence.viewing` | As histórias abertas por alguém mudaram | `{ "userId", "viewing": [...] }` |
+| `presence.editing` | Os campos em que alguém digita mudaram (`title` ou `description`) | `{ "userId", "editing": [{ "storyKey": "PRU-1", "field": "description" }] }` |
 | `workspace.sync` | Logo depois do snapshot, em toda conexão | `{ "epoch", "version", "resync", "replayed" }`: veja [Reconexão](#reconexão-reenvio-ou-recarga) |
 
 Os eventos do quadro ao vivo (`story.*`, `subtask.*`, `comment.*`, `board.changed`) estão em [Quadro ao vivo](#quadro-ao-vivo).

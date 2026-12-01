@@ -4,12 +4,16 @@ import { renderWithProviders } from "@/test/render";
 import { router } from "@/test/navigation";
 import { ana, bruno, stubChannel } from "@/test/realtime";
 import { RealtimeProvider } from "./RealtimeProvider";
-import { HEARTBEAT_INTERVAL_MS, HIDDEN_AWAY_AFTER_MS, PresenceProvider, STALE_AFTER_MS, usePresence } from "./presence";
+import { EDITING_IDLE_MS, HEARTBEAT_INTERVAL_MS, HIDDEN_AWAY_AFTER_MS, PresenceProvider, STALE_AFTER_MS, usePresence } from "./presence";
 
 function Probe() {
-  const { others, viewersOf } = usePresence();
+  const { others, viewersOf, editorsOf, setEditing } = usePresence();
   return (
     <>
+      <p data-testid="editors">{editorsOf("pru-1", "description").map((editor) => editor.name).join(",")}</p>
+      <button onClick={() => setEditing("description")}>type description</button>
+      <button onClick={() => setEditing("title")}>type title</button>
+      <button onClick={() => setEditing(null)}>stop typing</button>
       <p data-testid="others">{others.map((other) => `${other.name}:${other.viewing.join("+")}`).join(",")}</p>
       <p data-testid="viewers">{viewersOf("pru-1").map((viewer) => viewer.name).join(",")}</p>
     </>
@@ -198,5 +202,77 @@ describe("PresenceProvider", () => {
     renderWithProviders(<Probe />);
 
     expect(others()).toBe("");
+  });
+});
+
+describe("typing in a field", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    router.reset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("follows presence.editing for each person", async () => {
+    const channel = stubChannel();
+    mount();
+    await vi.waitFor(() => expect(channel.fetch).toHaveBeenCalled());
+    act(() => channel.push("presence.snapshot", { members: [ana, bruno] }));
+    await vi.waitFor(() => expect(others()).toBe("Ana:,Bruno:"));
+
+    act(() => channel.push("presence.editing", { userId: ana.userId, editing: [{ storyKey: "PRU-1", field: "description" }, { storyKey: "PRU-1", field: "labels" }, { bogus: 1 }] }));
+    await vi.waitFor(() => expect(screen.getByTestId("editors").textContent).toBe("Ana"));
+
+    act(() => channel.push("presence.editing", { userId: ana.userId, editing: [] }));
+    await vi.waitFor(() => expect(screen.getByTestId("editors").textContent).toBe(""));
+  });
+
+  it("sends the field with the heartbeat while a story is open, once when it changes, and stops when it ends", async () => {
+    const channel = stubChannel();
+    const { user } = mount();
+    await vi.waitFor(() => expect(channel.heartbeats.length).toBeGreaterThanOrEqual(1));
+    act(() => router.at("/workspaces/w1/board?story=pru-1"));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.storyKey).toBe("PRU-1"));
+
+    await user.click(screen.getByText("type description"));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.editing).toBe("description"));
+    const sent = channel.heartbeats.length;
+    await user.click(screen.getByText("type description"));
+    expect(channel.heartbeats.length).toBe(sent);
+
+    await user.click(screen.getByText("type title"));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.editing).toBe("title"));
+
+    await user.click(screen.getByText("stop typing"));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.editing).toBeNull());
+  });
+
+  it("stops claiming the field after a minute without typing, but not while the person keeps typing", async () => {
+    const channel = stubChannel();
+    const { user } = mount();
+    await vi.waitFor(() => expect(channel.heartbeats.length).toBeGreaterThanOrEqual(1));
+    act(() => router.at("/workspaces/w1/board?story=pru-1"));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.storyKey).toBe("PRU-1"));
+
+    await user.click(screen.getByText("type description"));
+    await act(() => vi.advanceTimersByTimeAsync(EDITING_IDLE_MS - 1_000));
+    await user.click(screen.getByText("type description"));
+    await act(() => vi.advanceTimersByTimeAsync(EDITING_IDLE_MS - 1_000));
+    expect(channel.heartbeats.at(-1)?.editing).toBe("description");
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.editing).toBeNull());
+  });
+
+  it("never sends a field without an open story", async () => {
+    const channel = stubChannel();
+    const { user } = mount();
+    await vi.waitFor(() => expect(channel.heartbeats.length).toBeGreaterThanOrEqual(1));
+
+    await user.click(screen.getByText("type description"));
+
+    await vi.waitFor(() => expect(channel.heartbeats.at(-1)?.editing).toBeNull());
   });
 });

@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EditingNotice } from "@/components/presence/EditingNotice";
 import { AlsoViewing } from "@/components/presence/StoryViewers";
 import { Drawer } from "@/components/ui/Drawer";
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from "@/components/ui/DropdownMenu";
@@ -35,6 +36,7 @@ import {
 import { isHttpUrl, parseLabels } from "@/lib/board-utils";
 import { sendJson, type StoryConflict } from "@/lib/client";
 import { useCan } from "@/lib/permissions-context";
+import { usePresence, type EditingField } from "@/lib/realtime/presence";
 import { copyText } from "@/lib/clipboard";
 import { changedFields, reconcile, resolve, startEdit, toRequest, type Edit, type FormValues } from "@/lib/story-edit";
 import { storyMarkdown } from "@/lib/story-markdown";
@@ -81,6 +83,7 @@ export function StoryDrawer({
   const { t, locale } = useI18n();
   const toast = useToast();
   const allowed = useCan();
+  const { setEditing } = usePresence();
   /* Viewers read the story; only admins delete it. The server refuses anything else, this mirrors it. */
   const canEdit = allowed("EDIT_STORIES");
   const canDelete = allowed("DELETE_STORIES");
@@ -121,6 +124,11 @@ export function StoryDrawer({
   const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
 
   useEffect(() => setEdit((current) => reconcile(current, story)), [story]);
+
+  /* The others see "typing in..." only while this form has a field focused and typed in; it ends with the drawer. */
+  useEffect(() => () => setEditing(null), [setEditing]);
+  const typingIn = (field: EditingField) =>
+    canEdit ? { onFocus: () => setEditing(field), onBlur: () => setEditing(null) } : {};
 
   const repository = repositories.find((candidate) => candidate.id === story.repositoryId);
   const plannable = useMemo(
@@ -382,6 +390,7 @@ export function StoryDrawer({
 
             {/* A disabled fieldset turns every field below read-only at once, and says so to assistive technology. */}
             <fieldset className={styles.fieldset} disabled={!canEdit}>
+            <EditingNotice storyKey={story.key} field="title" />
             <div className={styles.titleField}>
               <TextField
                 label={t("story.title")}
@@ -389,7 +398,11 @@ export function StoryDrawer({
                 value={title}
                 maxLength={200}
                 error={fields.title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  if (canEdit) setEditing("title");
+                }}
+                {...typingIn("title")}
                 required
               />
             </div>
@@ -470,6 +483,7 @@ export function StoryDrawer({
 
             <section className={styles.section}>
               <h3 className={styles.sectionTitle}>{t("story.description")}</h3>
+              <EditingNotice storyKey={story.key} field="description" />
               {canEdit ? (
               <Tabs defaultValue="write">
                 <TabsList aria-label={t("story.description")}>
@@ -485,7 +499,11 @@ export function StoryDrawer({
                     rows={8}
                     placeholder={t("story.descriptionPlaceholder")}
                     error={fields.description}
-                    onChange={(event) => setDescription(event.target.value)}
+                    onChange={(event) => {
+                      setDescription(event.target.value);
+                      if (canEdit) setEditing("description");
+                    }}
+                    {...typingIn("description")}
                   />
                 </TabsContent>
                 <TabsContent value="preview">

@@ -416,6 +416,9 @@ export const pt: Messages = {
     viewingMany: "{names} estão vendo esta história",
     alsoViewingOne: "{names} também está vendo esta história",
     alsoViewingMany: "{names} também estão vendo esta história",
+    editingOne: "{names} está editando {field}",
+    editingMany: "{names} estão editando {field}",
+    fields: { title: "o título", description: "a descrição" },
   },
   connection: {
     connected: "Ao vivo",

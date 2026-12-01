@@ -51,6 +51,48 @@ class WorkspacePresenceTest {
     }
 
     @Test
+    void typingInAFieldIsShownForTheOpenStoryAndChangesWhatTheOthersSee() {
+        UUID tab = UUID.randomUUID();
+        join(ana, tab, "PRU-1", start);
+
+        assertThat(presence.heartbeat(ana.userId(), tab, "PRU-1", "description", start, MAX_SESSIONS)).isEqualTo(PresenceChange.EDITING);
+        assertThat(presence.heartbeat(ana.userId(), tab, "PRU-1", "description", start, MAX_SESSIONS)).isEqualTo(PresenceChange.NONE);
+        assertThat(presence.of(ana.userId()).orElseThrow().editing()).containsExactly(new Presence.Editing("PRU-1", "description"));
+
+        // another story and another field at once: both changed
+        assertThat(presence.heartbeat(ana.userId(), tab, "PRU-2", "title", start, MAX_SESSIONS)).isEqualTo(PresenceChange.VIEWING_AND_EDITING);
+        // stopping typing is a change too
+        assertThat(presence.heartbeat(ana.userId(), tab, "PRU-2", null, start, MAX_SESSIONS)).isEqualTo(PresenceChange.EDITING);
+        assertThat(presence.of(ana.userId()).orElseThrow().editing()).isEmpty();
+    }
+
+    @Test
+    void typingWithoutAnOpenStoryCountsForNothingAndTabsAreMergedWithoutRepeats() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        join(ana, first, null, start);
+
+        assertThat(presence.heartbeat(ana.userId(), first, null, "title", start, MAX_SESSIONS)).isEqualTo(PresenceChange.NONE);
+
+        presence.heartbeat(ana.userId(), first, "PRU-1", "title", start, MAX_SESSIONS);
+        presence.heartbeat(ana.userId(), second, "PRU-1", "title", start, MAX_SESSIONS);
+        presence.heartbeat(ana.userId(), UUID.randomUUID(), "PRU-1", "description", start, MAX_SESSIONS);
+
+        assertThat(presence.of(ana.userId()).orElseThrow().editing())
+                .containsExactly(new Presence.Editing("PRU-1", "description"), new Presence.Editing("PRU-1", "title"));
+    }
+
+    @Test
+    void aTabThatExpiresTakesItsTypingWithIt() {
+        UUID typing = UUID.randomUUID();
+        join(ana, UUID.randomUUID(), "PRU-1", start);
+        presence.heartbeat(ana.userId(), typing, "PRU-1", "title", start.plusSeconds(20), MAX_SESSIONS);
+
+        assertThat(presence.expire(start.plusSeconds(40), TIMEOUT, GRACE)).isEmpty();
+        assertThat(presence.expire(start.plusSeconds(60), TIMEOUT, GRACE)).containsEntry(ana.userId(), PresenceChange.LEFT);
+    }
+
+    @Test
     void nobodySeesThemselvesAndOthersAreSortedByName() {
         join(bruno, UUID.randomUUID(), null, start);
         join(ana, UUID.randomUUID(), null, start);

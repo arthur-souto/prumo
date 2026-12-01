@@ -4,6 +4,7 @@ import io.github.arthursouto.prumo.application.port.in.SendPresenceHeartbeatUseC
 import io.github.arthursouto.prumo.application.port.in.command.SendPresenceHeartbeatCommand;
 import io.github.arthursouto.prumo.application.port.out.PresenceRegistryPort;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
+import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
 public class SendPresenceHeartbeatService implements SendPresenceHeartbeatUseCase {
 
@@ -24,7 +25,10 @@ public class SendPresenceHeartbeatService implements SendPresenceHeartbeatUseCas
             return;
         }
 
-        access.require(command.userId(), command.workspaceId(), Permission.VIEW);
-        presences.heartbeat(command.workspaceId(), command.userId(), command.sessionId(), command.storyKey());
+        Workspace workspace = access.require(command.userId(), command.workspaceId(), Permission.VIEW);
+
+        // typing is only shown for a story that is open, and for someone who could really save an edit to it
+        String editing = command.storyKey() != null && workspace.can(command.userId(), Permission.EDIT_STORIES) ? command.editing() : null;
+        presences.heartbeat(command.workspaceId(), command.userId(), command.sessionId(), command.storyKey(), editing);
     }
 }

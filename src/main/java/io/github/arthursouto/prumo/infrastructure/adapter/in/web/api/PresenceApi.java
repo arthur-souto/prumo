@@ -23,7 +23,8 @@ public interface PresenceApi {
             description = "Sent by each open tab every 10 seconds and when the open story changes. Any member may send it; "
                     + "someone outside the workspace gets 404. The person is the caller; the tab is sessionId (a UUID) and "
                     + "storyKey is the story open in it (like PRU-12) or null. The other members get presence.joined or "
-                    + "presence.viewing on the real-time channel. Heartbeats past the rate limit are ignored.",
+                    + "presence.viewing on the real-time channel. editing (title or description) says which field of that story the "
+                    + "person is typing in; it is shown to the others as presence.editing, and only for members who may edit stories. Heartbeats past the rate limit are ignored.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/heartbeat")
     ResponseEntity<Void> heartbeat(

@@ -113,6 +113,48 @@ class PresencesTest {
                 new RealtimeMessage(RealtimeMessage.PRESENCE_VIEWING, new PresencePayloads.Viewing(anaId, List.of("PRU-7"))));
     }
 
+    private List<io.github.arthursouto.prumo.domain.model.presence.Presence.Editing> editingOf(UUID userId) {
+        return registry.update(workspace.getId(), presence -> presence.of(userId).orElseThrow().editing());
+    }
+
+    private void type(UUID userId, UUID tab, String story, String field) {
+        heartbeat.execute(new SendPresenceHeartbeatCommand(userId, workspace.getId(), tab, story, field));
+    }
+
+    @Test
+    void aMemberWhoCanEditTellsTheOthersWhichFieldIsBeingTyped() {
+        UUID tab = UUID.randomUUID();
+        beat(anaId, tab, "PRU-1");
+
+        type(anaId, tab, "PRU-1", "description");
+        type(anaId, tab, "PRU-1", null);
+
+        verify(publisher).broadcastExcept(workspace.getId(), anaId, new RealtimeMessage(RealtimeMessage.PRESENCE_EDITING,
+                new PresencePayloads.Editing(anaId, List.of(new PresencePayloads.EditingField("PRU-1", "description")))));
+        verify(publisher).broadcastExcept(workspace.getId(), anaId, new RealtimeMessage(RealtimeMessage.PRESENCE_EDITING,
+                new PresencePayloads.Editing(anaId, List.of())));
+    }
+
+    @Test
+    void aViewerIsNeverShownAsTyping() {
+        UUID tab = UUID.randomUUID();
+
+        type(brunoId, tab, "PRU-1", "title");
+        type(brunoId, tab, "PRU-1", "description");
+
+        assertThat(editingOf(brunoId)).isEmpty();
+        verify(publisher, times(1)).broadcastExcept(any(), any(), any());
+    }
+
+    @Test
+    void typingWithoutAStoryIsIgnored() {
+        UUID tab = UUID.randomUUID();
+
+        type(anaId, tab, null, "title");
+
+        assertThat(editingOf(anaId)).isEmpty();
+    }
+
     @Test
     void aStrangerGets404AndIsNeverOnline() {
         UUID stranger = UUID.randomUUID();

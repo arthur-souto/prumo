@@ -62,6 +62,21 @@ class PresenceControllerTest {
     }
 
     @Test
+    void theFieldBeingTypedInGoesAlongAndOnlyTitleOrDescriptionAreAccepted() throws Exception {
+        mockMvc.perform(post(heartbeat()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":\"" + sessionId + "\",\"storyKey\":\"PRU-12\",\"editing\":\"description\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(sendHeartbeat).execute(new SendPresenceHeartbeatCommand(userId, workspaceId, sessionId, "PRU-12", "description"));
+
+        for (String bad : List.of("labels", "TITLE", "title; drop", "")) {
+            mockMvc.perform(post(heartbeat()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sessionId\":\"" + sessionId + "\",\"storyKey\":\"PRU-12\",\"editing\":\"" + bad + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void noStoryOpenIsNull() throws Exception {
         mockMvc.perform(post(heartbeat()).principal(principal()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sessionId\":\"" + sessionId + "\",\"storyKey\":null}"))

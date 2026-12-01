@@ -10,7 +10,7 @@ export function stubChannel({ status = 200, routes = [] }: { status?: number; ro
   const other = router(routes);
   const encoder = new TextEncoder();
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
-  const heartbeats: { sessionId: string; storyKey: string | null }[] = [];
+  const heartbeats: { sessionId: string; storyKey: string | null; editing?: string | null }[] = [];
 
   let down = false;
 
@@ -64,5 +64,5 @@ export function stubChannel({ status = 200, routes = [] }: { status?: number; ro
   };
 }
 
-export const ana = { userId: "u-ana", name: "Ana", avatarUrl: null, viewing: [] as string[] };
-export const bruno = { userId: "u-bruno", name: "Bruno", avatarUrl: "/api/v1/avatars/u-bruno", viewing: [] as string[] };
+export const ana = { userId: "u-ana", name: "Ana", avatarUrl: null, viewing: [] as string[], editing: [] as { storyKey: string; field: string }[] };
+export const bruno = { userId: "u-bruno", name: "Bruno", avatarUrl: "/api/v1/avatars/u-bruno", viewing: [] as string[], editing: [] as { storyKey: string; field: string }[] };

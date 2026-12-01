@@ -18,4 +18,6 @@ public record RealtimeMessage(String type, Object payload) {
     public static final String PRESENCE_LEFT = "presence.left";
     /** The stories someone has open changed. */
     public static final String PRESENCE_VIEWING = "presence.viewing";
+    /** The fields someone is typing in changed (a story's title or description). */
+    public static final String PRESENCE_EDITING = "presence.editing";
 }

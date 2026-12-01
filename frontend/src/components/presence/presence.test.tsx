@@ -9,10 +9,11 @@ import { router } from "@/test/navigation";
 import { stubChannel } from "@/test/realtime";
 import { renderWithProviders } from "@/test/render";
 import { MAX_AVATARS, PresenceAvatars } from "./PresenceAvatars";
+import { EditingNotice } from "./EditingNotice";
 import { AlsoViewing, CardViewers } from "./StoryViewers";
 
 function person(name: string, viewing: string[] = []): PresenceMember {
-  return { userId: `u-${name.toLowerCase()}`, name, avatarUrl: null, viewing };
+  return { userId: `u-${name.toLowerCase()}`, name, avatarUrl: null, viewing, editing: [] };
 }
 
 /** Renders inside the real providers, then delivers a snapshot with `members` on the stubbed channel. */
@@ -143,5 +144,29 @@ describe("without a channel", () => {
 
     await act(async () => undefined);
     expect(container).toHaveTextContent(/^Board$/);
+  });
+});
+
+describe("EditingNotice", () => {
+  const typing = (name: string, field: "title" | "description", storyKey = "PRU-1"): PresenceMember => ({ ...person(name, [storyKey]), editing: [{ storyKey, field }] });
+
+  it("says who is editing that field of that story, and nothing for another field or story", async () => {
+    await withOnline(
+      <>
+        <EditingNotice storyKey="pru-1" field="description" />
+        <EditingNotice storyKey="PRU-1" field="title" />
+        <EditingNotice storyKey="PRU-2" field="description" />
+      </>,
+      [typing("Ana", "description")],
+    );
+
+    expect(await screen.findByText("Ana is editing the description")).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+
+  it("names several people, in the reader's language", async () => {
+    await withOnline(<EditingNotice storyKey="PRU-1" field="description" />, [typing("Ana", "description"), typing("Bruno", "description")], "pt");
+
+    expect(await screen.findByText("Ana e Bruno estão editando a descrição")).toBeInTheDocument();
   });
 });

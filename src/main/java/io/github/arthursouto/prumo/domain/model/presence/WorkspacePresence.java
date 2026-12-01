@@ -43,12 +43,32 @@ public class WorkspacePresence {
                     .toList();
         }
 
+        /** The fields being typed in, in a story the tab has open; a tab says what it types in only for its open story. */
+        private List<Presence.Editing> editing() {
+            return sessions.values().stream()
+                    .filter(session -> session.storyKey() != null && session.editing() != null)
+                    .map(session -> new Presence.Editing(session.storyKey(), session.editing()))
+                    .distinct()
+                    .sorted(Comparator.comparing(Presence.Editing::storyKey).thenComparing(Presence.Editing::field))
+                    .toList();
+        }
+
         private Presence presence() {
-            return new Presence(member, viewing());
+            return new Presence(member, viewing(), editing());
+        }
+
+        /** What changed for the others between a past state and now. */
+        private PresenceChange changeFrom(List<String> viewingBefore, List<Presence.Editing> editingBefore) {
+            boolean viewingChanged = !viewingBefore.equals(viewing());
+            boolean editingChanged = !editingBefore.equals(editing());
+
+            if (viewingChanged && editingChanged) return PresenceChange.VIEWING_AND_EDITING;
+            if (viewingChanged) return PresenceChange.VIEWING;
+            return editingChanged ? PresenceChange.EDITING : PresenceChange.NONE;
         }
     }
 
-    private record Session(String storyKey, Instant lastSeen, Instant disconnectedAt) {
+    private record Session(String storyKey, String editing, Instant lastSeen, Instant disconnectedAt) {
     }
 
     /**
@@ -58,18 +78,30 @@ public class WorkspacePresence {
      * {@link PresenceChange#VIEWING} if what they view changed, or {@link PresenceChange#NONE}
      */
     public PresenceChange heartbeat(UUID userId, UUID sessionId, String storyKey, Instant now, int maxSessionsPerUser) {
+        return heartbeat(userId, sessionId, storyKey, null, now, maxSessionsPerUser);
+    }
+
+    /**
+     * Same, saying which field of the open story the tab is typing in ({@code editing}, null when none). It only counts
+     * with an open story.
+     *
+     * @return {@link PresenceChange#UNKNOWN} if the person is not online yet (call {@link #join}), or what changed for
+     * the others: the stories open, the fields typed in, both or neither
+     */
+    public PresenceChange heartbeat(UUID userId, UUID sessionId, String storyKey, String editing, Instant now, int maxSessionsPerUser) {
         Person person = people.get(userId);
         if (person == null) {
             return PresenceChange.UNKNOWN;
         }
 
-        List<String> before = person.viewing();
+        List<String> viewingBefore = person.viewing();
+        List<Presence.Editing> editingBefore = person.editing();
         person.sessions.remove(sessionId);
-        person.sessions.put(sessionId, new Session(storyKey, now, null));
+        person.sessions.put(sessionId, new Session(storyKey, editing, now, null));
         while (person.sessions.size() > maxSessionsPerUser) {
             person.sessions.remove(person.sessions.keySet().iterator().next());
         }
-        return before.equals(person.viewing()) ? PresenceChange.NONE : PresenceChange.VIEWING;
+        return person.changeFrom(viewingBefore, editingBefore);
     }
 
     /**
@@ -77,15 +109,19 @@ public class WorkspacePresence {
      * person is not added ({@link PresenceChange#NONE}). If they came online meanwhile, it is a plain heartbeat.
      */
     public PresenceChange join(PresentMember member, UUID sessionId, String storyKey, Instant now, int maxSessionsPerUser, int maxPeople) {
+        return join(member, sessionId, storyKey, null, now, maxSessionsPerUser, maxPeople);
+    }
+
+    public PresenceChange join(PresentMember member, UUID sessionId, String storyKey, String editing, Instant now, int maxSessionsPerUser, int maxPeople) {
         if (people.containsKey(member.userId())) {
-            return heartbeat(member.userId(), sessionId, storyKey, now, maxSessionsPerUser);
+            return heartbeat(member.userId(), sessionId, storyKey, editing, now, maxSessionsPerUser);
         }
         if (people.size() >= maxPeople) {
             return PresenceChange.NONE;
         }
 
         Person person = new Person(member);
-        person.sessions.put(sessionId, new Session(storyKey, now, null));
+        person.sessions.put(sessionId, new Session(storyKey, editing, now, null));
         people.put(member.userId(), person);
         return PresenceChange.JOINED;
     }
@@ -94,34 +130,38 @@ public class WorkspacePresence {
     public void disconnect(UUID userId, UUID sessionId, Instant now) {
         Optional.ofNullable(people.get(userId))
                 .ifPresent(person -> person.sessions.computeIfPresent(sessionId,
-                        (id, session) -> new Session(session.storyKey(), session.lastSeen(), now)));
+                        (id, session) -> new Session(session.storyKey(), session.editing(), session.lastSeen(), now)));
     }
 
     /** The tab's stream is open again: the session no longer counts as disconnected. */
     public void reconnect(UUID userId, UUID sessionId) {
         Optional.ofNullable(people.get(userId))
                 .ifPresent(person -> person.sessions.computeIfPresent(sessionId,
-                        (id, session) -> new Session(session.storyKey(), session.lastSeen(), null)));
+                        (id, session) -> new Session(session.storyKey(), session.editing(), session.lastSeen(), null)));
     }
 
     /**
      * Removes the sessions that missed heartbeats for {@code timeout}, and those disconnected for {@code grace}.
      *
-     * @return each person whose presence changed: {@link PresenceChange#LEFT} or {@link PresenceChange#VIEWING}
+     * @return each person whose presence changed: {@link PresenceChange#LEFT}, or what changed for someone still online
      */
     public Map<UUID, PresenceChange> expire(Instant now, Duration timeout, Duration grace) {
         Map<UUID, PresenceChange> changes = new LinkedHashMap<>();
         for (var iterator = people.values().iterator(); iterator.hasNext(); ) {
             Person person = iterator.next();
-            List<String> before = person.viewing();
+            List<String> viewingBefore = person.viewing();
+            List<Presence.Editing> editingBefore = person.editing();
             person.sessions.values().removeIf(session -> !session.lastSeen().plus(timeout).isAfter(now)
                     || session.disconnectedAt() != null && !session.disconnectedAt().plus(grace).isAfter(now));
 
             if (person.sessions.isEmpty()) {
                 iterator.remove();
                 changes.put(person.member.userId(), PresenceChange.LEFT);
-            } else if (!before.equals(person.viewing())) {
-                changes.put(person.member.userId(), PresenceChange.VIEWING);
+            } else {
+                PresenceChange change = person.changeFrom(viewingBefore, editingBefore);
+                if (change != PresenceChange.NONE) {
+                    changes.put(person.member.userId(), change);
+                }
             }
         }
         return changes;
