@@ -19,6 +19,17 @@ Todo membro vê quem está no workspace. Donos e admins removem quem não faz ma
 - **O acesso acaba na hora.** A participação é lida do banco a cada requisição; não há cache nem token que guarde o papel. A próxima requisição de quem foi removido ao workspace recebe 404.
 - **A pessoa continua existindo.** Remover alguém apaga só a participação (`workspace_members`), nunca o usuário. Ela continua com a conta e nos outros workspaces.
 
+## Na tela
+
+Em **Configurações do workspace** (`/workspaces/{id}`), o card **Membros** mostra uma tabela com foto, nome, e-mail, papel e data de entrada de cada pessoa (dono, admins e membros, nessa ordem; você aparece marcado com "(você)"). Enquanto carrega, aparecem linhas de esqueleto; se a lista não carregar, há um aviso com **Tentar de novo**.
+
+- **Remover:** donos e admins veem o botão **Remover** em cada linha, menos na do dono e na própria. Antes de remover, uma confirmação diz o nome da pessoa e o que acontece com as histórias dela. Depois, a lista é recarregada.
+- **Sair do workspace:** no fim do card, para todos menos o dono, com confirmação. Ao sair, você vai para a lista de workspaces (`/`); se não sobrou nenhum, ela mostra o convite para criar um.
+- **O dono** não vê o botão de sair, e sim a explicação de que ainda não dá para transferir o workspace (e que ele pode excluí-lo).
+- **Erros do servidor** aparecem com a mensagem da regra (dono protegido, dono não sai, último dono ou admin), e não com um erro genérico. O resultado de uma remoção também é anunciado para leitores de tela.
+
+Logo abaixo, o card **O que cada papel pode fazer** explica os papéis e destaca o seu (veja [perfil.md](perfil.md#seu-papel-e-os-membros)).
+
 ## API
 
 | Endpoint | Descrição |
