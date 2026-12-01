@@ -148,7 +148,7 @@ class EvidenceServicesTest {
         List<WorkspaceMember> members = new ArrayList<>(base.getMembers());
         roles.forEach((userId, role) -> members.add(WorkspaceMember.restore(UUID.randomUUID(), base.getId(), userId, role, Instant.now())));
 
-        return Workspace.restore(base.getId(), base.getName(), base.getSlug(), base.getDescription(), base.getOwnerId(), members,
+        return Workspace.restore(base.getId(), base.getName(), base.getSlug(), base.getDescription(), null, base.getOwnerId(), members,
                 base.getCreatedAt(), base.getUpdatedAt());
     }
 

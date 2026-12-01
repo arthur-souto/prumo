@@ -50,6 +50,9 @@ class WorkspaceServicesTest {
     @Mock
     private EvidenceStoragePort storage;
 
+    @Mock
+    private AvatarImages images;
+
     private final UUID userId = UUID.randomUUID();
     private final UUID admin = UUID.randomUUID();
     private final UUID member = UUID.randomUUID();
@@ -64,6 +67,7 @@ class WorkspaceServicesTest {
                 base.getName(),
                 base.getSlug(),
                 base.getDescription(),
+                null,
                 userId,
                 List.of(
                         base.getMembers().get(0),
@@ -178,7 +182,7 @@ class WorkspaceServicesTest {
     void onlyTheOwnerCanDelete() {
         Workspace workspace = withMembers();
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
-        DeleteWorkspaceService service = new DeleteWorkspaceService(repository, evidenceRepository, storage);
+        DeleteWorkspaceService service = new DeleteWorkspaceService(repository, evidenceRepository, storage, images);
 
         assertThatThrownBy(() -> service.execute(new DeleteWorkspaceCommand(admin, workspace.getId())))
                 .isInstanceOf(ForbiddenException.class);
@@ -197,12 +201,25 @@ class WorkspaceServicesTest {
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
 
-        new DeleteWorkspaceService(repository, evidenceRepository, storage).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         InOrder order = inOrder(repository, storage);
         order.verify(repository).deleteById(workspace.getId());
         order.verify(storage).delete("2026/11/a.webp");
         order.verify(storage).delete("2026/11/b.png");
+    }
+
+    @Test
+    void deletingAWorkspaceRemovesItsPicture() {
+        Workspace workspace = withMembers();
+        workspace.changeAvatarUrl("/api/v1/avatars/" + UUID.randomUUID());
+        when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
+
+        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+
+        InOrder order = inOrder(repository, images);
+        order.verify(repository).deleteById(workspace.getId());
+        order.verify(images).discard(workspace.getAvatarUrl());
     }
 
     @Test
@@ -212,7 +229,7 @@ class WorkspaceServicesTest {
         when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
         doThrow(new IllegalStateException("disk error")).when(storage).delete("2026/11/a.webp");
 
-        new DeleteWorkspaceService(repository, evidenceRepository, storage).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         verify(repository).deleteById(workspace.getId());
         verify(storage).delete("2026/11/b.png");
