@@ -11,7 +11,7 @@ public final class ConnectedRepository {
     private final String name;
     private final String defaultBranch;
     private final String htmlUrl;
-    private final UUID connectedBy;
+    private UUID connectedBy;
     private final Instant createdAt;
     private Instant lastSyncedAt;
     private String lastSyncError;
@@ -92,6 +92,12 @@ public final class ConnectedRepository {
         this.lastSyncedAt = at;
         this.lastSyncError = null;
         this.etag = etag;
+    }
+
+    public void handOver(UUID userId) {
+        this.connectedBy = userId;
+        this.lastSyncError = null;
+        this.etag = null;
     }
 
     public void markFailed(Instant at, String errorCode) {

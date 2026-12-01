@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.command.TakeOverRepositoryCommand;
+import io.github.arthursouto.prumo.application.port.in.TakeOverRepositoryUseCase;
 import io.github.arthursouto.prumo.application.exceptions.GithubFailure;
 import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationException;
 import io.github.arthursouto.prumo.application.port.in.ConnectRepositoryUseCase;
@@ -72,6 +74,9 @@ class GithubControllerTest {
     private DisconnectRepositoryUseCase disconnectRepository;
 
     @Mock
+    private TakeOverRepositoryUseCase takeOverRepository;
+
+    @Mock
     private SyncWorkspacePullRequestsUseCase sync;
 
     private MockMvc mockMvc;
@@ -83,7 +88,7 @@ class GithubControllerTest {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new GithubController(
                         saveToken, getConnection, removeToken, listAccessible,
-                        listConnected, connectRepository, disconnectRepository, sync
+                        listConnected, connectRepository, disconnectRepository, takeOverRepository, sync
                 ))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -174,6 +179,27 @@ class GithubControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(disconnectRepository).execute(new DisconnectRepositoryCommand(userId, workspaceId, repository.getId()));
+    }
+
+    @Test
+    void takingOverAnswersTheRepositoryWithTheNewConnector() throws Exception {
+        ConnectedRepository repository = ConnectedRepository.connect(workspaceId, "arthur", "prumo", "main", "url", userId);
+        when(takeOverRepository.execute(new TakeOverRepositoryCommand(userId, workspaceId, repository.getId()))).thenReturn(repository);
+
+        mockMvc.perform(put("/api/v1/workspaces/" + workspaceId + "/repositories/" + repository.getId() + "/connector").principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(repository.getId().toString()))
+                .andExpect(jsonPath("$.connectedBy").value(userId.toString()));
+    }
+
+    @Test
+    void takingOverWithATokenThatCannotSeeTheRepositorySaysWhy() throws Exception {
+        UUID repositoryId = UUID.randomUUID();
+        when(takeOverRepository.execute(any())).thenThrow(new GithubIntegrationException(GithubFailure.MISSING_TOKEN, "Connect your GitHub token first"));
+
+        mockMvc.perform(put("/api/v1/workspaces/" + workspaceId + "/repositories/" + repositoryId + "/connector").principal(principal()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("MISSING_TOKEN"));
     }
 
     @Test

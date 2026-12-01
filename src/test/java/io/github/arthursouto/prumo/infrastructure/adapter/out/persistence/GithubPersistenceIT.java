@@ -140,6 +140,52 @@ class GithubPersistenceIT {
     }
 
     @Test
+    void deletingTheConnectorsAccountKeepsTheRepositoryWithoutAConnector() {
+        UUID connector = user();
+        ConnectedRepository repository = ConnectedRepository.restore(UUID.randomUUID(), workspaceId, "arthur", "prumo", "main",
+                "url", connector, T0, null, null, null);
+        repositories.save(repository);
+        reload();
+
+        jdbc.update("DELETE FROM users WHERE id = ?", connector);
+        reload();
+
+        ConnectedRepository loaded = repositories.findById(repository.getId()).orElseThrow();
+        assertThat(loaded.getConnectedBy()).isNull();
+        assertThat(loaded.fullName()).isEqualTo("arthur/prumo");
+    }
+
+    @Test
+    void handingOverUpdatesTheSameRowAndKeepsItsPullRequests() {
+        ConnectedRepository repository = repository(workspaceId, "arthur", "prumo", T0);
+        repository.markFailed(T0, "CONNECTOR_LEFT");
+        repositories.save(repository);
+        reload();
+        UUID storyId = UUID.randomUUID();
+        UUID columnId = UUID.randomUUID();
+        jdbc.update("INSERT INTO boards (workspace_id, key_prefix) VALUES (?, ?)", workspaceId, "H" + workspaceId.toString().substring(0, 8));
+        jdbc.update("INSERT INTO board_columns (id, workspace_id, name, kind, position, created_at) VALUES (?, ?, 'To Do', 'TODO', 0, now())",
+                columnId, workspaceId);
+        jdbc.update("INSERT INTO user_stories (id, workspace_id, story_number, story_key, title, priority, column_id, sort_rank, repository_id, created_at, updated_at) "
+                + "VALUES (?, ?, 1, 'H-1', 'Login', 'MEDIUM', ?, 'a', ?, now(), now())", storyId, workspaceId, columnId, repository.getId());
+        jdbc.update("INSERT INTO story_pull_requests (id, story_id, repository_id, number, title, state, url, updated_at) "
+                + "VALUES (?, ?, ?, 7, 'Login', 'OPEN', 'url', now())", UUID.randomUUID(), storyId, repository.getId());
+        UUID admin = user();
+
+        ConnectedRepository loaded = repositories.findById(repository.getId()).orElseThrow();
+        loaded.handOver(admin);
+        repositories.save(loaded);
+        reload();
+
+        ConnectedRepository taken = repositories.findById(repository.getId()).orElseThrow();
+        assertThat(taken.getConnectedBy()).isEqualTo(admin);
+        assertThat(taken.getLastSyncError()).isNull();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM connected_repositories WHERE workspace_id = ?", Integer.class, workspaceId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM story_pull_requests WHERE repository_id = ?", Integer.class, repository.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT repository_id FROM user_stories WHERE id = ?", UUID.class, storyId)).isEqualTo(repository.getId());
+    }
+
+    @Test
     void theRepositoriesOfAWorkspaceComeInTheOrderTheyWereConnected() {
         UUID otherWorkspace = workspace(userId);
         ConnectedRepository second = repositories.save(repository(workspaceId, "arthur", "b", T0.plusSeconds(10)));

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { dateLocale, type Translate } from "@/i18n/core";
 import { errorMessage, useI18n } from "@/i18n/client";
-import type { Member } from "@/lib/board-types";
+import type { Member, Repository } from "@/lib/board-types";
 import { sendJson, type ApiResult } from "@/lib/client";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import { formatDate } from "@/lib/workspace-types";
@@ -46,6 +46,7 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
   const router = useRouter();
   const base = `/api/workspaces/${workspaceId}/members`;
   const [members, setMembers] = useState<Member[]>([]);
+  const [repositories, setRepositories] = useState<Repository[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [removing, setRemoving] = useState<Member>();
   const [leaving, setLeaving] = useState(false);
@@ -69,6 +70,22 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void sendJson<Repository[]>(`/api/workspaces/${workspaceId}/repositories`, "GET").then((result) => {
+      if (result.ok && result.data) setRepositories(result.data);
+    });
+  }, [workspaceId]);
+
+  /** Repositories that sync with this person's token, and stop syncing once they are out of the workspace. */
+  function connectedBy(memberId: string) {
+    return repositories.filter((repository) => repository.connectedBy === memberId).length;
+  }
+
+  function withRepositories(lead: string, key: "members.removeRepositories" | "members.leaveRepositories", memberId: string, name = "") {
+    const count = connectedBy(memberId);
+    return count === 0 ? lead : `${lead} ${t(key, { count, name })}`;
+  }
 
   async function remove() {
     if (!removing) return;
@@ -220,7 +237,7 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
       <ConfirmDialog
         open={removing !== undefined}
         title={t("members.removeTitle", { name: removing?.name ?? "" })}
-        description={t("members.removeLead", { name: removing?.name ?? "" })}
+        description={withRepositories(t("members.removeLead", { name: removing?.name ?? "" }), "members.removeRepositories", removing?.id ?? "", removing?.name)}
         confirmLabel={t("members.removeShort")}
         busy={busy}
         onConfirm={() => void remove()}
@@ -229,7 +246,7 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
       <ConfirmDialog
         open={leaving}
         title={t("members.leaveTitle", { name: workspaceName })}
-        description={t("members.leaveLead")}
+        description={withRepositories(t("members.leaveLead"), "members.leaveRepositories", userId)}
         confirmLabel={t("members.leave")}
         busy={busy}
         onConfirm={() => void leave()}

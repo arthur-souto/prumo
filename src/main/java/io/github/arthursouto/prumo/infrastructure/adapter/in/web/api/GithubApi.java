@@ -84,6 +84,27 @@ public interface GithubApi {
     );
 
     @Operation(
+            summary = "Sync a connected repository with your own token",
+            description = "Owners and admins. Keeps the repository, its pull requests and linked stories; only whose "
+                    + "token is used changes. Meant for a repository whose connector left the workspace "
+                    + "(lastSyncError CONNECTOR_LEFT) or lost access. The caller's token must reach the repository.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The repository now syncs with the caller's token"),
+            @ApiResponse(responseCode = "403", description = "The caller is a MEMBER"),
+            @ApiResponse(responseCode = "404", description = "Not a member of the workspace, no such repository in it, "
+                    + "or the caller's token cannot see it (reason NOT_FOUND)"),
+            @ApiResponse(responseCode = "422", description = "The caller has no token, or GitHub rejected it")
+    })
+    @PutMapping("/workspaces/{workspaceId}/repositories/{repositoryId}/connector")
+    RepositoryResponse takeOver(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId,
+            @PathVariable UUID repositoryId
+    );
+
+    @Operation(
             summary = "Poll pull requests now",
             description = "The server also polls on a schedule, because GitHub cannot call a local server. "
                     + "Per-repository failures are reported in lastSyncError and do not fail the call.",

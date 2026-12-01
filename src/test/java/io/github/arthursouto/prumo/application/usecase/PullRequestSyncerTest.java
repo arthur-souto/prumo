@@ -360,6 +360,17 @@ class PullRequestSyncerTest {
     }
 
     @Test
+    void aRepositoryWhoseConnectorWasDeletedIsNotSynced() {
+        ConnectedRepository orphan = ConnectedRepository.connect(workspace.getId(), "arthur", "old", "main", "url", null);
+
+        syncer.sync(orphan);
+
+        assertThat(orphan.getLastSyncError()).isEqualTo(PullRequestSyncer.CONNECTOR_LEFT);
+        verify(connectionRepository, never()).findByUserId(any());
+        verify(github, never()).listPullRequests(any(), any(), any(), any());
+    }
+
+    @Test
     void syncAllKeepsGoingWhenOneRepositoryBlowsUp() {
         ConnectedRepository broken = ConnectedRepository.connect(workspace.getId(), "a", "broken", "main", "u", userId);
         when(repositoryPort.findAll()).thenReturn(List.of(broken, repository));

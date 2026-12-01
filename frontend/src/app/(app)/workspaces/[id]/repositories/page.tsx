@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RepositoriesPage({ params, searchParams }: RepositoriesPageProps) {
   const { id } = await params;
   const { refreshed } = await searchParams;
-  await requireUser(`/workspaces/${id}/repositories`, refreshed);
+  const user = await requireUser(`/workspaces/${id}/repositories`, refreshed);
   const [workspace, repositories, connection ] = await Promise.all([
     getWorkspace(id),
     listConnectedRepositories(id),
@@ -36,6 +36,7 @@ export default async function RepositoriesPage({ params, searchParams }: Reposit
       <div className={styles.grid}>
         <GithubSettings
           workspaceId={workspace.id}
+          userId={user.id}
           canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
           connection={connection}
           repositories={repositories}
