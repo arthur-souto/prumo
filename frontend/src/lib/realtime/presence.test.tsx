@@ -4,7 +4,7 @@ import { renderWithProviders } from "@/test/render";
 import { router } from "@/test/navigation";
 import { ana, bruno, stubChannel } from "@/test/realtime";
 import { RealtimeProvider } from "./RealtimeProvider";
-import { HEARTBEAT_INTERVAL_MS, PresenceProvider, STALE_AFTER_MS, usePresence } from "./presence";
+import { HEARTBEAT_INTERVAL_MS, HIDDEN_AWAY_AFTER_MS, PresenceProvider, STALE_AFTER_MS, usePresence } from "./presence";
 
 function Probe() {
   const { others, viewersOf } = usePresence();
@@ -114,6 +114,54 @@ describe("PresenceProvider", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(channel.heartbeats.length).toBe(beforeOpen + 2);
+  });
+
+  it("a tab hidden for two minutes stops its heartbeat, and is back at once when visible", async () => {
+    const channel = stubChannel();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    mount();
+    await vi.waitFor(() => expect(channel.heartbeats.length).toBeGreaterThanOrEqual(1));
+
+    visibility.mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    // still present while hidden for less than the grace
+    let sent = channel.heartbeats.length;
+    await act(() => vi.advanceTimersByTimeAsync(HIDDEN_AWAY_AFTER_MS - HEARTBEAT_INTERVAL_MS / 2));
+    expect(channel.heartbeats.length).toBeGreaterThan(sent);
+
+    await act(() => vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS));
+    sent = channel.heartbeats.length;
+    await act(() => vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS * 6));
+    expect(channel.heartbeats.length).toBe(sent);
+
+    visibility.mockReturnValue("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(channel.heartbeats.length).toBeGreaterThan(sent);
+    sent = channel.heartbeats.length;
+    await act(() => vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS));
+    expect(channel.heartbeats.length).toBeGreaterThan(sent);
+  });
+
+  it("a tab that is visible again before the grace never stops", async () => {
+    const channel = stubChannel();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    mount();
+    await vi.waitFor(() => expect(channel.heartbeats.length).toBeGreaterThanOrEqual(1));
+
+    await act(() => vi.advanceTimersByTimeAsync(HIDDEN_AWAY_AFTER_MS / 2));
+    visibility.mockReturnValue("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(HIDDEN_AWAY_AFTER_MS));
+    const sent = channel.heartbeats.length;
+    await act(() => vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS));
+
+    expect(channel.heartbeats.length).toBe(sent + 1);
   });
 
   it("when the channel is refused for good, shows nobody and stops the heartbeat", async () => {
