@@ -1,6 +1,6 @@
 # Cowork: tempo real no workspace
 
-Cowork é o que o Prumo mostra ao vivo enquanto a equipe trabalha. A primeira peça é o **canal de tempo real** de cada workspace: uma conexão aberta do servidor para cada aba, por onde chegam as mensagens do workspace. Presença (quem está online e quem está vendo cada história), quadro ao vivo e edição simultânea usam esse mesmo canal.
+Cowork é o que o Prumo mostra ao vivo enquanto a equipe trabalha. A primeira peça é o **canal de tempo real** de cada workspace: uma conexão aberta do servidor para cada aba, por onde chegam as mensagens do workspace. Presença (quem está online e quem está vendo cada história) e o quadro ao vivo (as mudanças dos colegas aparecendo sem recarregar) usam esse mesmo canal.
 
 ## O canal
 
@@ -37,6 +37,73 @@ Quem está no workspace vê quem mais está online nele e qual história cada pe
   - Cada workspace mostra até 500 pessoas.
 - **Logs** só em nível `debug`.
 
+## Quadro ao vivo
+
+O que um membro muda no quadro chega aos outros membros com o workspace aberto, sem recarregar: o servidor publica um **evento** no canal a cada mudança.
+
+**O que é ao vivo:**
+
+- histórias: criar, editar (título, descrição, prioridade, pontos, etiquetas, critérios e o checklist deles), mover, excluir, atribuir, planejar numa sprint, ligar a um repositório;
+- subtarefas: criar, editar, mudar o status (pela tela ou pela automação do GitHub), excluir, criar a branch;
+- comentários: novo, editado, excluído;
+- pull requests sincronizados do GitHub (na história e na subtarefa) e as mudanças que a automação faz por causa deles;
+- histórias que ficam sem responsável quando alguém sai do workspace;
+- o que muda o quadro inteiro (criar, renomear, reordenar ou excluir colunas, configurações do quadro, iniciar ou encerrar sprint) vira um aviso único para recarregar o quadro.
+
+**O que não é ao vivo:** evidências, sprints fora iniciar e encerrar (criar, editar, excluir), membros e convites, perfil. Quem estiver olhando vê essas mudanças ao recarregar, como antes.
+
+### Eventos
+
+Cada evento é uma mensagem do canal com um cabeçalho comum ao lado de `type` e `payload`:
+
+```json
+{
+  "type": "story.moved",
+  "epoch": "6f1c…",
+  "version": 42,
+  "at": "2026-12-01T12:00:00Z",
+  "origin": "0b8f8a52-55f2-4b2c-9a4b-6a0f3c7d1e21",
+  "actor": { "userId": "…", "source": "USER" },
+  "payload": { "storyId": "…", "key": "PRU-7", "fromColumnId": "…", "columnId": "…", "afterStoryId": "…", "columnSource": "USER" }
+}
+```
+
+| `type` | `payload` | O que o cliente faz |
+|---|---|---|
+| `story.created`, `story.updated` | `{ storyId, key, changed: [...] }` (`changed` vazio na criação; campos: `title`, `description`, `priority`, `points`, `labels`, `criteria`, `assignee`, `sprint`, `repository`, `pullRequests`) | busca `GET .../stories/{key}` e atualiza o card |
+| `story.moved` | `{ storyId, key, fromColumnId, columnId, afterStoryId, columnSource }`; `afterStoryId` é a história logo acima depois da mudança (`null` = topo) | move o card, sem buscar nada |
+| `story.deleted` | `{ storyId, key }` | tira o card |
+| `subtask.created`, `subtask.updated`, `subtask.deleted` | `{ subtaskId, key, storyId, storyKey, changed, progress: { total, done } }`; `progress` é o da história depois da mudança | atualiza o progresso no card e a lista aberta |
+| `comment.created`, `comment.updated` | `{ commentId, storyKey, subtaskKey, comment }`, com `comment` no formato da lista de comentários, sem `mine` | mostra o comentário |
+| `comment.deleted` | `{ commentId, storyKey, subtaskKey }` | tira o comentário |
+| `board.changed` | `{ reason }`: `columns`, `settings`, `sprint`, `bulk` ou `too-large` | recarrega o quadro |
+
+- **`actor`** é quem fez: um membro (`source: "USER"`) ou a sincronização do GitHub (`source: "GITHUB"`, `userId` nulo).
+- **Só o que qualquer membro já lê.** Ids, chaves, nomes e fotos de autores, texto de comentários. Nunca e-mail, papel ou token. Todo evento vai para todos os membros conectados (`VIEW`), e só para os do próprio workspace.
+- **Mudanças em massa.** Uma operação que mexe em mais de 20 histórias (por exemplo, uma sincronização do GitHub com muitos pull requests) manda um único `board.changed` com `reason: "bulk"` em vez de um evento por card. Uma operação nunca gera mais de 20 eventos de card.
+- **Tamanho.** Um evento maior que `PRUMO_REALTIME_EVENTS_MAX_EVENT_CHARS` vai resumido (um comentário longo vai sem o texto, e o cliente busca a lista) ou, sem forma resumida, como `board.changed` com `reason: "too-large"`.
+
+### Versões e época
+
+- Cada workspace tem uma **versão** que só cresce: cada evento recebe a seguinte. `GET /api/v1/workspaces/{id}/board` devolve `sync: { epoch, version }`, lida **antes** das histórias: o que veio depois dessa versão pode ou não estar nas histórias, e aplicar um evento duas vezes não estraga nada.
+- A **época** (`epoch`) nomeia o log de eventos. O log fica em memória e nasce com o backend, com uma época aleatória: depois de um reinício a época muda, e versões de épocas diferentes não se comparam. Para o cliente, época diferente quer dizer recarregar o quadro.
+
+### Ordem
+
+Cada workspace tem um **sequenciador**: um lock em volta de "dar a próxima versão, guardar o evento e enfileirar nas conexões do workspace". Duas requisições publicando ao mesmo tempo não se intercalam, e toda conexão recebe os eventos na ordem das versões. Os eventos de uma mesma operação saem juntos, com versões seguidas.
+
+Escrever na conexão não acontece com o lock nem na thread da requisição: cada conexão tem sua fila, escrita por uma thread virtual, uma por vez. Um cliente lento só atrasa a si mesmo. Se a fila dele passar de `PRUMO_REALTIME_EVENTS_MAX_QUEUED_PER_STREAM` mensagens, a conexão é fechada e a aba reconecta.
+
+Os casos de uso publicam pelo `WorkspaceEvents` como **última instrução**, depois da última escrita (em `DeleteStoryService`, depois de apagar). Os serviços não são transacionais (só os adaptadores de persistência são): publicar antes poderia anunciar uma mudança que não foi salva. Um caminho que lança exceção não publica nada.
+
+### Eco: a aba que fez a mudança
+
+A aba que fez a mudança já a mostra. Para não aplicá-la de novo, cada mudança vai com o id da aba (o mesmo `sessionId` do canal) no cabeçalho `X-Prumo-Session`, e os eventos que ela causa voltam com esse id em `origin`. A aba ignora os eventos com o seu `origin`; as outras abas da mesma pessoa os aplicam.
+
+- O `sendJson` e o `uploadFile` do front mandam o cabeçalho enquanto há um canal aberto; o proxy do Next repassa ao backend só esse cabeçalho, e só se for um UUID.
+- No backend, um filtro (`RequestOrigin.Filter`) guarda o valor na requisição se for um UUID; qualquer outra coisa é ignorada.
+- É só uma dica para o navegador: nunca identifica ninguém nem autoriza nada. Mudanças da sincronização do GitHub (agendada ou pedida por alguém) vão com `origin` nulo, para todas as abas.
+
 ## Arquitetura
 
 ```mermaid
@@ -63,6 +130,8 @@ A presença em si fica no domínio (`WorkspacePresence`, sem framework), guardad
 
 **Por que SSE e não WebSocket.** As mensagens vão quase todas do servidor para o navegador. SSE é HTTP comum: passa pelo route handler do Next com o cookie httpOnly (o token nunca vai para o navegador nem para uma URL) e funciona com proxies que já atendem o app. Um route handler do Next não mantém um WebSocket. O que vai do navegador para o servidor (como o heartbeat de presença) é um `POST` comum.
 
+**Quadro ao vivo.** Os casos de uso juntam o que mudaram num `WorkspaceEvents.Batch` (classe comum em `application/usecase`, sem anotações do Spring, montada no `UseCaseConfig`) e o publicam pela porta `WorkspaceEventPort`. O adaptador `InMemoryWorkspaceEventLog` fica ao lado do `SseEmitterRegistry`, em `adapter/in/web/realtime`: publicar é enfileirar nas conexões dele sob o lock do workspace, e o `origin` vem da requisição. O teste `LiveBoardPublishersTest` falha se uma classe da aplicação escrever por `StoryRepositoryPort`, `SubtaskRepositoryPort` ou `CommentRepositoryPort` sem publicar (ou sem estar na lista de exceções, com o motivo).
+
 **Por que o registro de conexões fica em `adapter/in/web/realtime`.** O `SseEmitterRegistry` guarda os `SseEmitter`, que são as respostas das requisições que o adaptador web recebeu. Ele implementa as portas de saída `RealtimeChannelPort` e `RealtimePublisherPort`, e o controller pega com ele o emitter da conexão que o caso de uso abriu. Se ficasse em `adapter/out`, o controller dependeria de um adaptador de saída, o que a FF-ADP-01 proíbe; e o controller também não pode falar com a implementação de um caso de uso (FF-ADP-03). A autorização continua no caso de uso (`WorkspaceAccess`), e o controller não conhece permissões (FF-ADP-04).
 
 **Por que um route handler próprio.** O proxy genérico `/api/workspaces/{id}/[...path]` lê a resposta inteira como JSON antes de repassar. O canal tem um route handler só dele, que roda em Node, nunca é cacheado (`dynamic = "force-dynamic"`) e repassa o corpo do backend enquanto ele chega. Fechar a aba cancela a requisição, e o cancelamento fecha a conexão com o backend.
@@ -77,6 +146,8 @@ Cada evento SSE traz um JSON `{ "type": "...", "payload": {...} }` no campo `dat
 | `presence.joined` | Alguém ficou online no workspace | `{ "userId", "name", "avatarUrl", "viewing": [...] }` |
 | `presence.left` | A última aba de alguém sumiu, ou a pessoa saiu do workspace | `{ "userId" }` |
 | `presence.viewing` | As histórias abertas por alguém mudaram | `{ "userId", "viewing": [...] }` |
+
+Os eventos do quadro ao vivo (`story.*`, `subtask.*`, `comment.*`, `board.changed`) estão em [Quadro ao vivo](#quadro-ao-vivo).
 
 As mensagens sobre uma pessoa vão para todos do workspace menos ela.
 
@@ -123,6 +194,20 @@ O `RealtimeProvider` (em `src/lib/realtime`) abre a conexão de cada aba enquant
 | `PRUMO_REALTIME_MAX_STREAMS_PER_WORKSPACE` | `500` | Conexões abertas por workspace; acima disso, a mais antiga é fechada |
 | `PRUMO_REALTIME_KEEP_ALIVE_INTERVAL` | `15s` | De quanto em quanto tempo uma conexão parada recebe um comentário, para proxies não a cortarem |
 
+**Quadro ao vivo** (`app.realtime.events`):
+
+| Variável | Padrão | O quê |
+|---|---|---|
+| `PRUMO_REALTIME_EVENTS_BUFFER_SIZE` | `1000` | Eventos guardados por workspace, para reenviar a quem reconecta |
+| `PRUMO_REALTIME_EVENTS_MAX_BUFFER_CHARS` | `1000000` | Caracteres guardados por workspace; vale o limite que chegar primeiro |
+| `PRUMO_REALTIME_EVENTS_RETENTION` | `10m` | Por quanto tempo um evento fica guardado |
+| `PRUMO_REALTIME_EVENTS_MAX_REPLAY` | `200` | Mais que isso perdido, a aba que reconecta recarrega o quadro em vez de receber os eventos |
+| `PRUMO_REALTIME_EVENTS_MAX_EVENT_CHARS` | `32768` | Tamanho máximo de um evento; acima disso vai resumido ou como `board.changed` |
+| `PRUMO_REALTIME_EVENTS_MAX_QUEUED_PER_STREAM` | `500` | Mensagens esperando numa conexão lenta; acima disso ela é fechada e a aba reconecta |
+| `PRUMO_REALTIME_EVENTS_PRUNE_INTERVAL` | `1m` | De quanto em quanto tempo os eventos vencidos são descartados |
+
+Com os padrões, um workspace guarda no máximo uns 1 milhão de caracteres de eventos, por mais que alguém publique.
+
 As propriedades ficam em `app.realtime` (`application.yaml`).
 
 ## Operação
@@ -130,7 +215,7 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 - **Proxy reverso.** Na frente do Next ou do backend, o proxy precisa repassar `text/event-stream` sem bufferizar nem comprimir, e com timeout de leitura maior que o keep-alive (15 s). O route handler já manda `X-Accel-Buffering: no` (nginx) e `Cache-Control: no-cache, no-transform`. No nginx, por exemplo: `proxy_buffering off; proxy_read_timeout 1h;`.
 - **Limite de conexões do navegador.** Em HTTP/1.1, o navegador abre no máximo cerca de 6 conexões por origem, e cada aba num workspace usa uma o tempo todo. Com muitas abas abertas no mesmo navegador, as outras requisições podem esperar. Em HTTP/2 (o comum atrás de um proxy com HTTPS) o limite é bem maior.
 - **Uma conexão por aba.** Cada aba abre a sua; compartilhar uma conexão entre as abas do mesmo navegador (uma aba líder repassando às outras) ficou para uma história própria. Em HTTP/2 isso pesa pouco.
-- **Uma instância só.** As conexões e a presença ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
+- **Uma instância só.** As conexões, a presença e o log de eventos do quadro ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
 - **Canal fora do ar.** Se o canal cair, as abas tentam reconectar em segundo plano, com espera crescente. Quem usa não vê erro: só deixa de ver os dados ao vivo até a conexão voltar.
 
 ## Testes
@@ -141,6 +226,10 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 | `PresencesTest`, `OpenRealtimeChannelServiceTest` | Os casos de uso: quem chega, o que vê e quem sai é avisado a todos menos à própria pessoa; snapshot sem a própria pessoa; 404 para quem não é membro; heartbeat acima do limite ignorado antes de qualquer leitura |
 | `InMemoryPresenceRegistryTest`, `SseEmitterRegistryTest` | Concorrência (muitas abas ao mesmo tempo entram uma vez só, o limite de heartbeats nunca é ultrapassado), contadores que não se acumulam, limites de conexões e fechamento por pessoa |
 | `RealtimeControllerTest`, `PresenceControllerTest` | Rotas: validação do `sessionId` e da chave da história, chave em maiúsculas, a pessoa é sempre quem chama, 401 sem token com validade |
-| `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, e a conexão fecha quando o token vence |
+| `RealtimeIT` | HTTP de verdade (porta aleatória, cliente lendo o stream), com a cadeia de segurança e o dispatch assíncrono: snapshot ao conectar, `presence.joined` chega ao outro, ninguém vê a si mesmo, quem não é membro recebe 404, a conexão do removido fecha e os outros recebem `presence.left`, a presença some sem heartbeat e após a carência de uma aba fechada, a conexão fecha quando o token vence, e uma história criada chega ao outro membro com a versão seguinte à do quadro e o `origin` da aba que a criou |
+| `proxy.test`, `client.test` | O id da aba vai em toda mudança enquanto há canal, e o proxy repassa só esse cabeçalho, só se for UUID e nunca em leituras |
+| `LiveBoardEventsTest`, `WorkspaceEventsTest` | Cada tipo de mudança publica o evento certo, como última instrução e nada num caminho que falha; `afterStoryId` do move; progresso da subtarefa; comentário com e sem o texto; a regra de mais de 20 histórias; quem sai só é anunciado depois de ter as conexões fechadas |
+| `LiveBoardPublishersTest` | Toda classe que escreve histórias, subtarefas ou comentários publica no quadro ao vivo (ou está na lista de exceções) |
+| `InMemoryWorkspaceEventLogTest` | Versões crescentes por workspace com o cabeçalho comum, publicações concorrentes sem intercalar e na ordem, `origin` só com UUID válido e nunca em mudanças do GitHub, limites de tamanho, de buffer e de retenção |
 | `RealtimeProvider.test`, `sse.test`, `backoff.test`, `route.test` | Reconexão com espera crescente, parada em 403/404, nova tentativa única em 401, leitura do SSE, e o route handler repassando o stream com os cabeçalhos certos |
 | `presence.test` (lib e componentes) | Estado a partir das mensagens, tempo do heartbeat (na hora, a cada 10 s, ao trocar de história, ao reabrir o canal e ao voltar a aba; aba escondida por 2 min para de avisar), avatares na barra do topo de qualquer tela do workspace, "+N" acessível, indicadores no card e na história, pt e en, movimento reduzido, e o app funcionando sem o canal |
