@@ -5,6 +5,7 @@ import io.github.arthursouto.prumo.application.exceptions.EvidenceRejection;
 import io.github.arthursouto.prumo.application.exceptions.GithubIntegrationException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidAuthorizationCodeException;
 import io.github.arthursouto.prumo.application.exceptions.InvalidRefreshTokenException;
+import io.github.arthursouto.prumo.application.exceptions.InviteUnavailableException;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.exceptions.ConflictException;
 import io.github.arthursouto.prumo.domain.exceptions.DomainException;
@@ -75,6 +76,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatus status = switch (exception.getReason()) {
             case TOO_LARGE -> HttpStatus.CONTENT_TOO_LARGE;
             case UNSUPPORTED_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setProperty("code", exception.getReason().name());
+
+        return problem;
+    }
+
+    @ExceptionHandler(InviteUnavailableException.class)
+    public ProblemDetail handleInviteUnavailable(InviteUnavailableException exception) {
+        HttpStatus status = switch (exception.getReason()) {
+            case EXPIRED, REVOKED, ALREADY_USED -> HttpStatus.CONFLICT;
+            case EMAIL_MISMATCH -> HttpStatus.FORBIDDEN;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
         problem.setProperty("code", exception.getReason().name());

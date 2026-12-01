@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.config;
 
+import io.github.arthursouto.prumo.application.port.in.AcceptInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.AssignStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.AuthenticateUserUseCase;
@@ -7,6 +8,7 @@ import io.github.arthursouto.prumo.application.port.in.ChangeSubtaskStatusUseCas
 import io.github.arthursouto.prumo.application.port.in.CloseSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.ConnectRepositoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateColumnUseCase;
+import io.github.arthursouto.prumo.application.port.in.CreateInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateLinkTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateStoryRepositoryUseCase;
@@ -30,6 +32,7 @@ import io.github.arthursouto.prumo.application.port.in.GetCurrentUserUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceContentUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetGithubConnectionUseCase;
+import io.github.arthursouto.prumo.application.port.in.GetInviteByTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetSprintMetricsUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetSprintUseCase;
 import io.github.arthursouto.prumo.application.port.in.GetStoryUseCase;
@@ -46,6 +49,7 @@ import io.github.arthursouto.prumo.application.port.in.ListCommentsUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkEvidenceUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListConnectedRepositoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListEvidencesUseCase;
+import io.github.arthursouto.prumo.application.port.in.ListInvitesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSprintsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListStoriesUseCase;
 import io.github.arthursouto.prumo.application.port.in.ListSubtasksUseCase;
@@ -57,9 +61,11 @@ import io.github.arthursouto.prumo.application.port.in.PlanStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.RecordSprintSnapshotsUseCase;
 import io.github.arthursouto.prumo.application.port.in.RefreshTokensUseCase;
 import io.github.arthursouto.prumo.application.port.in.RegisterUserUseCase;
+import io.github.arthursouto.prumo.application.port.in.ReissueInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.RemoveGithubTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.RenameColumnUseCase;
 import io.github.arthursouto.prumo.application.port.in.ReorderColumnsUseCase;
+import io.github.arthursouto.prumo.application.port.in.RevokeInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.RevokeRefreshTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.SaveGithubTokenUseCase;
 import io.github.arthursouto.prumo.application.port.in.SetChecklistItemDoneUseCase;
@@ -87,6 +93,7 @@ import io.github.arthursouto.prumo.application.port.out.ImageOptimizerPort;
 import io.github.arthursouto.prumo.application.port.out.ConnectedRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubConnectionRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.GithubPort;
+import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.MediaTypeDetectorPort;
 import io.github.arthursouto.prumo.application.port.out.PasswordHasherPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenCodecPort;
@@ -98,7 +105,9 @@ import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.TokenCipherPort;
 import io.github.arthursouto.prumo.application.port.out.UserIdentityRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
+import io.github.arthursouto.prumo.application.port.out.WorkspaceInviteRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
+import io.github.arthursouto.prumo.application.usecase.AcceptInviteService;
 import io.github.arthursouto.prumo.application.usecase.ActivityLog;
 import io.github.arthursouto.prumo.application.usecase.AddCommentService;
 import io.github.arthursouto.prumo.application.usecase.AssignStoryService;
@@ -110,6 +119,7 @@ import io.github.arthursouto.prumo.application.usecase.CommentAccess;
 import io.github.arthursouto.prumo.application.usecase.CommentAuthors;
 import io.github.arthursouto.prumo.application.usecase.ConnectRepositoryService;
 import io.github.arthursouto.prumo.application.usecase.CreateColumnService;
+import io.github.arthursouto.prumo.application.usecase.CreateInviteService;
 import io.github.arthursouto.prumo.application.usecase.CreateLinkTokenService;
 import io.github.arthursouto.prumo.application.usecase.CreateSprintService;
 import io.github.arthursouto.prumo.application.usecase.CreateStoryRepositoryService;
@@ -136,6 +146,7 @@ import io.github.arthursouto.prumo.application.usecase.GetCurrentUserService;
 import io.github.arthursouto.prumo.application.usecase.GetEvidenceContentService;
 import io.github.arthursouto.prumo.application.usecase.GetEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.GetGithubConnectionService;
+import io.github.arthursouto.prumo.application.usecase.GetInviteByTokenService;
 import io.github.arthursouto.prumo.application.usecase.GetSprintMetricsService;
 import io.github.arthursouto.prumo.application.usecase.GetSprintService;
 import io.github.arthursouto.prumo.application.usecase.GetStoryService;
@@ -144,6 +155,9 @@ import io.github.arthursouto.prumo.application.usecase.GetUserIdentitiesService;
 import io.github.arthursouto.prumo.application.usecase.GetVelocityService;
 import io.github.arthursouto.prumo.application.usecase.GetWorkspaceService;
 import io.github.arthursouto.prumo.application.usecase.GithubTokens;
+import io.github.arthursouto.prumo.application.usecase.InviteAccess;
+import io.github.arthursouto.prumo.application.usecase.InviteTokens;
+import io.github.arthursouto.prumo.application.usecase.InviteViews;
 import io.github.arthursouto.prumo.application.usecase.IssueTokensService;
 import io.github.arthursouto.prumo.application.usecase.LinkOAuthIdentityService;
 import io.github.arthursouto.prumo.application.usecase.LinkStoryRepositoryService;
@@ -153,6 +167,7 @@ import io.github.arthursouto.prumo.application.usecase.ListCommentsService;
 import io.github.arthursouto.prumo.application.usecase.LinkEvidenceService;
 import io.github.arthursouto.prumo.application.usecase.ListConnectedRepositoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListEvidencesService;
+import io.github.arthursouto.prumo.application.usecase.ListInvitesService;
 import io.github.arthursouto.prumo.application.usecase.ListSprintsService;
 import io.github.arthursouto.prumo.application.usecase.ListStoriesService;
 import io.github.arthursouto.prumo.application.usecase.ListSubtasksService;
@@ -165,10 +180,12 @@ import io.github.arthursouto.prumo.application.usecase.PullRequestSyncer;
 import io.github.arthursouto.prumo.application.usecase.RecordSprintSnapshotsService;
 import io.github.arthursouto.prumo.application.usecase.RefreshTokensService;
 import io.github.arthursouto.prumo.application.usecase.RegisterUserService;
+import io.github.arthursouto.prumo.application.usecase.ReissueInviteService;
 import io.github.arthursouto.prumo.application.usecase.RemoveGithubTokenService;
 import io.github.arthursouto.prumo.application.usecase.RenameColumnService;
 import io.github.arthursouto.prumo.application.usecase.ReorderColumnsService;
 import io.github.arthursouto.prumo.application.usecase.RepositoryConnector;
+import io.github.arthursouto.prumo.application.usecase.RevokeInviteService;
 import io.github.arthursouto.prumo.application.usecase.RevokeRefreshTokenService;
 import io.github.arthursouto.prumo.application.usecase.SaveGithubTokenService;
 import io.github.arthursouto.prumo.application.usecase.SetChecklistItemDoneService;
@@ -337,6 +354,72 @@ public class UseCaseConfig {
     @Bean
     WorkspaceAccess workspaceAccess(WorkspaceRepositoryPort workspaceRepository) {
         return new WorkspaceAccess(workspaceRepository);
+    }
+
+    @Bean
+    InviteViews inviteViews(UserRepositoryPort userRepository) {
+        return new InviteViews(userRepository);
+    }
+
+    @Bean
+    InviteAccess inviteAccess(WorkspaceAccess access, WorkspaceInviteRepositoryPort inviteRepository) {
+        return new InviteAccess(access, inviteRepository);
+    }
+
+    @Bean
+    InviteTokens inviteTokens(WorkspaceInviteRepositoryPort inviteRepository, InviteTokenCodecPort tokenCodec) {
+        return new InviteTokens(inviteRepository, tokenCodec);
+    }
+
+    @Bean
+    CreateInviteUseCase createInviteUseCase(WorkspaceAccess access,
+                                            WorkspaceInviteRepositoryPort inviteRepository,
+                                            UserRepositoryPort userRepository,
+                                            InviteTokenCodecPort tokenCodec,
+                                            InviteViews views,
+                                            Clock clock,
+                                            InviteProperties properties) {
+        return new CreateInviteService(access, inviteRepository, userRepository, tokenCodec, views, clock, properties.ttl());
+    }
+
+    @Bean
+    ListInvitesUseCase listInvitesUseCase(WorkspaceAccess access,
+                                          WorkspaceInviteRepositoryPort inviteRepository,
+                                          InviteViews views,
+                                          Clock clock) {
+        return new ListInvitesService(access, inviteRepository, views, clock);
+    }
+
+    @Bean
+    ReissueInviteUseCase reissueInviteUseCase(InviteAccess invites,
+                                              WorkspaceInviteRepositoryPort inviteRepository,
+                                              InviteTokenCodecPort tokenCodec,
+                                              InviteViews views,
+                                              Clock clock,
+                                              InviteProperties properties) {
+        return new ReissueInviteService(invites, inviteRepository, tokenCodec, views, clock, properties.ttl());
+    }
+
+    @Bean
+    RevokeInviteUseCase revokeInviteUseCase(InviteAccess invites, WorkspaceInviteRepositoryPort inviteRepository, Clock clock) {
+        return new RevokeInviteService(invites, inviteRepository, clock);
+    }
+
+    @Bean
+    GetInviteByTokenUseCase getInviteByTokenUseCase(InviteTokens tokens,
+                                                    WorkspaceRepositoryPort workspaceRepository,
+                                                    InviteViews views,
+                                                    Clock clock) {
+        return new GetInviteByTokenService(tokens, workspaceRepository, views, clock);
+    }
+
+    @Bean
+    AcceptInviteUseCase acceptInviteUseCase(InviteTokens tokens,
+                                            WorkspaceInviteRepositoryPort inviteRepository,
+                                            WorkspaceRepositoryPort workspaceRepository,
+                                            UserRepositoryPort userRepository,
+                                            Clock clock) {
+        return new AcceptInviteService(tokens, inviteRepository, workspaceRepository, userRepository, clock);
     }
 
     @Bean

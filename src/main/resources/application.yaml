@@ -79,6 +79,10 @@ app:
       cron: ${PRUMO_STORAGE_MAINTENANCE_CRON:0 30 3 * * *}
       time-zone: ${PRUMO_STORAGE_MAINTENANCE_TIME_ZONE:America/Sao_Paulo}
 
+  invites:
+    # How long an invite link works. "Generate new link" starts it again; see docs/convites.md.
+    ttl: ${PRUMO_INVITES_TTL:7d}
+
   sprints:
     # The calendar day of the burndown: a snapshot belongs to the day in this zone.
     time-zone: ${SPRINT_TIME_ZONE:America/Sao_Paulo}

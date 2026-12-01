@@ -1,6 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.security;
 
 import io.github.arthursouto.prumo.application.port.out.AuthorizationCodeCodecPort;
+import io.github.arthursouto.prumo.application.port.out.InviteTokenCodecPort;
 import io.github.arthursouto.prumo.application.port.out.RefreshTokenCodecPort;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +13,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 @Component
-public class SecureRefreshTokenCodec implements RefreshTokenCodecPort, AuthorizationCodeCodecPort {
+public class SecureRefreshTokenCodec implements RefreshTokenCodecPort, AuthorizationCodeCodecPort, InviteTokenCodecPort {
 
     private static final int TOKEN_BYTES = 32;
 
