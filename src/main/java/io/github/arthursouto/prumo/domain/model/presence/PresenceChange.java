@@ -6,6 +6,10 @@ public enum PresenceChange {
     JOINED,
     /** The person is still online, but the stories they have open changed. */
     VIEWING,
+    /** The person is still online, but the fields they are typing in changed. */
+    EDITING,
+    /** Both the stories they have open and the fields they are typing in changed. */
+    VIEWING_AND_EDITING,
     /** The person's last tab is gone. */
     LEFT,
     /** Nothing the others see changed. */

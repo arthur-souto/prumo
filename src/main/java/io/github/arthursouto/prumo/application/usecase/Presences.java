@@ -52,8 +52,13 @@ public class Presences {
 
     /** A heartbeat of an authorized member's tab. The name and photo are read only when the person comes online. */
     public void heartbeat(UUID workspaceId, UUID userId, UUID sessionId, String storyKey) {
+        heartbeat(workspaceId, userId, sessionId, storyKey, null);
+    }
+
+    /** Same, with the field of the open story the tab is typing in (already checked by the caller), or null. */
+    public void heartbeat(UUID workspaceId, UUID userId, UUID sessionId, String storyKey, String editing) {
         Instant now = clock.instant();
-        Outcome outcome = registry.update(workspaceId, presence -> outcome(presence.heartbeat(userId, sessionId, storyKey, now,
+        Outcome outcome = registry.update(workspaceId, presence -> outcome(presence.heartbeat(userId, sessionId, storyKey, editing, now,
                 settings.maxSessionsPerUser()), presence.of(userId).orElse(null)));
 
         if (outcome.change() == PresenceChange.UNKNOWN) {
@@ -63,7 +68,7 @@ public class Presences {
             if (member == null) {
                 return;
             }
-            outcome = registry.update(workspaceId, presence -> outcome(presence.join(member, sessionId, storyKey, now,
+            outcome = registry.update(workspaceId, presence -> outcome(presence.join(member, sessionId, storyKey, editing, now,
                     settings.maxSessionsPerUser(), settings.maxPeople()), presence.of(userId).orElse(null)));
         }
 
@@ -118,6 +123,11 @@ public class Presences {
         switch (outcome.change()) {
             case JOINED -> publisher.broadcastExcept(workspaceId, userId, PresencePayloads.joined(outcome.presence()));
             case VIEWING -> publisher.broadcastExcept(workspaceId, userId, PresencePayloads.viewing(outcome.presence()));
+            case EDITING -> publisher.broadcastExcept(workspaceId, userId, PresencePayloads.editing(outcome.presence()));
+            case VIEWING_AND_EDITING -> {
+                publisher.broadcastExcept(workspaceId, userId, PresencePayloads.viewing(outcome.presence()));
+                publisher.broadcastExcept(workspaceId, userId, PresencePayloads.editing(outcome.presence()));
+            }
             case LEFT -> publisher.broadcastExcept(workspaceId, userId, PresencePayloads.left(userId));
             case NONE, UNKNOWN -> {
             }

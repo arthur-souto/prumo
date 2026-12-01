@@ -24,7 +24,7 @@ public class PresenceController implements PresenceApi {
     public ResponseEntity<Void> heartbeat(Authentication authentication, UUID workspaceId, PresenceHeartbeatRequest request) {
         String storyKey = request.storyKey() == null ? null : request.storyKey().toUpperCase(Locale.ROOT);
         sendHeartbeat.execute(new SendPresenceHeartbeatCommand(UUID.fromString(authentication.getName()), workspaceId,
-                request.sessionId(), storyKey));
+                request.sessionId(), storyKey, request.editing()));
         return ResponseEntity.noContent().build();
     }
 }
