@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * files no evidence points to, including the originals left behind by a conversion that failed halfway.
  */
 @Component
-public class EvidenceMaintenance {
+public class    EvidenceMaintenance {
 
     private static final Logger log = LoggerFactory.getLogger(EvidenceMaintenance.class);
 

@@ -140,7 +140,8 @@ public class StoryController implements StoryApi {
                 request.storyPoints(),
                 request.labels(),
                 inputs(request.acceptanceCriteria()),
-                request.version()
+                request.version(),
+                baseOf(request.base())
         )));
     }
 
@@ -224,5 +225,10 @@ public class StoryController implements StoryApi {
 
     private static UUID userId(Authentication authentication) {
         return UUID.fromString(authentication.getName());
+    }
+
+    private static UpdateStoryCommand.Base baseOf(UpdateStoryRequest.Base base) {
+        return base == null ? null : new UpdateStoryCommand.Base(base.title(), base.description(), base.priority(),
+                base.storyPoints(), base.labels(), inputs(base.acceptanceCriteria()));
     }
 }

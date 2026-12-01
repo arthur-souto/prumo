@@ -22,6 +22,21 @@ public record UpdateStoryRequest(
         @Size(max = 50) List<@Valid ChecklistItemRequest> acceptanceCriteria,
         @Schema(description = "The story's version the form was last in sync with (the `version` of the story you read). "
                 + "If the story changed since, the answer is 409 and nothing is written")
-        @NotNull @Min(0) Long version
+        @NotNull @Min(0) Long version,
+        @Schema(description = "The values of the fields as the form last saw them (the story at `version`). With it, an edit "
+                + "from an outdated version is merged with what others changed meanwhile: fields only one side changed are "
+                + "kept, and 409 lists the fields both changed differently. Without it an outdated edit is just refused")
+        @Valid Base base
 ) {
+
+    @Schema(description = "A story's editable fields as they were when the form was loaded")
+    public record Base(
+            @NotNull @NotBlank @Size(max = 200) String title,
+            @Size(max = 20000) String description,
+            @NotNull StoryPriority priority,
+            @Min(0) @Max(1000) Integer storyPoints,
+            @NotNull @Size(max = 20) List<@NotBlank @Size(max = 40) String> labels,
+            @NotNull @Size(max = 50) List<@Valid ChecklistItemRequest> acceptanceCriteria
+    ) {
+    }
 }

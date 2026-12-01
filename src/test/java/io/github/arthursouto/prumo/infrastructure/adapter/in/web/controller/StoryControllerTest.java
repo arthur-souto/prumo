@@ -299,6 +299,48 @@ class StoryControllerTest {
     }
 
     @Test
+    void updatePassesTheBaseTheFormStartedFromAndValidatesIt() throws Exception {
+        UUID itemId = UUID.randomUUID();
+        when(updateStory.execute(any())).thenReturn(story);
+
+        mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Mine","version":2,"base":{"title":"Old","description":null,"priority":"LOW","storyPoints":null,
+                                 "labels":["api"],"acceptanceCriteria":[{"id":"%s","text":"a","done":false}]}}
+                                """.formatted(itemId)))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand> command =
+                ArgumentCaptor.forClass(io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand.class);
+        verify(updateStory).execute(command.capture());
+        assertThat(command.getValue().base()).isEqualTo(new io.github.arthursouto.prumo.application.port.in.command.UpdateStoryCommand.Base(
+                "Old", null, io.github.arthursouto.prumo.domain.model.story.StoryPriority.LOW, null, List.of("api"),
+                List.of(new ChecklistInput(itemId, "a", false))));
+
+        for (String badBase : List.of("{\"priority\":\"LOW\",\"labels\":[],\"acceptanceCriteria\":[]}",
+                "{\"title\":\"x\",\"labels\":[],\"acceptanceCriteria\":[]}",
+                "{\"title\":\"x\",\"priority\":\"LOW\",\"labels\":[\"\"],\"acceptanceCriteria\":[]}")) {
+            mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"title\":\"Mine\",\"version\":2,\"base\":" + badBase + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void aMergeConflictListsTheFieldsWithTheirThreeValues() throws Exception {
+        when(updateStory.execute(any())).thenThrow(new StoryVersionConflictException(story,
+                List.of(new io.github.arthursouto.prumo.domain.model.story.StoryMerge.Conflict("title", "Old", "Theirs", "Mine"))));
+
+        mockMvc.perform(put(base + "/PRU-12").principal(principal()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Mine\",\"version\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.conflicts[0].field").value("title"))
+                .andExpect(jsonPath("$.conflicts[0].base").value("Old"))
+                .andExpect(jsonPath("$.conflicts[0].current").value("Theirs"))
+                .andExpect(jsonPath("$.conflicts[0].mine").value("Mine"));
+    }
+
+    @Test
     void anEditFromAnOutdatedVersionAnswers409WithTheStoryAsItIsNow() throws Exception {
         when(updateStory.execute(any())).thenThrow(new StoryVersionConflictException(story, List.of()));
 

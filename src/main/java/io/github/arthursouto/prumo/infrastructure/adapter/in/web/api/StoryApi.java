@@ -80,9 +80,11 @@ public interface StoryApi {
 
     @Operation(
             summary = "Update a story",
-            description = "Replaces the editable fields, if the story is still at the `version` sent. If someone else changed it since, "
-                    + "nothing is written and the answer is 409 with code STORY_VERSION_CONFLICT, the story as it is now "
-                    + "(`current`, `currentVersion`) and the fields that conflict (`conflicts`).",
+            description = "Replaces the editable fields, if the story is still at the `version` sent. If someone else changed it since "
+                    + "and `base` (the field values the form started from) was sent, the edit is merged by field: fields only one side "
+                    + "changed are kept, and nothing is written when both changed the same field differently. In that case, or when "
+                    + "there is no `base`, the answer is 409 with code STORY_VERSION_CONFLICT, the story as it is now "
+                    + "(`current`, `currentVersion`) and the fields that conflict (`conflicts`: field, base, current, mine).",
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @ApiResponses({
