@@ -7,6 +7,7 @@ import { getT } from "@/i18n/server";
 import { dateLocale } from "@/i18n/core";
 import { formatDate } from "@/lib/workspace-types";
 import { BoardSettings } from "./BoardSettings";
+import { MemberInvites } from "./MemberInvites";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { WorkspaceSettings } from "./WorkspaceSettings";
 import styles from "./workspace.module.css";
@@ -68,6 +69,8 @@ export default async function WorkspacePage({ params, searchParams }: WorkspaceP
             hasStories={board.stories.length > 0}
             canEdit={workspace.role === "OWNER" || workspace.role === "ADMIN"}
           />
+
+          {workspace.role === "OWNER" || workspace.role === "ADMIN" ? <MemberInvites workspaceId={workspace.id} /> : null}
         </div>
     </WorkspaceShell>
   );
