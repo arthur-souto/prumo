@@ -1,5 +1,6 @@
 export const en = {
   meta: {
+    docs: "Documentation",
     description: "Project management for software teams",
     login: "Log in",
     register: "Sign up",
@@ -80,6 +81,7 @@ export const en = {
     permissionDenied: "Your role in this workspace does not allow this. The page now shows what you can do.",
   },
   nav: {
+    docs: "Documentation",
     board: "Board",
     backlog: "Backlog",
     sprints: "Sprints",
@@ -90,6 +92,19 @@ export const en = {
     workspaces: "Workspaces",
     settings: "Settings",
     logout: "Log out",
+  },
+  docs: {
+    title: "Documentation",
+    lead: "How to use Prumo, by topic.",
+    topics: "Topics",
+  },
+  tips: {
+    title: "Tips",
+    all: "Read the documentation",
+    search: { title: "Search without the mouse", text: "Press / to jump to the search at the top." },
+    markdown: { title: "Take a story to an AI", text: "Copy as Markdown brings description, criteria and subtasks." },
+    branch: { title: "Branch from the subtask", text: "With a repository linked to the story, the branch comes from the subtask itself." },
+    invite: { title: "Invite by link", text: "Owners and admins create single-use links in the Members tab." },
   },
   workspaces: {
     progress: { by: "total", one: "{done} of {total} story done", other: "{done} of {total} stories done" },
@@ -102,13 +117,14 @@ export const en = {
     emptyTitle: "Create your first workspace",
     emptyText: "Workspaces keep the projects and people of a team in one place.",
     noMatch: "No workspaces match “{query}”.",
-    columns: {
-      name: "Name",
-      slug: "Slug",
-      role: "Your role",
-      members: "Members",
-      created: "Created",
-    },
+    greeting: "Hello, {name}",
+    summary: { by: "total", one: "{done} of {total} story done · {open} open", other: "{done} of {total} stories done · {open} open" },
+    summaryEmpty: "No stories in your workspaces yet",
+    summaryUnavailable: "The story summary is unavailable right now",
+    progressUnavailable: "Progress unavailable",
+    createNew: "Create new workspace",
+    createdOn: "Created on {date}",
+    memberCount: { one: "{count} member", other: "{count} members" },
     roles: {
       OWNER: "Owner",
       ADMIN: "Admin",

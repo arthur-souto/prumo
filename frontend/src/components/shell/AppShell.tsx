@@ -32,12 +32,13 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
     const match = WORKSPACE_PATH.exec(pathname);
 
     if (!match) {
-      const settings = pathname.startsWith("/settings");
+      const section = pathname.startsWith("/settings") ? "settings" : pathname.startsWith("/docs") ? "docs" : "home";
+      const label = { settings: t("settings.title"), docs: t("docs.title"), home: t("nav.workspaces") }[section];
 
       return {
         workspace: null,
-        active: (settings ? "settings" : "home") as NavKey,
-        crumbs: [{ label: settings ? t("settings.title") : t("nav.workspaces") }] as Crumb[],
+        active: section as NavKey,
+        crumbs: [{ label }] as Crumb[],
         scroll: true,
       };
     }

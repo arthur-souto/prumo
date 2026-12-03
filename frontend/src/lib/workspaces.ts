@@ -23,6 +23,16 @@ export async function listWorkspaces(): Promise<Workspace[]> {
   return response?.ok ? ((await response.json()) as Workspace[]) : [];
 }
 
+export async function requireWorkspaces(): Promise<Workspace[]> {
+  const response = await authedGet("/api/v1/workspaces");
+
+  if (!response?.ok) {
+    throw new Error("Workspaces unavailable");
+  }
+
+  return (await response.json()) as Workspace[];
+}
+
 export async function getWorkspace(id: string): Promise<Workspace | null> {
   const response = await authedGet(`/api/v1/workspaces/${encodeURIComponent(id)}`);
 
@@ -51,6 +61,12 @@ export async function listMembers(workspaceId: string): Promise<Member[]> {
   const response = await authedGet(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
 
   return response?.ok ? ((await response.json()) as Member[]) : [];
+}
+
+export async function findMembers(workspaceId: string): Promise<Member[] | null> {
+  const response = await authedGet(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
+
+  return response?.ok ? ((await response.json()) as Member[]) : null;
 }
 
 export async function listSprints(workspaceId: string, states: SprintState[] = []): Promise<Sprint[]> {
