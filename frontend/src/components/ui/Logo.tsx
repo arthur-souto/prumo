@@ -1,3 +1,4 @@
+import Image from "next/image";
 import styles from "./Logo.module.css";
 
 type LogoProps = {
@@ -10,8 +11,8 @@ type LogoProps = {
 export function Logo({ size = "md", layout = "inline" }: LogoProps) {
   return (
     <span className={`${styles.logo} ${styles[size]} ${styles[layout]}`}>
-      <img className={`${styles.mark} ${styles.light}`} src="/brand/prumo-garca.svg" alt="" aria-hidden="true" />
-      <img className={`${styles.mark} ${styles.dark}`} src="/brand/prumo-garca-dark.svg" alt="" aria-hidden="true" />
+      <Image className={`${styles.mark} ${styles.light}`} src="/brand/prumo-garca.svg" alt="" aria-hidden="true" width={400} height={550} loading="eager" />
+      <Image className={`${styles.mark} ${styles.dark}`} src="/brand/prumo-garca-dark.svg" alt="" aria-hidden="true" width={400} height={550} loading="eager" />
       <span className={styles.name}>Prumo</span>
     </span>
   );

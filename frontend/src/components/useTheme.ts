@@ -1,16 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useStoredValue } from "@/lib/use-stored-value";
 import { THEME_STORAGE_KEY, isThemeChoice, resolveTheme, type ThemeChoice } from "@/lib/theme";
-
-function readChoice(): ThemeChoice {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeChoice(stored) ? stored : "system";
-  } catch {
-    return "system";
-  }
-}
 
 function apply(choice: ThemeChoice) {
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
@@ -18,11 +10,8 @@ function apply(choice: ThemeChoice) {
 }
 
 export function useTheme() {
-  const [choice, setChoice] = useState<ThemeChoice>("system");
-
-  useEffect(() => {
-    setChoice(readChoice());
-  }, []);
+  const [stored, store] = useStoredValue(THEME_STORAGE_KEY);
+  const choice: ThemeChoice = isThemeChoice(stored) ? stored : "system";
 
   useEffect(() => {
     if (choice !== "system") return;
@@ -34,16 +23,13 @@ export function useTheme() {
     return () => query.removeEventListener("change", listener);
   }, [choice]);
 
-  const select = useCallback((next: ThemeChoice) => {
-    setChoice(next);
-    apply(next);
-
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      /* storage unavailable: the choice still applies for this visit */
-    }
-  }, []);
+  const select = useCallback(
+    (next: ThemeChoice) => {
+      apply(next);
+      store(next);
+    },
+    [store],
+  );
 
   return { choice, select };
 }

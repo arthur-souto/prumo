@@ -24,7 +24,7 @@ import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
 import { errorMessage, githubReason, useT } from "@/i18n/client";
 import { allLabels, buildLayout, neighbours, type Layout } from "@/lib/board-utils";
-import { type Board, type Column, type Member, type Priority, type Repository, type Sprint, type Story } from "@/lib/board-types";
+import { type Board, type Column, type Member, type Repository, type Sprint, type Story } from "@/lib/board-types";
 import type { BoardState, EventActor } from "@/lib/board-events";
 import { hasStoryFilters, matchesStoryFilters } from "@/lib/story-filters";
 import { sendJson } from "@/lib/client";
@@ -121,12 +121,17 @@ export function BoardView({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  const createRequested = params.get("create") === "1";
+  const [seenCreateRequest, setSeenCreateRequest] = useState(false);
+
+  if (seenCreateRequest !== createRequested) {
+    setSeenCreateRequest(createRequested);
+    if (createRequested && canEdit) setCreatingIn("first");
+  }
+
   useEffect(() => {
-    if (params.get("create") === "1") {
-      if (canEdit) setCreatingIn("first");
-      replaceSearchParams((current) => current.delete("create"));
-    }
-  }, [params, canEdit]);
+    if (createRequested) replaceSearchParams((current) => current.delete("create"));
+  }, [createRequested]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -144,18 +149,20 @@ export function BoardView({
     return () => window.removeEventListener("keydown", onKey);
   }, [creatingIn, dialog, selectedId, canEdit]);
 
+  const linked = storyKey ? Object.values(stories).find((story) => story.key.toUpperCase() === storyKey.toUpperCase()) : undefined;
+  const [followed, setFollowed] = useState<{ key: string | null; stories: typeof stories }>({ key: null, stories });
+
+  if (followed.key !== storyKey || followed.stories !== stories) {
+    setFollowed({ key: storyKey, stories });
+    if (linked) setSelectedId(linked.id);
+  }
+
   useEffect(() => {
-    if (!storyKey) return;
+    if (!storyKey || linked) return;
 
-    const found = Object.values(stories).find((story) => story.key.toUpperCase() === storyKey.toUpperCase());
-
-    if (found) {
-      setSelectedId(found.id);
-    } else {
-      toast({ tone: "danger", title: t("errors.notFound") });
-      clearStoryKey();
-    }
-  }, [storyKey, stories, clearStoryKey, toast, t]);
+    toast({ tone: "danger", title: t("errors.notFound") });
+    clearStoryKey();
+  }, [storyKey, linked, clearStoryKey, toast, t]);
 
   function closeStory() {
     setSelectedId(null);

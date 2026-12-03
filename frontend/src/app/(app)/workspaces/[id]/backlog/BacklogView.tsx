@@ -59,8 +59,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
   const page = readPage(params);
   const [result, setResult] = useState<StoryPage | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [settled, setSettled] = useState<{ request: string; ok: boolean }>();
   const [reloadKey, setReloadKey] = useState(0);
   const [repositories, setRepositories] = useState(initialRepositories);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -74,21 +73,19 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
   const columns = useMemo(() => [...board.columns].sort((a, b) => a.position - b.position), [board.columns]);
   const labels = useMemo(() => allLabels(board.stories), [board.stories]);
   const query = useMemo(() => storySearchQuery(applied, order, page, PAGE_SIZE), [applied, order, page]);
+  const request = `${base}/stories?${query}#${reloadKey}`;
+  const loading = settled?.request !== request;
+  const failed = settled?.request === request && !settled.ok;
 
   useEffect(() => {
     let current = true;
-    setLoading(true);
-    setFailed(false);
 
     sendJson<StoryPage>(`${base}/stories?${query}`, "GET").then((response) => {
       if (!current) return;
 
-      setLoading(false);
+      setSettled({ request, ok: Boolean(response.ok && response.data) });
 
-      if (!response.ok || !response.data) {
-        setFailed(true);
-        return;
-      }
+      if (!response.ok || !response.data) return;
 
       const data = response.data;
 
@@ -105,7 +102,7 @@ export function BacklogView({ workspaceId, board, repositories: initialRepositor
     return () => {
       current = false;
     };
-  }, [base, query, reloadKey]);
+  }, [base, query, request]);
 
   const rows = stories;
   const chosen = useMemo(() => rows.filter((story) => selected.has(story.id)).map((story) => story.id), [rows, selected]);

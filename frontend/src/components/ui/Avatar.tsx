@@ -1,4 +1,7 @@
+import Image from "next/image";
 import styles from "./Avatar.module.css";
+
+const PIXELS = { sm: 24, md: 32, lg: 44, xl: 64 } as const;
 
 type AvatarProps = {
   name: string;
@@ -24,8 +27,7 @@ function initials(name: string) {
 
 export function Avatar({ name, seed, src, size = "md" }: AvatarProps) {
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className={`${styles.avatar} ${styles[size]}`} src={src} alt={name} />;
+    return <Image className={`${styles.avatar} ${styles[size]}`} src={src} alt={name} width={PIXELS[size]} height={PIXELS[size]} unoptimized />;
   }
 
   return (

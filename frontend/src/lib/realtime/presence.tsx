@@ -117,11 +117,14 @@ export function PresenceProvider({ workspaceId, children }: { workspaceId: strin
   });
 
   /* A channel that stopped for good, or keeps failing, no longer says who is online. */
+  const [seenStatus, setSeenStatus] = useState(status);
+
+  if (seenStatus !== status) {
+    setSeenStatus(status);
+    if (status === "closed") setOthers([]);
+  }
+
   useEffect(() => {
-    if (status === "closed") {
-      setOthers([]);
-      return;
-    }
     if (status !== "reconnecting") return;
     const timer = setTimeout(() => setOthers([]), STALE_AFTER_MS);
     return () => clearTimeout(timer);

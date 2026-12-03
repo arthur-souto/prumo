@@ -4,7 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { readStoryFilters, writeStoryFilters, type StoryFilters } from "@/lib/story-filters";
 import { replaceSearchParams } from "@/lib/url-state";
-import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 const TEXT_DELAY = 300;
 
@@ -17,7 +16,6 @@ export function useStoryFilters() {
   const applied = useMemo(() => readStoryFilters(new URLSearchParams(params.toString())), [params]);
   const [text, setText] = useState(applied.text);
   const [syncedText, setSyncedText] = useState(applied.text);
-  const typed = useDebouncedValue(text, TEXT_DELAY);
 
   if (applied.text !== syncedText) {
     setSyncedText(applied.text);
@@ -25,13 +23,17 @@ export function useStoryFilters() {
   }
 
   useEffect(() => {
-    const value = typed.trim();
+    const value = text.trim();
 
-    if (typed !== text || value === applied.text) return;
+    if (value === applied.text) return;
 
-    setSyncedText(value);
-    replaceSearchParams((current) => writeStoryFilters(current, { ...applied, text: value }));
-  }, [typed, text, applied]);
+    const timer = setTimeout(() => {
+      setSyncedText(value);
+      replaceSearchParams((current) => writeStoryFilters(current, { ...applied, text: value }));
+    }, TEXT_DELAY);
+
+    return () => clearTimeout(timer);
+  }, [text, applied]);
 
   const setFilters = useCallback(
     (next: StoryFilters) => {

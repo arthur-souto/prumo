@@ -43,15 +43,24 @@ export function Comments({ workspaceId, scope }: CommentsProps) {
   const [toDelete, setToDelete] = useState<Comment | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
-    const result = await sendJson<Comment[]>(`${base}/${scope}/comments`, "GET");
-    setFailed(!result.ok);
-    if (result.ok && result.data) setComments(result.data);
-  }, [base, scope]);
+  const load = useCallback(
+    () =>
+      sendJson<Comment[]>(`${base}/${scope}/comments`, "GET").then((result) => {
+        setFailed(!result.ok);
+        if (result.ok && result.data) setComments(result.data);
+      }),
+    [base, scope],
+  );
+  const source = `${base}/${scope}`;
+  const [seenSource, setSeenSource] = useState(source);
 
-  useEffect(() => {
+  if (seenSource !== source) {
+    setSeenSource(source);
     setComments(null);
     setEditing(null);
+  }
+
+  useEffect(() => {
     void load();
   }, [load]);
 

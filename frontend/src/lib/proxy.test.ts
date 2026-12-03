@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requestHeaders = new Headers();
-const backendFetch = vi.fn(async (_path: string, _init?: RequestInit) => Response.json({}));
+const backendFetch = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(async () => Response.json({}));
 
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 vi.mock("./backend", () => ({ backendFetch }));

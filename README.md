@@ -343,6 +343,7 @@ Os testes usam Vitest com jsdom e Testing Library, e ficam ao lado do código (`
 npm test               # roda uma vez
 npm run test:watch     # roda de novo a cada mudança
 npm run coverage       # relatório em frontend/coverage/index.html
+npm run lint           # ESLint; o CI falha com qualquer aviso
 ```
 
 Os auxiliares ficam em `frontend/src/test`:
@@ -402,7 +403,7 @@ O `verify` roda os testes unitários (`*Test`) e os de integração (`*IT`, que 
 O workflow `.github/workflows/ci.yml` roda em todo pull request e a cada push na `main`, com dois jobs em paralelo:
 
 - **Back end:** `./mvnw verify`. Roda os testes unitários, os de integração (`*IT`, com o Docker do runner) e o relatório do JaCoCo.
-- **Front end:** `npm ci`, `typecheck`, testes com cobertura e `build`. A versão do Node vem de `frontend/.nvmrc`.
+- **Front end:** `npm ci`, `lint`, `typecheck`, testes com cobertura e `build`. A versão do Node vem de `frontend/.nvmrc`.
 
 Cada job publica um resumo da cobertura na página da execução e o relatório completo como artefato (`cobertura-back-end` e `cobertura-front-end`, guardados por 14 dias). Um push novo no mesmo PR cancela a execução anterior.
 

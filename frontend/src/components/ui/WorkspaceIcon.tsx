@@ -1,4 +1,7 @@
+import Image from "next/image";
 import styles from "./WorkspaceIcon.module.css";
+
+const PIXELS = { sm: 32, lg: 56 } as const;
 
 type WorkspaceIconProps = {
   id: string;
@@ -17,8 +20,7 @@ function paletteIndex(id: string) {
 
 export function WorkspaceIcon({ id, name, size = "sm", src }: WorkspaceIconProps) {
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className={`${styles.icon} ${styles.picture} ${styles[size]}`} src={src} alt="" aria-hidden="true" />;
+    return <Image className={`${styles.icon} ${styles.picture} ${styles[size]}`} src={src} alt="" aria-hidden="true" width={PIXELS[size]} height={PIXELS[size]} unoptimized />;
   }
 
   return (

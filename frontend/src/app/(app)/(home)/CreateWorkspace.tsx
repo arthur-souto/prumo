@@ -14,14 +14,18 @@ export const useCreateWorkspace = () => useContext(CreateWorkspaceContext);
 export function CreateWorkspaceProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  const requested = params.get("create") === "1";
+  const [creating, setCreating] = useState(requested);
+  const [seenRequest, setSeenRequest] = useState(requested);
+
+  if (seenRequest !== requested) {
+    setSeenRequest(requested);
+    if (requested) setCreating(true);
+  }
 
   useEffect(() => {
-    if (params.get("create") === "1") {
-      setCreating(true);
-      router.replace("/");
-    }
-  }, [params, router]);
+    if (requested) router.replace("/");
+  }, [requested, router]);
 
   return (
     <CreateWorkspaceContext.Provider value={() => setCreating(true)}>

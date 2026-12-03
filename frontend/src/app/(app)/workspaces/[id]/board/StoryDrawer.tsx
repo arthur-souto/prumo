@@ -123,7 +123,12 @@ export function StoryDrawer({
   const [evidenceChanges, setEvidenceChanges] = useState(0);
   const evidenceChanged = useCallback(() => setEvidenceChanges((count) => count + 1), []);
 
-  useEffect(() => setEdit((current) => reconcile(current, story)), [story]);
+  const [seenStory, setSeenStory] = useState(story);
+
+  if (seenStory !== story) {
+    setSeenStory(story);
+    setEdit((current) => reconcile(current, story));
+  }
 
   /* The others see "typing in..." only while this form has a field focused and typed in; it ends with the drawer. */
   useEffect(() => () => setEditing(null), [setEditing]);
