@@ -99,26 +99,24 @@ Copie a história inteira (campos, descrição, critérios de aceite, subtarefas
   </tr>
 </table>
 
-## Sobre o projeto
+## Arquitetura
 
-Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
+Back end em Java 25 com Spring Boot 4.1, PostgreSQL e Flyway; front end em Next.js. O back end é hexagonal, com as dependências verificadas no build (veja [Fitness functions](#fitness-functions)).
 
-## Resumo
+```
+src/main/java/io/github/arthursouto/prumo
+├── domain           modelo e regras de negócio, sem frameworks
+├── application      casos de uso e portas
+└── infrastructure   web, persistência, integrações e configuração
+frontend/src         aplicação Next.js
+docs                 documentação por assunto
+```
 
-| | |
-|---|---|
-| Arquitetura | Hexagonal em camadas |
-| Spring Boot | 4.1.3 |
-| Java | 25 |
-| Kit de dependências | Básico |
-| Pacote base | `io.github.arthursouto.prumo` |
-
-## Estrutura de pacotes
-
-
-Cada pacote tem um `package-info.java` explicando a responsabilidade dele.
+A estrutura inicial foi gerada pelo [Archwright](https://github.com/arthur-souto/archwright).
 
 ## Como rodar
+
+> Os valores de exemplo (senhas do banco e do RustFS) são públicos e servem só para a máquina local. Antes de expor uma instância, leia [Antes de expor uma instância](SECURITY.md#antes-de-expor-uma-instância).
 
 ### Configuração do login com GitHub
 
@@ -452,7 +450,11 @@ Regras ativas neste projeto:
 
 - Para aceitar as violações que já existem e barrar só as novas, envolva a regra com `FreezingArchRule.freeze(...)`.
 - Para desligar um grupo de regras, remova a classe de teste correspondente.
-# prumo
+
+## Contribuir e segurança
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): ambiente, arquitetura, convenções e o que rodar antes de um pull request.
+- [SECURITY.md](SECURITY.md): como relatar uma vulnerabilidade em privado e o que trocar antes de expor uma instância.
 
 ## Licença
 
