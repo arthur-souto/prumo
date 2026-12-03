@@ -1,5 +1,8 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.WorkspaceOverviewResponse;
+import io.github.arthursouto.prumo.application.port.in.command.ListWorkspaceOverviewsQuery;
+import io.github.arthursouto.prumo.application.port.in.ListWorkspaceOverviewsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
@@ -36,6 +39,7 @@ public class WorkspaceController implements WorkspaceApi {
 
     private final CreateWorkspaceUseCase createWorkspace;
     private final ListWorkspacesUseCase listWorkspaces;
+    private final ListWorkspaceOverviewsUseCase listOverviews;
     private final GetWorkspaceUseCase getWorkspace;
     private final UpdateWorkspaceUseCase updateWorkspace;
     private final DeleteWorkspaceUseCase deleteWorkspace;
@@ -44,6 +48,7 @@ public class WorkspaceController implements WorkspaceApi {
 
     public WorkspaceController(CreateWorkspaceUseCase createWorkspace,
                                ListWorkspacesUseCase listWorkspaces,
+                               ListWorkspaceOverviewsUseCase listOverviews,
                                GetWorkspaceUseCase getWorkspace,
                                UpdateWorkspaceUseCase updateWorkspace,
                                DeleteWorkspaceUseCase deleteWorkspace,
@@ -51,6 +56,7 @@ public class WorkspaceController implements WorkspaceApi {
                                RemoveWorkspaceAvatarUseCase removeAvatar) {
         this.createWorkspace = createWorkspace;
         this.listWorkspaces = listWorkspaces;
+        this.listOverviews = listOverviews;
         this.getWorkspace = getWorkspace;
         this.updateWorkspace = updateWorkspace;
         this.deleteWorkspace = deleteWorkspace;
@@ -78,6 +84,15 @@ public class WorkspaceController implements WorkspaceApi {
 
         return listWorkspaces.execute(new ListWorkspacesQuery(userId)).stream()
                 .map(workspace -> WorkspaceResponse.from(workspace, userId))
+                .toList();
+    }
+
+    @Override
+    public List<WorkspaceOverviewResponse> overview(Authentication authentication) {
+        UUID userId = userId(authentication);
+
+        return listOverviews.execute(new ListWorkspaceOverviewsQuery(userId)).stream()
+                .map(overview -> WorkspaceOverviewResponse.from(overview, userId))
                 .toList();
     }
 

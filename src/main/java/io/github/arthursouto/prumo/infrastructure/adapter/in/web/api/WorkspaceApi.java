@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.api;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.WorkspaceOverviewResponse;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.CreateWorkspaceRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.UpdateWorkspaceRequest;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.dto.WorkspaceResponse;
@@ -67,6 +68,19 @@ public interface WorkspaceApi {
     })
     @GetMapping
     List<WorkspaceResponse> list(@Parameter(hidden = true) Authentication authentication);
+
+    @Operation(
+            summary = "Overview of my workspaces",
+            description = "Every workspace where the user is a member, newest first, with its story progress and "
+                    + "members (without e-mails), in a single request.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Overview of the workspaces of the user"),
+            @ApiResponse(responseCode = "401", description = "Missing, invalid or expired access token")
+    })
+    @GetMapping("/overview")
+    List<WorkspaceOverviewResponse> overview(@Parameter(hidden = true) Authentication authentication);
 
     @Operation(
             summary = "Get a workspace",

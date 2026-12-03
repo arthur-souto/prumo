@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter;
 
+import java.util.Collection;
+import java.util.List;
 import io.github.arthursouto.prumo.application.port.out.UserRepositoryPort;
 import io.github.arthursouto.prumo.domain.model.user.User;
 import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.UserJpaRepository;
@@ -26,6 +28,11 @@ public class UserPersistenceAdapter implements UserRepositoryPort {
     @Override
     public Optional<User> findById(UUID id) {
         return repository.findById(id).map(UserMapper::toDomain);
+    }
+
+    @Override
+    public List<User> findAllByIds(Collection<UUID> ids) {
+        return repository.findAllById(ids).stream().map(UserMapper::toDomain).toList();
     }
 
     @Override

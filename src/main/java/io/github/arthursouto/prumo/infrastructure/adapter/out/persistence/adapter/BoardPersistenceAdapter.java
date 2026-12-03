@@ -1,5 +1,10 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.entity.BoardColumnEntity;
+import java.util.stream.Collectors;
+import java.util.Collection;
+import java.util.Map;
+import java.util.List;
 import io.github.arthursouto.prumo.application.exceptions.BoardAlreadyExistsException;
 import io.github.arthursouto.prumo.application.exceptions.KeyPrefixTakenException;
 import io.github.arthursouto.prumo.application.port.out.BoardRepositoryPort;
@@ -39,6 +44,17 @@ public class BoardPersistenceAdapter implements BoardRepositoryPort {
     @Transactional(readOnly = true)
     public Optional<Board> findByWorkspaceId(UUID workspaceId) {
         return boardRepository.findById(workspaceId).map(this::load);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Board> findAllByWorkspaceIds(Collection<UUID> workspaceIds) {
+        Map<UUID, List<BoardColumnEntity>> columns = columnRepository.findByWorkspaceIdInOrderByPosition(workspaceIds).stream()
+                .collect(Collectors.groupingBy(BoardColumnEntity::getWorkspaceId));
+
+        return boardRepository.findAllById(workspaceIds).stream()
+                .map(entity -> BoardMapper.toDomain(entity, columns.getOrDefault(entity.getWorkspaceId(), List.of())))
+                .toList();
     }
 
     @Override

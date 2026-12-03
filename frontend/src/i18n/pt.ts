@@ -122,8 +122,6 @@ export const pt: Messages = {
     greeting: "Olá, {name}",
     summary: { by: "total", one: "{done} de {total} história concluída · {open} em aberto", other: "{done} de {total} histórias concluídas · {open} em aberto" },
     summaryEmpty: "Nenhuma história nos seus workspaces ainda",
-    summaryUnavailable: "Resumo das histórias indisponível no momento",
-    progressUnavailable: "Progresso indisponível",
     createNew: "Criar novo workspace",
     createdOn: "Criado em {date}",
     memberCount: { one: "{count} membro", other: "{count} membros" },

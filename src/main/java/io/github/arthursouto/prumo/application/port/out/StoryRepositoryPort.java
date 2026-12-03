@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.application.port.out;
 
+import java.util.Map;
 import io.github.arthursouto.prumo.application.port.out.query.StorySearchCriteria;
 import io.github.arthursouto.prumo.application.port.out.result.PageResult;
 import io.github.arthursouto.prumo.domain.model.story.PullRequest;
@@ -30,6 +31,8 @@ public interface StoryRepositoryPort {
     List<UserStory> findAllByWorkspaceIdAndKeys(UUID workspaceId, Collection<String> keys);
 
     long countByWorkspaceId(UUID workspaceId);
+
+    Map<UUID, Long> countByColumn(Collection<UUID> workspaceIds);
 
     void deleteById(UUID id);
 
