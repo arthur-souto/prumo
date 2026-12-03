@@ -214,7 +214,7 @@ Suba o front com `npm run dev:lan`. Para voltar ao local, restaure as credenciai
 | `SERVER_PORT` | `8080` | Porta do backend. Se mudar, ajuste `BACKEND_URL` no front. |
 | `OAUTH_REDIRECT_URI` | segue o host em que o backend foi acessado | URL de callback enviada ao GitHub. Definida só no modo rede. |
 | `FRONTEND_OAUTH_CALLBACK_URL` | `http://localhost:3000/auth/callback` | Para onde o backend manda o navegador ao fim do login com GitHub. Deve ser o mesmo endereço que o usuário abriu no navegador. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | sem padrão | Credenciais do app OAuth em uso. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | vazio (login com GitHub desligado) | Credenciais do app OAuth em uso. |
 
 ### Banco (docker compose)
 

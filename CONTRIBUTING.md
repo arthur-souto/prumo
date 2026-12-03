@@ -51,6 +51,12 @@ npm run coverage
 npm run build
 ```
 
+Se mexer em um `Dockerfile` ou no compose, confira também o começo rápido:
+
+```shell
+docker compose -f docker-compose.quickstart.yml up -d --build --wait
+```
+
 ## Pull requests
 
 - Crie uma branch a partir da `main` e mantenha o PR pequeno, com um assunto só.

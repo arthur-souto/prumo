@@ -1,0 +1,96 @@
+# Sobe o Prumo inteiro só com o Docker: docker compose -f docker-compose.quickstart.yml up -d --build --wait
+# É independente do docker-compose.yml de desenvolvimento: projeto, volumes e segredos próprios, e não lê arquivos de
+# ambiente para dentro dos contêineres. Feito para uso local; antes de expor na rede, leia SECURITY.md.
+name: prumo-quickstart
+
+services:
+  prumo-database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: prumo_db
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d prumo_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Gera as chaves JWT e a chave de cifragem na primeira execução e termina; depois só reaproveita.
+  prumo-secrets:
+    build: .
+    image: prumo-backend:quickstart
+    user: root
+    volumes:
+      - secrets:/secrets
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        if [ ! -f /secrets/private.pem ]; then
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /secrets/private.pem
+        fi
+        [ -f /secrets/public.pem ] || openssl rsa -pubout -in /secrets/private.pem -out /secrets/public.pem
+        [ -s /secrets/encryption-key ] || openssl rand -base64 32 > /secrets/encryption-key
+        chown -R 10001:10001 /secrets
+        chmod 600 /secrets/private.pem /secrets/encryption-key
+
+  prumo-backend:
+    image: prumo-backend:quickstart
+    pull_policy: never
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        PRUMO_ENCRYPTION_KEY="$$(cat /secrets/encryption-key)"
+        export PRUMO_ENCRYPTION_KEY
+        exec java --enable-native-access=ALL-UNNAMED -jar /app/app.jar
+    environment:
+      DATASOURCE_URL: jdbc:postgresql://prumo-database:5432/prumo_db?sslmode=disable
+      DATASOURCE_USERNAME: app
+      DATASOURCE_PASSWORD: app
+      JWT_PRIVATE_KEY_PATH: file:/secrets/private.pem
+      JWT_PUBLIC_KEY_PATH: file:/secrets/public.pem
+      # Login com GitHub, opcional (README, "Começo rápido").
+      GITHUB_CLIENT_ID: ${QUICKSTART_GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${QUICKSTART_GITHUB_CLIENT_SECRET:-}
+      OAUTH_REDIRECT_URI: http://localhost:${QUICKSTART_PORT:-3000}/login/oauth2/code/github
+      FRONTEND_OAUTH_CALLBACK_URL: http://localhost:${QUICKSTART_PORT:-3000}/auth/callback
+    volumes:
+      - secrets:/secrets:ro
+      - evidences:/data/evidencias
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    depends_on:
+      prumo-database:
+        condition: service_healthy
+      prumo-secrets:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  prumo-front:
+    build: ./frontend
+    image: prumo-front:quickstart
+    environment:
+      # Em http://localhost alguns navegadores recusam cookies "Secure". Atrás de HTTPS, remova esta linha.
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${QUICKSTART_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      prumo-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database:
+  secrets:
+  evidences:

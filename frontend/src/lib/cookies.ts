@@ -8,19 +8,19 @@ export const REFRESH_COOKIE = "prumo_rt";
 export const NEXT_COOKIE = "prumo_next";
 
 const REFRESH_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
-const secure = process.env.NODE_ENV === "production";
+export const secureCookies = process.env.NODE_ENV === "production" && process.env.SESSION_COOKIE_SECURE !== "false";
 
 export function writeSession(response: NextResponse, tokens: TokenPayload) {
   response.cookies.set(ACCESS_COOKIE, tokens.access_token, {
     httpOnly: true,
-    secure,
+    secure: secureCookies,
     sameSite: "lax",
     path: "/",
     maxAge: tokens.expires_in,
   });
   response.cookies.set(REFRESH_COOKIE, tokens.refresh_token, {
     httpOnly: true,
-    secure,
+    secure: secureCookies,
     sameSite: "lax",
     path: "/",
     maxAge: REFRESH_MAX_AGE_SECONDS,

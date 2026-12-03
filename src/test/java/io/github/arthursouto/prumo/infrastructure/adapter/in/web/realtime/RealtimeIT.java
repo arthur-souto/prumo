@@ -71,8 +71,8 @@ class RealtimeIT {
         registry.add("app.security.jwt.private-key", () -> "file:" + keys.resolve("private.pem"));
         registry.add("app.security.jwt.public-key", () -> "file:" + keys.resolve("public.pem"));
         registry.add("app.security.jwt.access-token-ttl", () -> TOKEN_TTL.toSeconds() + "s");
-        registry.add("spring.security.oauth2.client.registration.github.client-id", () -> "test-client");
-        registry.add("spring.security.oauth2.client.registration.github.client-secret", () -> "test-secret");
+        registry.add("app.oauth.github.client-id", () -> "test-client");
+        registry.add("app.oauth.github.client-secret", () -> "test-secret");
         registry.add("app.github.polling.enabled", () -> "false");
         registry.add("app.sprints.snapshots.enabled", () -> "false");
         registry.add("app.storage.cleanup.enabled", () -> "false");
