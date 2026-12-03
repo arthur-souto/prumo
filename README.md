@@ -363,6 +363,7 @@ Regras ativas neste projeto:
 
 ## Contribuir e segurança
 
+- [CHANGELOG.md](CHANGELOG.md): o que há em cada versão.
 - [CONTRIBUTING.md](CONTRIBUTING.md): ambiente, arquitetura, convenções e o que rodar antes de um pull request.
 - [SECURITY.md](SECURITY.md): como relatar uma vulnerabilidade em privado e o que trocar antes de expor uma instância.
 
