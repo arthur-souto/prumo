@@ -11,6 +11,7 @@ import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.handle
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.handler.OAuthLoginSuccessHandler;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.oauth.LinkTokenAuthorizationRequestResolver;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.provider.LocalAuthenticationProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -75,7 +76,7 @@ public class SecurityConfig {
                                             IssueTokensUseCase issueTokens,
                                             StartOAuthLoginUseCase startOAuthLogin,
                                             LinkOAuthIdentityUseCase linkOAuthIdentity,
-                                            ClientRegistrationRepository clientRegistrations,
+                                            ObjectProvider<ClientRegistrationRepository> clientRegistrationProvider,
                                             OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService,
                                             OAuthProperties oauthProperties,
                                             JsonMapper jsonMapper,
@@ -112,18 +113,24 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")
-                ))
-                .oauth2Login(oauth -> oauth
-                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(
-                                new LinkTokenAuthorizationRequestResolver(clientRegistrations, "/oauth2/authorization")
-                        ))
-                        .userInfoEndpoint(userInfo -> userInfo.userService(oauth2UserService))
-                        .successHandler(new OAuthLoginSuccessHandler(
-                                startOAuthLogin,
-                                linkOAuthIdentity,
-                                oauthProperties.frontendCallbackUrl()
-                        ))
-                        .failureHandler(new OAuthLoginFailureHandler(oauthProperties.frontendCallbackUrl())));
+                ));
+
+        ClientRegistrationRepository clientRegistrations = clientRegistrationProvider.getIfAvailable();
+
+        if (clientRegistrations != null) {
+            http.oauth2Login(oauth -> oauth
+                            .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(
+                                    new LinkTokenAuthorizationRequestResolver(clientRegistrations, "/oauth2/authorization")
+                            ))
+                            .userInfoEndpoint(userInfo -> userInfo.userService(oauth2UserService))
+                            .successHandler(new OAuthLoginSuccessHandler(
+                                    startOAuthLogin,
+                                    linkOAuthIdentity,
+                                    oauthProperties.frontendCallbackUrl()
+                            ))
+                            .failureHandler(new OAuthLoginFailureHandler(oauthProperties.frontendCallbackUrl())));
+        }
+
         return http.build();
     }
 }

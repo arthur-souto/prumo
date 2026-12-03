@@ -21,6 +21,8 @@ As correções entram na `main` e na versão mais recente. Não há correções 
 
 ## Antes de expor uma instância
 
+O começo rápido (`docker-compose.quickstart.yml`) foi feito para a própria máquina: o banco usa uma senha fixa, sem porta publicada, e os cookies de sessão não exigem HTTPS. Para expor, remova `SESSION_COOKIE_SECURE`, troque a senha e sirva por HTTPS.
+
 Os valores de `.env.example` e do `docker-compose.yml` foram feitos para a máquina local e são públicos. Antes de abrir o Prumo para a rede:
 
 - **Troque as senhas padrão** do banco (`POSTGRES_PASSWORD` e `DATASOURCE_PASSWORD`) e, se usar o RustFS, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` e as variáveis `PRUMO_STORAGE_S3_*` correspondentes.

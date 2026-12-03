@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { NEXT_COOKIE } from "@/lib/cookies";
+import { NEXT_COOKIE, secureCookies } from "@/lib/cookies";
 import { safeRedirectPath } from "@/lib/next-path";
 import { redirectTo } from "@/lib/redirect";
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (next !== "/") {
     response.cookies.set(NEXT_COOKIE, next, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: secureCookies,
       sameSite: "lax",
       path: "/",
       maxAge: NEXT_MAX_AGE_SECONDS,

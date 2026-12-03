@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -75,8 +76,8 @@ class SecurityIT {
         Path keys = writeKeyPair();
         registry.add("app.security.jwt.private-key", () -> "file:" + keys.resolve("private.pem"));
         registry.add("app.security.jwt.public-key", () -> "file:" + keys.resolve("public.pem"));
-        registry.add("spring.security.oauth2.client.registration.github.client-id", () -> "test-client");
-        registry.add("spring.security.oauth2.client.registration.github.client-secret", () -> "test-secret");
+        registry.add("app.oauth.github.client-id", () -> "test-client");
+        registry.add("app.oauth.github.client-secret", () -> "test-secret");
         registry.add("app.github.polling.enabled", () -> "false");
         registry.add("app.sprints.snapshots.enabled", () -> "false");
     }
@@ -294,6 +295,18 @@ class SecurityIT {
                 .andExpect(status().isNoContent());
         mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aConfiguredGithubLoginIsAnnouncedAndRedirectsToGithub() throws Exception {
+        mockMvc.perform(get("/api/v1/public/auth-providers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.github").value(true));
+        mockMvc.perform(get("/oauth2/authorization/github"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", startsWith("https://github.com/login/oauth/authorize")))
+                .andExpect(header().string("Location", containsString("redirect_uri=http://localhost/login/oauth2/code/github")))
+                .andExpect(header().string("Location", containsString("scope=read:user%20user:email")));
     }
 
     @Test

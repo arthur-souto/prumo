@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
+import { isGithubLoginAvailable } from "@/lib/auth-providers";
 import type { MessageKey } from "@/i18n/en";
 import { getSession, safeRedirectPath, withNext } from "@/lib/session";
 import { GithubButton } from "../GithubButton";
@@ -34,14 +35,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   const { t } = await getT();
+  const github = await isGithubLoginAvailable();
   const oauthError = error ? t(`auth.oauth.${OAUTH_ERRORS.includes(error) ? error : "oauth_failed"}` as MessageKey) : undefined;
 
   return (
     <>
       <h1 className={styles.title}>{t("auth.login.title")}</h1>
       <LoginForm oauthError={oauthError} next={next} />
-      <div className={styles.divider}>{t("auth.or")}</div>
-      <GithubButton label={t("auth.login.github")} next={next} />
+      {github && (
+        <>
+          <div className={styles.divider}>{t("auth.or")}</div>
+          <GithubButton label={t("auth.login.github")} next={next} />
+        </>
+      )}
       <p className={styles.switch}>
         {t("auth.login.newHere")} <Link href={withNext("/register", next)}>{t("auth.login.createAccount")}</Link>
       </p>
