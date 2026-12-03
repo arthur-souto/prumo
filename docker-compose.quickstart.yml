@@ -55,8 +55,8 @@ services:
       # Login com GitHub, opcional (README, "Começo rápido").
       GITHUB_CLIENT_ID: ${QUICKSTART_GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${QUICKSTART_GITHUB_CLIENT_SECRET:-}
-      OAUTH_REDIRECT_URI: http://localhost:${QUICKSTART_PORT:-3000}/login/oauth2/code/github
-      FRONTEND_OAUTH_CALLBACK_URL: http://localhost:${QUICKSTART_PORT:-3000}/auth/callback
+      OAUTH_REDIRECT_URI: http://localhost:${QUICKSTART_PORT:-7300}/login/oauth2/code/github
+      FRONTEND_OAUTH_CALLBACK_URL: http://localhost:${QUICKSTART_PORT:-7300}/auth/callback
     volumes:
       - secrets:/secrets:ro
       - evidences:/data/evidencias
@@ -79,7 +79,7 @@ services:
       # Em http://localhost alguns navegadores recusam cookies "Secure". Atrás de HTTPS, remova esta linha.
       SESSION_COOKIE_SECURE: "false"
     ports:
-      - "127.0.0.1:${QUICKSTART_PORT:-3000}:3000"
+      - "127.0.0.1:${QUICKSTART_PORT:-7300}:3000"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
       interval: 5s

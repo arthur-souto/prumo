@@ -26,7 +26,7 @@ O começo rápido (`docker-compose.quickstart.yml`) foi feito para a própria m�
 Os valores de `.env.example` e do `docker-compose.yml` foram feitos para a máquina local e são públicos. Antes de abrir o Prumo para a rede:
 
 - **Troque as senhas padrão** do banco (`POSTGRES_PASSWORD` e `DATASOURCE_PASSWORD`) e, se usar o RustFS, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` e as variáveis `PRUMO_STORAGE_S3_*` correspondentes.
-- **Gere as suas chaves:** o par JWT e a `PRUMO_ENCRYPTION_KEY`, como no [README](README.md#como-rodar). Guarde a chave de cifragem: sem ela, os tokens do GitHub salvos não podem ser lidos.
+- **Gere as suas chaves:** o par JWT e a `PRUMO_ENCRYPTION_KEY`, como no [Guia de desenvolvimento](docs/guia-de-desenvolvimento.md#chaves-jwt). Guarde a chave de cifragem: sem ela, os tokens do GitHub salvos não podem ser lidos.
 - **Use um OAuth App próprio** no GitHub, com a URL do seu domínio.
 - **Sirva por HTTPS.** Em produção, os cookies de sessão do front só são enviados por HTTPS.
 - **Não exponha o banco nem o bucket.** Por padrão eles escutam só em `127.0.0.1`.
