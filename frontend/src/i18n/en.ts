@@ -775,6 +775,7 @@ export const en = {
     open: "Open evidence {index}",
     viewerTitle: "Evidence",
     byAuthor: "Added by {name}",
+    fromSubtask: "Subtask {key}",
     removedUser: "Removed account",
     openOriginal: "Open original",
     brokenImage: "The image could not be loaded.",

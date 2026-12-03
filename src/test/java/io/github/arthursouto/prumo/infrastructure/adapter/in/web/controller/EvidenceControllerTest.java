@@ -91,7 +91,7 @@ class EvidenceControllerTest {
     }
 
     private Evidence evidence(UUID author, UUID criterionId) {
-        return Evidence.create(workspaceId, UUID.randomUUID(), criterionId, "2026/11/" + UUID.randomUUID() + ".png", "image/png", 5, "ab".repeat(32), author);
+        return Evidence.create(workspaceId, UUID.randomUUID(), null, criterionId, "2026/11/" + UUID.randomUUID() + ".png", "image/png", 5, "ab".repeat(32), author);
     }
 
     private static MockMultipartFile file(String type, byte[] bytes) {
@@ -101,7 +101,7 @@ class EvidenceControllerTest {
     @Test
     void anUploadReturns201WithoutExposingTheStorageKey() throws Exception {
         Evidence created = evidence(userId, null);
-        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(created, "Ada", null, true));
+        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(created, "Ada", null, true, null));
 
         mockMvc.perform(multipart(base + "/stories/PRU-1/evidences").file(file("image/png", new byte[] {1, 2, 3})).principal(principal()))
                 .andExpect(status().isCreated())
@@ -120,7 +120,7 @@ class EvidenceControllerTest {
     @Test
     void theCriterionCanComeWithTheUpload() throws Exception {
         UUID criterion = UUID.randomUUID();
-        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true));
+        when(uploadEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true, null));
 
         mockMvc.perform(multipart(base + "/stories/PRU-1/evidences").file(file("image/png", new byte[] {1})).param("criterionId", criterion.toString())
                         .principal(principal()))
@@ -182,8 +182,8 @@ class EvidenceControllerTest {
 
     @Test
     void listingMarksTheCallersUploadsAsMineAndPassesOnWhatTheyCanRemove() throws Exception {
-        when(listEvidences.execute(new ListEvidencesQuery(userId, workspaceId, "PRU-1")))
-                .thenReturn(List.of(new EvidenceView(evidence(userId, null), "Ada", null, true), new EvidenceView(evidence(UUID.randomUUID(), null), null, null, true)));
+        when(listEvidences.execute(new ListEvidencesQuery(userId, workspaceId, "PRU-1", null)))
+                .thenReturn(List.of(new EvidenceView(evidence(userId, null), "Ada", null, true, null), new EvidenceView(evidence(UUID.randomUUID(), null), null, null, true, null)));
 
         mockMvc.perform(get(base + "/stories/PRU-1/evidences").principal(principal()))
                 .andExpect(status().isOk())
@@ -198,7 +198,7 @@ class EvidenceControllerTest {
     void tyingNeedsACriterionAndUntyingSendsNone() throws Exception {
         UUID evidenceId = UUID.randomUUID();
         UUID criterion = UUID.randomUUID();
-        when(linkEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true));
+        when(linkEvidence.execute(any())).thenReturn(new EvidenceView(evidence(userId, criterion), "Ada", null, true, null));
 
         mockMvc.perform(put(base + "/evidences/" + evidenceId + "/criterion").principal(principal())
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))

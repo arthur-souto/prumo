@@ -18,6 +18,9 @@ FROM (SELECT DISTINCT ON (story_id) story_id, branch_name
       ORDER BY story_id, position) x
 WHERE x.story_id = s.id;
 
+-- Evidences attached to subtasks (V27) stay on their stories; delete the V27 row from flyway_schema_history too.
+ALTER TABLE IF EXISTS story_evidences DROP COLUMN IF EXISTS subtask_id;
+
 DROP INDEX idx_story_pull_requests_subtask_id;
 ALTER TABLE story_pull_requests DROP COLUMN subtask_id;
 DROP TABLE story_subtasks;

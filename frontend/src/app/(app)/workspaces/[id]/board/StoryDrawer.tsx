@@ -569,7 +569,7 @@ export function StoryDrawer({
                 </ul>
               )}
             </section>
-            <Evidences workspaceId={workspaceId} storyKey={story.key} criteria={story.acceptanceCriteria} version={story.updatedAt} onChange={evidenceChanged} />
+            <Evidences workspaceId={workspaceId} scope={`stories/${story.key}`} criteria={story.acceptanceCriteria} version={story.updatedAt} onChange={evidenceChanged} />
             <Comments workspaceId={workspaceId} scope={`stories/${story.key}`} />
             <ActivityFeed
               workspaceId={workspaceId}

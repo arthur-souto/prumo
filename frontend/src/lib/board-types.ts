@@ -159,6 +159,8 @@ export type ActivityEntry = {
 
 export type Evidence = {
   id: string;
+  /** The subtask it was attached to; null when it was attached to the story itself. */
+  subtaskKey: string | null;
   /** The acceptance criterion it proves; null when it is about the story as a whole. */
   criterionId: string | null;
   contentType: string;

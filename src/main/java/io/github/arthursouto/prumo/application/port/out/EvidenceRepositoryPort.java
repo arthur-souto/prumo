@@ -19,6 +19,8 @@ public interface EvidenceRepositoryPort {
     /** The evidences of a story, oldest first. */
     List<Evidence> findOfStory(UUID storyId);
 
+    List<Evidence> findOfSubtask(UUID subtaskId);
+
     /** Unties the story's evidences from any criterion that is not among the given ones (they were removed). */
     void unlinkCriteriaNotIn(UUID storyId, Collection<UUID> criterionIds);
 

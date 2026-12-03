@@ -14,12 +14,15 @@ public class DeleteEvidenceService implements DeleteEvidenceUseCase {
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
     private final ActivityLog activity;
+    private final EvidenceSubtasks subtasks;
 
-    public DeleteEvidenceService(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage, ActivityLog activity) {
+    public DeleteEvidenceService(EvidenceAccess evidences, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage, ActivityLog activity,
+                                 EvidenceSubtasks subtasks) {
         this.evidences = evidences;
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
         this.activity = activity;
+        this.subtasks = subtasks;
     }
 
     @Override
@@ -27,7 +30,7 @@ public class DeleteEvidenceService implements DeleteEvidenceUseCase {
         Evidence evidence = evidences.removableBy(command.userId(), command.workspaceId(), command.evidenceId());
 
         evidenceRepository.delete(evidence);
-        activity.record(evidence.getWorkspaceId(), evidence.getStoryId(), Actor.user(command.userId()), ActivityType.EVIDENCE_REMOVED,
+        activity.record(evidence.getWorkspaceId(), evidence.getStoryId(), subtasks.key(evidence), Actor.user(command.userId()), ActivityType.EVIDENCE_REMOVED,
                 null, null);
         storage.delete(evidence.getStorageKey());
     }

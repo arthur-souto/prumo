@@ -29,7 +29,7 @@ class CleanOrphanEvidenceFilesServiceTest {
     }
 
     private void record(String key) {
-        repository.save(Evidence.create(UUID.randomUUID(), UUID.randomUUID(), null, key, "image/png", 1, "a".repeat(64), UUID.randomUUID()));
+        repository.save(Evidence.create(UUID.randomUUID(), UUID.randomUUID(), null, null, key, "image/png", 1, "a".repeat(64), UUID.randomUUID()));
     }
 
     @Test

@@ -27,6 +27,9 @@ public class EvidenceEntity {
     @Column(name = "story_id", nullable = false)
     private UUID storyId;
 
+    @Column(name = "subtask_id")
+    private UUID subtaskId;
+
     @Column(name = "criterion_id")
     private UUID criterionId;
 

@@ -777,6 +777,7 @@ export const pt: Messages = {
     open: "Abrir evidência {index}",
     viewerTitle: "Evidência",
     byAuthor: "Adicionada por {name}",
+    fromSubtask: "Subtarefa {key}",
     removedUser: "Conta removida",
     openOriginal: "Abrir original",
     brokenImage: "Não foi possível carregar a imagem.",

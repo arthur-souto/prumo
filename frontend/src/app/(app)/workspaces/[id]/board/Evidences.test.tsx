@@ -16,6 +16,7 @@ const criteria = [
 function evidence(overrides: Partial<Evidence> = {}): Evidence {
   return {
     id: "e1",
+    subtaskKey: null,
     criterionId: null,
     contentType: "image/png",
     size: 2048,
@@ -32,7 +33,7 @@ function evidence(overrides: Partial<Evidence> = {}): Evidence {
 
 function render(version = "1", permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   const onChange = vi.fn();
-  const view = renderWithProviders(<Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version={version} onChange={onChange} />, { permissions });
+  const view = renderWithProviders(<Evidences workspaceId="w1" scope="stories/PRU-1" criteria={criteria} version={version} onChange={onChange} />, { permissions });
 
   return { ...view, onChange };
 }
@@ -50,6 +51,34 @@ describe("Evidences", () => {
     expect(await screen.findByRole("button", { name: "Open evidence 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open evidence 2" })).toHaveAttribute("title", "Remembers the email");
     expect(screen.getByText("Remembers the email")).toBeInTheDocument();
+  });
+
+  it("marks on a story the evidences that came from a subtask", async () => {
+    mockFetch([{ method: "GET", path: LIST, body: [evidence({ subtaskKey: "PRU-7" })] }]);
+    const { user } = render();
+
+    expect(await screen.findByText("Subtask PRU-7")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open evidence 1" }));
+
+    expect(screen.getByRole("link", { name: "Subtask PRU-7", hidden: true })).toHaveAttribute("href", "/workspaces/w1/subtasks/PRU-7");
+  });
+
+  it("lists and uploads through the subtask, without repeating its key on each image", async () => {
+    const list = `${BASE}/subtasks/PRU-7/evidences`;
+    const fetch = mockFetch([
+      { method: "GET", path: list, body: [] },
+      { method: "POST", path: list, status: 201, body: evidence({ subtaskKey: "PRU-7" }) },
+    ]);
+    const { user } = renderWithProviders(<Evidences workspaceId="w1" scope="subtasks/PRU-7" criteria={criteria} version="1" />, {
+      permissions: ROLE_PERMISSIONS.OWNER,
+    });
+    await screen.findByText(/No evidence yet/);
+
+    await user.upload(screen.getByTestId("evidence-input"), image("a.png"));
+
+    expect(await screen.findByRole("button", { name: "Open evidence 1" })).toBeInTheDocument();
+    expect(screen.queryByText("Subtask PRU-7")).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url, init]) => init?.method === "POST" && String(url) === list)).toBe(true);
   });
 
   it("says when there is nothing yet", async () => {
@@ -111,7 +140,7 @@ describe("Evidences", () => {
     renderWithProviders(
       <>
         <textarea aria-label="Description" />
-        <Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version="1" />
+        <Evidences workspaceId="w1" scope="stories/PRU-1" criteria={criteria} version="1" />
       </>,
     );
     await screen.findByText(/No evidence yet/);
@@ -193,7 +222,7 @@ describe("Evidences", () => {
     const { rerender } = render("1");
     await screen.findByText(/No evidence yet/);
 
-    rerender(<Evidences workspaceId="w1" storyKey="PRU-1" criteria={criteria} version="2" />);
+    rerender(<Evidences workspaceId="w1" scope="stories/PRU-1" criteria={criteria} version="2" />);
 
     await waitFor(() => expect(requests(fetch, "GET", LIST)).toHaveLength(2));
   });

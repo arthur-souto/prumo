@@ -62,20 +62,37 @@ public class EvidenceController implements EvidenceApi {
 
     @Override
     public List<EvidenceResponse> ofStory(Authentication authentication, UUID workspaceId, String key) {
-        UUID userId = userId(authentication);
+        return list(new ListEvidencesQuery(userId(authentication), workspaceId, key, null));
+    }
 
-        return listEvidences.execute(new ListEvidencesQuery(userId, workspaceId, key)).stream()
-                .map(view -> EvidenceResponse.from(view, userId))
-                .toList();
+    @Override
+    public List<EvidenceResponse> ofSubtask(Authentication authentication, UUID workspaceId, String key) {
+        return list(new ListEvidencesQuery(userId(authentication), workspaceId, null, key));
     }
 
     @Override
     public ResponseEntity<EvidenceResponse> upload(Authentication authentication, UUID workspaceId, String key, MultipartFile file, UUID criterionId) {
-        UUID userId = userId(authentication);
+        return attach(userId(authentication), workspaceId, key, null, file, criterionId);
+    }
+
+    @Override
+    public ResponseEntity<EvidenceResponse> uploadToSubtask(Authentication authentication, UUID workspaceId, String key, MultipartFile file, UUID criterionId) {
+        return attach(userId(authentication), workspaceId, null, key, file, criterionId);
+    }
+
+    private List<EvidenceResponse> list(ListEvidencesQuery query) {
+        return listEvidences.execute(query).stream()
+                .map(view -> EvidenceResponse.from(view, query.userId()))
+                .toList();
+    }
+
+    private ResponseEntity<EvidenceResponse> attach(UUID userId, UUID workspaceId, String storyKey, String subtaskKey,
+                                                    MultipartFile file, UUID criterionId) {
         EvidenceResponse created;
 
         try {
-            created = EvidenceResponse.from(uploadEvidence.execute(new UploadEvidenceCommand(userId, workspaceId, key, criterionId, file.getInputStream())), userId);
+            created = EvidenceResponse.from(uploadEvidence.execute(
+                    new UploadEvidenceCommand(userId, workspaceId, storyKey, subtaskKey, criterionId, file.getInputStream())), userId);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }

@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.domain.model.story.Subtask;
+import io.github.arthursouto.prumo.application.port.out.SubtaskRepositoryPort;
 import io.github.arthursouto.prumo.application.exceptions.EvidenceRejectedException;
 import io.github.arthursouto.prumo.application.exceptions.EvidenceRejection;
 import io.github.arthursouto.prumo.application.port.in.command.ChecklistInput;
@@ -96,6 +98,9 @@ class EvidenceServicesTest {
     private UserRepositoryPort userRepository;
 
     @Mock
+    private SubtaskRepositoryPort subtaskRepository;
+
+    @Mock
     private ActivityRepositoryPort activityRepository;
 
     private final UUID ownerId = UUID.randomUUID();
@@ -120,6 +125,8 @@ class EvidenceServicesTest {
     private StoryLookup stories;
     private EvidenceAccess evidences;
     private EvidenceAuthors authors;
+    private EvidenceSubtasks evidenceSubtasks;
+    private SubtaskLookup subtasks;
     private ActivityLog activity;
 
     @BeforeEach
@@ -142,7 +149,9 @@ class EvidenceServicesTest {
         access = new WorkspaceAccess(workspaceRepository);
         stories = new StoryLookup(access, storyRepository);
         evidences = new EvidenceAccess(access, evidenceRepository);
-        authors = new EvidenceAuthors(userRepository, access);
+        evidenceSubtasks = new EvidenceSubtasks(subtaskRepository);
+        subtasks = new SubtaskLookup(access, subtaskRepository, storyRepository);
+        authors = new EvidenceAuthors(userRepository, access, evidenceSubtasks);
         activity = new ActivityLog(activityRepository);
     }
 
@@ -156,7 +165,7 @@ class EvidenceServicesTest {
 
     private UploadEvidenceService upload() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC);
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, optimizer, new EvidenceKeys(clock), authors, activity, MAX_SIZE);
+        return new UploadEvidenceService(stories, subtasks, evidenceRepository, storage, detector, optimizer, new EvidenceKeys(clock), authors, activity, MAX_SIZE);
     }
 
     private static byte[] png(int size) {
@@ -166,7 +175,7 @@ class EvidenceServicesTest {
     }
 
     private EvidenceView uploaded(UUID userId, UUID criterionId) {
-        return upload().execute(new UploadEvidenceCommand(userId, workspace.getId(), "PRU-1", criterionId, new ByteArrayInputStream(png(20))));
+        return upload().execute(new UploadEvidenceCommand(userId, workspace.getId(), "PRU-1", null, criterionId, new ByteArrayInputStream(png(20))));
     }
 
     private List<Activity> history() {
@@ -175,11 +184,76 @@ class EvidenceServicesTest {
         return saved.getAllValues();
     }
 
+    private Subtask subtask() {
+        Subtask subtask = Subtask.create(story.getId(), workspace.getId(), 7, "PRU-7", "Wire the form", null, 0);
+        lenient().when(subtaskRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-7")).thenReturn(Optional.of(subtask));
+        lenient().when(subtaskRepository.findAllByIds(Set.of(subtask.getId()))).thenReturn(List.of(subtask));
+        return subtask;
+    }
+
+    private EvidenceView uploadedToSubtask(UUID userId, UUID criterionId) {
+        return upload().execute(new UploadEvidenceCommand(userId, workspace.getId(), null, "pru-7", criterionId, new ByteArrayInputStream(png(20))));
+    }
+
+    @Test
+    void anUploadToASubtaskBelongsToItsStoryAndToTheSubtaskHistory() {
+        Subtask subtask = subtask();
+
+        EvidenceView view = uploadedToSubtask(memberId, criterion.id());
+
+        assertThat(view.subtaskKey()).isEqualTo("PRU-7");
+        assertThat(view.evidence().getStoryId()).isEqualTo(story.getId());
+        assertThat(view.evidence().getSubtaskId()).isEqualTo(subtask.getId());
+        assertThat(view.evidence().getCriterionId()).isEqualTo(criterion.id());
+        assertThat(history()).singleElement().satisfies(entry -> assertThat(entry.subtaskKey()).isEqualTo("PRU-7"));
+    }
+
+    @Test
+    void theSubtaskListsOnlyItsOwnEvidencesAndTheStoryListsThemAll() {
+        subtask();
+        EvidenceView ofStory = uploaded(memberId, null);
+        EvidenceView ofSubtask = uploadedToSubtask(memberId, null);
+        ListEvidencesService list = new ListEvidencesService(stories, subtasks, evidenceRepository, authors);
+
+        assertThat(list.execute(new ListEvidencesQuery(memberId, workspace.getId(), null, "PRU-7")))
+                .extracting(view -> view.evidence().getId())
+                .containsExactly(ofSubtask.evidence().getId());
+        assertThat(list.execute(new ListEvidencesQuery(memberId, workspace.getId(), "PRU-1", null)))
+                .extracting(view -> view.evidence().getId(), EvidenceView::subtaskKey)
+                .containsExactly(tuple(ofStory.evidence().getId(), null), tuple(ofSubtask.evidence().getId(), "PRU-7"));
+    }
+
+    @Test
+    void removingAndTyingASubtaskEvidenceIsRecordedOnTheSubtask() {
+        subtask();
+        UUID id = uploadedToSubtask(memberId, null).evidence().getId();
+
+        new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity, evidenceSubtasks)
+                .execute(new LinkEvidenceCommand(memberId, workspace.getId(), id, criterion.id()));
+        new DeleteEvidenceService(evidences, evidenceRepository, storage, activity, evidenceSubtasks)
+                .execute(new DeleteEvidenceCommand(memberId, workspace.getId(), id));
+
+        assertThat(history()).extracting(Activity::type, Activity::subtaskKey).containsExactly(
+                tuple(ActivityType.EVIDENCE_ADDED, "PRU-7"),
+                tuple(ActivityType.EVIDENCE_LINKED, "PRU-7"),
+                tuple(ActivityType.EVIDENCE_REMOVED, "PRU-7"));
+    }
+
+    @Test
+    void anUnknownSubtaskAndAStrangerGetNotFound() {
+        subtask();
+
+        assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), null, "PRU-99", null, new ByteArrayInputStream(png(20)))))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> uploadedToSubtask(strangerId, null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(evidenceRepository.count()).isZero();
+    }
+
     @Test
     void anUploadStoresTheFileUnderAServerKeyWithItsHashSizeAuthorAndHistory() throws Exception {
         byte[] content = png(40);
 
-        EvidenceView view = upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "pru-1", null, new ByteArrayInputStream(content)));
+        EvidenceView view = upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "pru-1", null, null, new ByteArrayInputStream(content)));
 
         Evidence evidence = view.evidence();
         assertThat(evidence.getStorageKey()).matches("2026/11/[0-9a-f-]{36}\\.png");
@@ -236,7 +310,7 @@ class EvidenceServicesTest {
             return Optional.empty();
         };
 
-        upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, new ByteArrayInputStream(content)));
+        upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, null, new ByteArrayInputStream(content)));
 
         assertThat(seen).containsExactly("image/png:40:true");
     }
@@ -244,7 +318,7 @@ class EvidenceServicesTest {
     @Test
     void contentThatIsNotAnAcceptedImageIsRefusedWhateverTheClientClaims() {
         for (byte[] content : List.of("plain text".getBytes(StandardCharsets.UTF_8), "GIF89a...".getBytes(StandardCharsets.US_ASCII), new byte[0])) {
-            assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, new ByteArrayInputStream(content))))
+            assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, null, new ByteArrayInputStream(content))))
                     .isInstanceOfSatisfying(EvidenceRejectedException.class, rejected -> assertThat(rejected.getReason()).isEqualTo(EvidenceRejection.UNSUPPORTED_TYPE));
         }
 
@@ -254,7 +328,7 @@ class EvidenceServicesTest {
 
     @Test
     void aFileOverTheLimitIsRefusedAndLeavesNothingBehind() {
-        assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, new ByteArrayInputStream(png((int) MAX_SIZE + 1)))))
+        assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, null, new ByteArrayInputStream(png((int) MAX_SIZE + 1)))))
                 .isInstanceOfSatisfying(EvidenceRejectedException.class, rejected -> assertThat(rejected.getReason()).isEqualTo(EvidenceRejection.TOO_LARGE));
 
         assertThat(storage.keys()).isEmpty();
@@ -264,7 +338,7 @@ class EvidenceServicesTest {
 
     @Test
     void aFileOfExactlyTheLimitIsAccepted() {
-        EvidenceView view = upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, new ByteArrayInputStream(png((int) MAX_SIZE))));
+        EvidenceView view = upload().execute(new UploadEvidenceCommand(memberId, workspace.getId(), "PRU-1", null, null, new ByteArrayInputStream(png((int) MAX_SIZE))));
 
         assertThat(view.evidence().getSize()).isEqualTo(MAX_SIZE);
     }
@@ -279,7 +353,7 @@ class EvidenceServicesTest {
             }
         };
 
-        assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(strangerId, workspace.getId(), "PRU-1", null, content)))
+        assertThatThrownBy(() -> upload().execute(new UploadEvidenceCommand(strangerId, workspace.getId(), "PRU-1", null, null, content)))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(closed).isTrue();
         assertThat(storage.keys()).isEmpty();
@@ -311,13 +385,13 @@ class EvidenceServicesTest {
         EvidenceView first = uploaded(memberId, null);
         EvidenceView second = uploaded(ownerId, null);
 
-        List<EvidenceView> listed = new ListEvidencesService(stories, evidenceRepository, authors)
-                .execute(new ListEvidencesQuery(ownerId, workspace.getId(), "PRU-1"));
+        List<EvidenceView> listed = new ListEvidencesService(stories, subtasks, evidenceRepository, authors)
+                .execute(new ListEvidencesQuery(ownerId, workspace.getId(), "PRU-1", null));
         assertThat(listed).extracting(view -> view.evidence().getId()).containsExactly(first.evidence().getId(), second.evidence().getId());
         assertThat(new GetEvidenceService(evidences, authors).execute(new GetEvidenceQuery(ownerId, workspace.getId(), first.evidence().getId())).authorName())
                 .isEqualTo("Ada");
 
-        assertThatThrownBy(() -> new ListEvidencesService(stories, evidenceRepository, authors).execute(new ListEvidencesQuery(strangerId, workspace.getId(), "PRU-1")))
+        assertThatThrownBy(() -> new ListEvidencesService(stories, subtasks, evidenceRepository, authors).execute(new ListEvidencesQuery(strangerId, workspace.getId(), "PRU-1", null)))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> new GetEvidenceService(evidences, authors).execute(new GetEvidenceQuery(memberId, UUID.randomUUID(), first.evidence().getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -354,16 +428,16 @@ class EvidenceServicesTest {
     void eachViewerSeesWhichEvidencesTheyCanRemove() {
         uploaded(memberId, null);
         uploaded(otherMemberId, null);
-        ListEvidencesService list = new ListEvidencesService(stories, evidenceRepository, authors);
+        ListEvidencesService list = new ListEvidencesService(stories, subtasks, evidenceRepository, authors);
 
-        assertThat(list.execute(new ListEvidencesQuery(memberId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, false);
-        assertThat(list.execute(new ListEvidencesQuery(adminId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, true);
-        assertThat(list.execute(new ListEvidencesQuery(ownerId, workspace.getId(), "PRU-1"))).extracting(EvidenceView::removable).containsExactly(true, true);
+        assertThat(list.execute(new ListEvidencesQuery(memberId, workspace.getId(), "PRU-1", null))).extracting(EvidenceView::removable).containsExactly(true, false);
+        assertThat(list.execute(new ListEvidencesQuery(adminId, workspace.getId(), "PRU-1", null))).extracting(EvidenceView::removable).containsExactly(true, true);
+        assertThat(list.execute(new ListEvidencesQuery(ownerId, workspace.getId(), "PRU-1", null))).extracting(EvidenceView::removable).containsExactly(true, true);
     }
 
     @Test
     void ownersAndAdminsRemoveAnyEvidenceButOtherMembersOnlyTheirOwn() {
-        DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
+        DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity, evidenceSubtasks);
         Evidence removedByAdmin = uploaded(memberId, null).evidence();
         Evidence removedByOwner = uploaded(memberId, null).evidence();
 
@@ -382,7 +456,7 @@ class EvidenceServicesTest {
     @Test
     void theAuthorRemovesTheirEvidenceAndTheFileGoesWithTheRecord() {
         Evidence evidence = uploaded(memberId, null).evidence();
-        DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
+        DeleteEvidenceService delete = new DeleteEvidenceService(evidences, evidenceRepository, storage, activity, evidenceSubtasks);
 
         assertThatThrownBy(() -> delete.execute(new DeleteEvidenceCommand(strangerId, workspace.getId(), evidence.getId())))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -398,7 +472,7 @@ class EvidenceServicesTest {
     @Test
     void anyMemberTiesAnEvidenceToACriterionOfItsStoryAndTheHistoryKeepsTheTexts() {
         Evidence evidence = uploaded(memberId, null).evidence();
-        LinkEvidenceService link = new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity);
+        LinkEvidenceService link = new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity, evidenceSubtasks);
 
         assertThat(link.execute(new LinkEvidenceCommand(ownerId, workspace.getId(), evidence.getId(), criterion.id())).evidence().getCriterionId())
                 .isEqualTo(criterion.id());
@@ -416,7 +490,7 @@ class EvidenceServicesTest {
     @Test
     void aCriterionOfAnotherStoryOrAnUnknownOneCannotBeTied() {
         Evidence evidence = uploaded(memberId, null).evidence();
-        LinkEvidenceService link = new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity);
+        LinkEvidenceService link = new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity, evidenceSubtasks);
 
         for (UUID foreign : List.of(otherStory.getAcceptanceCriteria().get(0).id(), UUID.randomUUID())) {
             assertThatThrownBy(() -> link.execute(new LinkEvidenceCommand(memberId, workspace.getId(), evidence.getId(), foreign)))
@@ -495,6 +569,11 @@ class EvidenceServicesTest {
         }
 
         @Override
+        public List<Evidence> findOfSubtask(UUID subtaskId) {
+            return rows.values().stream().filter(evidence -> subtaskId.equals(evidence.getSubtaskId())).toList();
+        }
+
+        @Override
         public List<Evidence> findOfStory(UUID storyId) {
             return rows.values().stream().filter(evidence -> evidence.getStoryId().equals(storyId)).toList();
         }
@@ -539,7 +618,7 @@ class EvidenceServicesTest {
                 return false;
             }
 
-            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getCriterionId(), newKey, contentType,
+            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getSubtaskId(), current.getCriterionId(), newKey, contentType,
                     size, sha256, current.getAuthorId(), current.getCreatedAt(), true));
             return true;
         }
@@ -547,7 +626,7 @@ class EvidenceServicesTest {
         @Override
         public void markOptimized(UUID id) {
             Evidence current = rows.get(id);
-            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getCriterionId(), current.getStorageKey(),
+            rows.put(id, Evidence.restore(id, current.getWorkspaceId(), current.getStoryId(), current.getSubtaskId(), current.getCriterionId(), current.getStorageKey(),
                     current.getContentType(), current.getSize(), current.getSha256(), current.getAuthorId(), current.getCreatedAt(), true));
         }
 

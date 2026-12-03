@@ -10,6 +10,7 @@ import java.util.UUID;
 @Schema(description = "An image attached to a story. The file is downloaded from the content endpoint, never from a public URL")
 public record EvidenceResponse(
         UUID id,
+        @Schema(description = "The subtask it was attached to; null when it was attached to the story itself") String subtaskKey,
         @Schema(description = "The acceptance criterion it proves; null when it is about the story as a whole") UUID criterionId,
         @Schema(example = "image/png") String contentType,
         @Schema(description = "Size in bytes") long size,
@@ -27,6 +28,7 @@ public record EvidenceResponse(
 
         return new EvidenceResponse(
                 evidence.getId(),
+                view.subtaskKey(),
                 evidence.getCriterionId(),
                 evidence.getContentType(),
                 evidence.getSize(),

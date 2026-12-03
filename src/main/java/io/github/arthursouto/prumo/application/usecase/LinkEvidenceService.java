@@ -19,17 +19,20 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceAuthors authors;
     private final ActivityLog activity;
+    private final EvidenceSubtasks subtasks;
 
     public LinkEvidenceService(EvidenceAccess evidences,
                                StoryRepositoryPort storyRepository,
                                EvidenceRepositoryPort evidenceRepository,
                                EvidenceAuthors authors,
-                               ActivityLog activity) {
+                               ActivityLog activity,
+                               EvidenceSubtasks subtasks) {
         this.evidences = evidences;
         this.storyRepository = storyRepository;
         this.evidenceRepository = evidenceRepository;
         this.authors = authors;
         this.activity = activity;
+        this.subtasks = subtasks;
     }
 
     @Override
@@ -46,7 +49,7 @@ public class LinkEvidenceService implements LinkEvidenceUseCase {
         }
 
         Evidence saved = evidenceRepository.save(evidence);
-        activity.record(saved.getWorkspaceId(), saved.getStoryId(), Actor.user(command.userId()),
+        activity.record(saved.getWorkspaceId(), saved.getStoryId(), subtasks.key(saved), Actor.user(command.userId()),
                 command.criterionId() == null ? ActivityType.EVIDENCE_UNLINKED : ActivityType.EVIDENCE_LINKED,
                 before, EvidenceCriteria.text(story, saved.getCriterionId()));
 
