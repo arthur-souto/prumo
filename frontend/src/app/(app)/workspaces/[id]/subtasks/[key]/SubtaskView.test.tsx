@@ -14,12 +14,13 @@ const item = subtask({ key: "PRU-11", storyKey: "PRU-1", title: "Write the tests
 /** What the page loads on its own. */
 const sections = [
   { method: "GET", path: `${BASE}/comments`, body: [] },
+  { method: "GET", path: `${BASE}/evidences`, body: [] },
   { method: "GET", path: `${BASE}/activity`, body: [] },
 ];
 
 function render(initial: Subtask = item, canBranch = true, permissions: readonly Permission[] = ROLE_PERMISSIONS.OWNER) {
   return renderWithProviders(
-    <SubtaskView workspaceId="w1" initial={initial} storyTitle="Reset password" repository={repository()} canBranch={canBranch} />,
+    <SubtaskView workspaceId="w1" initial={initial} storyTitle="Reset password" criteria={[]} storyVersion="1" repository={repository()} canBranch={canBranch} />,
     { permissions },
   );
 }
@@ -32,6 +33,15 @@ describe("SubtaskView", () => {
 
     expect(screen.getByRole("link", { name: "Back to PRU-1" })).toHaveAttribute("href", "/workspaces/w1/board");
     expect(screen.getByText(/Subtask of PRU-1/)).toHaveTextContent("Reset password");
+  });
+
+  it("has an evidence section of its own", async () => {
+    const fetch = mockFetch(sections);
+
+    render();
+
+    expect(await screen.findByRole("heading", { name: "Evidence" })).toBeInTheDocument();
+    expect(fetch.mock.calls.map(([url]) => String(url))).toContain(`${BASE}/evidences`);
   });
 
   it("saves the title and description", async () => {

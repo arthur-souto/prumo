@@ -67,6 +67,8 @@ public final class WorkspaceRoutes {
 
             route("POST", W + "/stories/{key}/evidences", Permission.EDIT_STORIES),
             route("GET", W + "/stories/{key}/evidences", Permission.VIEW),
+            route("POST", W + "/subtasks/{key}/evidences", Permission.EDIT_STORIES),
+            route("GET", W + "/subtasks/{key}/evidences", Permission.VIEW),
             route("GET", W + "/evidences/{evidenceId}", Permission.VIEW),
             route("GET", W + "/evidences/{evidenceId}/content", Permission.VIEW),
             route("PUT", W + "/evidences/{evidenceId}/criterion", Permission.EDIT_STORIES),

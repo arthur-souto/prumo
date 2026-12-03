@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.config;
 
+import io.github.arthursouto.prumo.application.usecase.EvidenceSubtasks;
 import io.github.arthursouto.prumo.application.usecase.ListWorkspaceOverviewsService;
 import io.github.arthursouto.prumo.application.port.in.ListWorkspaceOverviewsUseCase;
 import io.github.arthursouto.prumo.application.port.in.AcceptInviteUseCase;
@@ -962,8 +963,13 @@ public class UseCaseConfig {
     }
 
     @Bean
-    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository, WorkspaceAccess access) {
-        return new EvidenceAuthors(userRepository, access);
+    EvidenceAuthors evidenceAuthors(UserRepositoryPort userRepository, WorkspaceAccess access, EvidenceSubtasks subtasks) {
+        return new EvidenceAuthors(userRepository, access, subtasks);
+    }
+
+    @Bean
+    EvidenceSubtasks evidenceSubtasks(SubtaskRepositoryPort subtaskRepository) {
+        return new EvidenceSubtasks(subtaskRepository);
     }
 
     @Bean
@@ -972,8 +978,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    ListEvidencesUseCase listEvidencesUseCase(StoryLookup stories, EvidenceRepositoryPort evidenceRepository, EvidenceAuthors authors) {
-        return new ListEvidencesService(stories, evidenceRepository, authors);
+    ListEvidencesUseCase listEvidencesUseCase(StoryLookup stories, SubtaskLookup subtasks, EvidenceRepositoryPort evidenceRepository, EvidenceAuthors authors) {
+        return new ListEvidencesService(stories, subtasks, evidenceRepository, authors);
     }
 
     @Bean
@@ -985,8 +991,8 @@ public class UseCaseConfig {
     DeleteEvidenceUseCase deleteEvidenceUseCase(EvidenceAccess evidences,
                                                 EvidenceRepositoryPort evidenceRepository,
                                                 EvidenceStoragePort storage,
-                                                ActivityLog activity) {
-        return new DeleteEvidenceService(evidences, evidenceRepository, storage, activity);
+                                                ActivityLog activity, EvidenceSubtasks subtasks) {
+        return new DeleteEvidenceService(evidences, evidenceRepository, storage, activity, subtasks);
     }
 
     @Bean
@@ -994,8 +1000,8 @@ public class UseCaseConfig {
                                             StoryRepositoryPort storyRepository,
                                             EvidenceRepositoryPort evidenceRepository,
                                             EvidenceAuthors authors,
-                                            ActivityLog activity) {
-        return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity);
+                                            ActivityLog activity, EvidenceSubtasks subtasks) {
+        return new LinkEvidenceService(evidences, storyRepository, evidenceRepository, authors, activity, subtasks);
     }
 
     @Bean
@@ -1021,6 +1027,7 @@ public class UseCaseConfig {
 
     @Bean
     UploadEvidenceUseCase uploadEvidenceUseCase(StoryLookup stories,
+                                                SubtaskLookup subtasks,
                                                 EvidenceRepositoryPort evidenceRepository,
                                                 EvidenceStoragePort storage,
                                                 MediaTypeDetectorPort detector,
@@ -1029,7 +1036,7 @@ public class UseCaseConfig {
                                                 EvidenceAuthors authors,
                                                 ActivityLog activity,
                                                 StorageProperties properties) {
-        return new UploadEvidenceService(stories, evidenceRepository, storage, detector, optimizer, keys, authors, activity, properties.maxFileSize().toBytes());
+        return new UploadEvidenceService(stories, subtasks, evidenceRepository, storage, detector, optimizer, keys, authors, activity, properties.maxFileSize().toBytes());
     }
 
     @Bean

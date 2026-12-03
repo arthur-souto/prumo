@@ -5,7 +5,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * An image attached to a story as proof of work, optionally tied to one of its acceptance criteria. The file itself
+ * An image attached to a story, or to one of its subtasks, as proof of work, optionally tied to one of the story's
+ * acceptance criteria. The file itself
  * lives in the evidence storage under {@code storageKey}, a relative and opaque key; the database never holds a URL or
  * an absolute path. {@code optimized} tells whether the file already went through the conversion to a lighter format,
  * converted or kept as it was; uploads go through it right away, older files are converted later.
@@ -15,6 +16,7 @@ public final class Evidence {
     private final UUID id;
     private final UUID workspaceId;
     private final UUID storyId;
+    private final UUID subtaskId;
     private UUID criterionId;
     private final String storageKey;
     private final String contentType;
@@ -27,6 +29,7 @@ public final class Evidence {
     private Evidence(UUID id,
                      UUID workspaceId,
                      UUID storyId,
+                     UUID subtaskId,
                      UUID criterionId,
                      String storageKey,
                      String contentType,
@@ -38,6 +41,7 @@ public final class Evidence {
         this.id = id;
         this.workspaceId = workspaceId;
         this.storyId = storyId;
+        this.subtaskId = subtaskId;
         this.criterionId = criterionId;
         this.storageKey = storageKey;
         this.contentType = contentType;
@@ -50,18 +54,20 @@ public final class Evidence {
 
     public static Evidence create(UUID workspaceId,
                                   UUID storyId,
+                                  UUID subtaskId,
                                   UUID criterionId,
                                   String storageKey,
                                   String contentType,
                                   long size,
                                   String sha256,
                                   UUID authorId) {
-        return new Evidence(UUID.randomUUID(), workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, Instant.now(), true);
+        return new Evidence(UUID.randomUUID(), workspaceId, storyId, subtaskId, criterionId, storageKey, contentType, size, sha256, authorId, Instant.now(), true);
     }
 
     public static Evidence restore(UUID id,
                                    UUID workspaceId,
                                    UUID storyId,
+                                   UUID subtaskId,
                                    UUID criterionId,
                                    String storageKey,
                                    String contentType,
@@ -70,7 +76,7 @@ public final class Evidence {
                                    UUID authorId,
                                    Instant createdAt,
                                    boolean optimized) {
-        return new Evidence(id, workspaceId, storyId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt, optimized);
+        return new Evidence(id, workspaceId, storyId, subtaskId, criterionId, storageKey, contentType, size, sha256, authorId, createdAt, optimized);
     }
 
     /** Ties the evidence to one of its story's acceptance criteria, or unties it with null. Returns true when it changed. */
@@ -97,6 +103,10 @@ public final class Evidence {
 
     public UUID getStoryId() {
         return storyId;
+    }
+
+    public UUID getSubtaskId() {
+        return subtaskId;
     }
 
     public UUID getCriterionId() {

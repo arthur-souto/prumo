@@ -28,6 +28,12 @@ Na interface, abra a história no quadro ou no backlog. A seção **Evidências*
 - **Ligar a um critério de aceite:** na imagem ampliada, escolha o critério em *Comprova o critério de aceite*. A miniatura passa a mostrar o texto do critério. *Nenhum* desfaz o vínculo. Só aparecem os critérios já salvos na história.
 - **Remover:** na imagem ampliada, o ícone de lixeira aparece para quem enviou e para donos e admins do workspace. A confirmação aparece dentro da própria janela da imagem.
 
+### Evidências em subtarefas
+
+A página da subtarefa tem a mesma seção **Evidências**, que mostra só as imagens daquela subtarefa. Elas também aparecem na história, identificadas com a chave da subtarefa, e a imagem ampliada leva até ela. Os critérios de aceite disponíveis são os da história.
+
+Excluir a subtarefa **não apaga** as evidências: elas continuam na história, sem a identificação.
+
 <table>
   <tr>
     <td width="50%">
@@ -48,7 +54,9 @@ Pela API (todas as rotas exigem o token de acesso):
 | Ação | Rota |
 |---|---|
 | Enviar uma imagem | `POST /api/v1/workspaces/{id}/stories/{key}/evidences` (`multipart/form-data`, campo `file`) |
-| Listar as evidências da história | `GET /api/v1/workspaces/{id}/stories/{key}/evidences` |
+| Listar as evidências da história, com as das subtarefas | `GET /api/v1/workspaces/{id}/stories/{key}/evidences` |
+| Enviar uma imagem a uma subtarefa | `POST /api/v1/workspaces/{id}/subtasks/{key}/evidences` |
+| Listar as evidências da subtarefa | `GET /api/v1/workspaces/{id}/subtasks/{key}/evidences` |
 | Consultar uma evidência | `GET /api/v1/workspaces/{id}/evidences/{evidenceId}` |
 | Baixar a imagem | `GET /api/v1/workspaces/{id}/evidences/{evidenceId}/content` |
 | Ligar a um critério de aceite | `PUT /api/v1/workspaces/{id}/evidences/{evidenceId}/criterion` com `{"criterionId": "..."}` |
@@ -62,6 +70,8 @@ curl -H "Authorization: Bearer $TOKEN" \
   -F "file=@print.png" \
   http://localhost:8080/api/v1/workspaces/$WORKSPACE/stories/PRU-1/evidences
 ```
+
+A resposta traz `subtaskKey`, nulo quando a imagem foi anexada à própria história.
 
 No envio, o parâmetro opcional `criterionId` (`...?criterionId=<id>`) já liga a imagem a um critério.
 
@@ -353,7 +363,6 @@ Por que o download passa por um endpoint autenticado:
 
 Pontos conhecidos que ficaram de fora, com o caminho sugerido para cada um:
 
-- **Evidências em subtarefas.** Hoje uma evidência pertence a uma história (e, opcionalmente, a um critério de aceite dela). Para anexar a uma subtarefa, o caminho é uma coluna opcional `subtask_id` em `story_evidences`, com a mesma regra de integridade do critério (a subtarefa precisa ser da mesma história).
 - **Miniaturas próprias.** A galeria mostra a imagem inteira reduzida pelo navegador. A conversão para WebP deixa os arquivos pequenos, mas uma história com muitos prints grandes baixa tudo. Gerar uma miniatura no envio (uma segunda chave no storage) resolveria.
 - **Várias réplicas do backend.** A [manutenção noturna](#manutenção-noturna) roda em todas as réplicas ao mesmo tempo, sem trava entre elas. Não há risco de perder ou corromper dados (a troca de arquivo é um `UPDATE` condicional e apagar é idempotente), mas o trabalho se repete e o log pode registrar falhas que se resolvem sozinhas. Com mais de uma réplica, deixe a manutenção ligada em só uma (`PRUMO_STORAGE_WEBP_CONVERT_STORED=false` e `PRUMO_STORAGE_CLEANUP_ENABLED=false` nas outras) ou adicione uma trava distribuída (por exemplo, ShedLock).
 - **Perfil de cor.** O WebP gerado não leva o perfil ICC do original. Fotos em Display P3 podem ficar com cores um pouco diferentes; prints de tela não são afetados.

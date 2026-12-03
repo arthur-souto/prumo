@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, ExternalLink, ImageOff, ImagePlus, ListChecks, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, ImageOff, ImagePlus, ListChecks, ListTree, Trash2 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +21,8 @@ const ACCEPT = "image/png,image/jpeg,image/webp";
 
 type EvidencesProps = {
   workspaceId: string;
-  storyKey: string;
+  /** The story or subtask the evidences are of, e.g. `stories/PRU-1`. A story also shows those of its subtasks. */
+  scope: `stories/${string}` | `subtasks/${string}`;
   /** The story's saved acceptance criteria, the ones an evidence can be tied to. */
   criteria: ChecklistItem[];
   /** Changes when the story is saved; removing a criterion unties its evidences, so the list is loaded again. */
@@ -38,12 +40,13 @@ function imagesIn(files: FileList | null | undefined) {
   return Array.from(files ?? []);
 }
 
-export function Evidences({ workspaceId, storyKey, criteria, version, onChange }: EvidencesProps) {
+export function Evidences({ workspaceId, scope, criteria, version, onChange }: EvidencesProps) {
   const { t, locale } = useI18n();
   /* Viewers open the evidence; adding it or linking it to a criterion needs EDIT_STORIES. Removal follows `removable`. */
   const canEdit = useCan()("EDIT_STORIES");
   const toast = useToast();
   const base = `/api/workspaces/${workspaceId}`;
+  const [owner, itemKey] = scope.split("/");
   const input = useRef<HTMLInputElement>(null);
   const [evidences, setEvidences] = useState<Evidence[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,13 +61,13 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
 
   const load = useCallback(
     () =>
-      sendJson<Evidence[]>(`${base}/stories/${storyKey}/evidences`, "GET").then((result) => {
+      sendJson<Evidence[]>(`${base}/${scope}/evidences`, "GET").then((result) => {
         setFailed(!result.ok);
         if (result.ok && result.data) setEvidences(result.data);
       }),
-    [base, storyKey],
+    [base, scope],
   );
-  const source = `${base}/stories/${storyKey}`;
+  const source = `${base}/${scope}`;
   const [seenSource, setSeenSource] = useState(source);
 
   if (seenSource !== source) {
@@ -98,7 +101,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
       let attached = 0;
 
       for (const file of images) {
-        const result = await uploadFile<Evidence>(`${base}/stories/${storyKey}/evidences`, file);
+        const result = await uploadFile<Evidence>(`${base}/${scope}/evidences`, file);
 
         if (result.ok && result.data) {
           attached += 1;
@@ -115,7 +118,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
         toast({ tone: "success", title: t("evidences.uploaded", { count: attached }) });
       }
     },
-    [base, storyKey, t, toast, onChange],
+    [base, scope, t, toast, onChange],
   );
 
   useEffect(() => {
@@ -194,7 +197,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
 
   /** The downloaded file's name, without extension (the server adds it from the image type). */
   function fileName(index: number) {
-    return t("evidences.fileName", { key: storyKey, index: index + 1 });
+    return t("evidences.fileName", { key: itemKey, index: index + 1 });
   }
 
   function contentUrl(evidence: Evidence) {
@@ -211,6 +214,11 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
     return new Intl.NumberFormat(locale, { style: "unit", unit, maximumFractionDigits: 1 }).format(value);
   }
 
+  /** On a story, the subtask an evidence came from. */
+  function originOf(evidence: Evidence) {
+    return owner === "stories" ? evidence.subtaskKey : null;
+  }
+
   const list = evidences ?? [];
   const current = viewing === null ? null : (list[viewing] ?? null);
 
@@ -220,9 +228,9 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
   }
 
   return (
-    <section className={styles.section} aria-labelledby={`evidences-${storyKey}`}>
+    <section className={styles.section} aria-labelledby={`evidences-${itemKey}`}>
       <div className={styles.header}>
-        <h3 id={`evidences-${storyKey}`} className={styles.title}>
+        <h3 id={`evidences-${itemKey}`} className={styles.title}>
           {t("evidences.title")}
           {list.length > 0 ? <span className={styles.count}>{list.length}</span> : null}
         </h3>
@@ -285,6 +293,12 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
                     <Image className={styles.thumbnail} src={contentUrl(evidence)} alt="" width={160} height={120} unoptimized onError={() => markBroken(evidence.id)} />
                   )}
                 </button>
+                {originOf(evidence) ? (
+                  <span className={styles.criterion}>
+                    <ListTree size={12} aria-hidden="true" />
+                    <span className={styles.criterionText}>{t("evidences.fromSubtask", { key: originOf(evidence) ?? "" })}</span>
+                  </span>
+                ) : null}
                 {criterionText(evidence) ? (
                   <span className={styles.criterion}>
                     <ListChecks size={12} aria-hidden="true" />
@@ -349,6 +363,11 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
               <span>{t("evidences.byAuthor", { name: current.authorName ?? t("evidences.removedUser") })}</span>
               <time dateTime={current.createdAt}>{when(current.createdAt)}</time>
               <span>{size(current.size)}</span>
+              {originOf(current) ? (
+                <Link className={styles.link} href={`/workspaces/${workspaceId}/subtasks/${originOf(current)}`}>
+                  {t("evidences.fromSubtask", { key: originOf(current) ?? "" })}
+                </Link>
+              ) : null}
               <span className={styles.metaActions}>
                 {list.length > 1 ? (
                   <>

@@ -17,6 +17,8 @@ public interface SubtaskRepositoryPort {
 
     List<Subtask> findAllByStoryId(UUID storyId);
 
+    List<Subtask> findAllByIds(Collection<UUID> ids);
+
     List<Subtask> findAllByWorkspaceIdAndKeys(UUID workspaceId, Collection<String> keys);
 
     Map<UUID, SubtaskProgress> progressByStoryIds(Collection<UUID> storyIds);

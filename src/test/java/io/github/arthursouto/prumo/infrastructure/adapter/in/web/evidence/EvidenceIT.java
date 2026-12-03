@@ -398,6 +398,40 @@ class EvidenceIT {
     }
 
     @Test
+    void anEvidenceOfASubtaskShowsOnItsStoryAndStaysThereWhenTheSubtaskIsRemoved() throws Exception {
+        Account owner = account();
+        Story story = storyOf(owner);
+        String workspace = "/api/v1/workspaces/" + story.workspaceId();
+        JsonNode subtask = body(mockMvc.perform(as(owner, post(workspace + "/stories/" + story.key() + "/subtasks")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Wire the form\"}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+        String key = subtask.get("key").asString();
+        MockMultipartHttpServletRequestBuilder request = multipart(workspace + "/subtasks/" + key + "/evidences");
+        request.file(new MockMultipartFile("file", "print.png", "image/png", PNG));
+        JsonNode evidence = body(mockMvc.perform(as(owner, request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtaskKey").value(key))
+                .andReturn());
+        uploaded(owner, story);
+
+        mockMvc.perform(as(owner, get(workspace + "/subtasks/" + key + "/evidences")))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(evidence.get("id").asString()));
+        mockMvc.perform(as(owner, get(workspace + "/stories/" + story.key() + "/evidences")))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].subtaskKey").value(key))
+                .andExpect(jsonPath("$[1].subtaskKey").doesNotExist());
+
+        mockMvc.perform(as(owner, delete(workspace + "/subtasks/" + key))).andExpect(status().isNoContent());
+
+        mockMvc.perform(as(owner, get(workspace + "/stories/" + story.key() + "/evidences")))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].subtaskKey").doesNotExist());
+        assertThat(STORAGE.resolve(storageKeyOf(evidence))).exists();
+    }
+
+    @Test
     void deletingTheStoryRemovesItsFilesFromDisk() throws Exception {
         Account owner = account();
         Story story = storyOf(owner);

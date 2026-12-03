@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.domain.model.story.Subtask;
 import io.github.arthursouto.prumo.application.exceptions.EvidenceRejectedException;
 import io.github.arthursouto.prumo.application.exceptions.EvidenceRejection;
 import io.github.arthursouto.prumo.application.port.in.UploadEvidenceUseCase;
@@ -42,6 +43,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     private static final int HEAD_SIZE = 8192;
 
     private final StoryLookup stories;
+    private final SubtaskLookup subtasks;
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
     private final MediaTypeDetectorPort detector;
@@ -52,6 +54,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     private final long maxSize;
 
     public UploadEvidenceService(StoryLookup stories,
+                                 SubtaskLookup subtasks,
                                  EvidenceRepositoryPort evidenceRepository,
                                  EvidenceStoragePort storage,
                                  MediaTypeDetectorPort detector,
@@ -61,6 +64,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
                                  ActivityLog activity,
                                  long maxSize) {
         this.stories = stories;
+        this.subtasks = subtasks;
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
         this.detector = detector;
@@ -74,7 +78,12 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
     @Override
     public EvidenceView execute(UploadEvidenceCommand command) {
         try (InputStream content = command.content()) {
-            UserStory story = stories.require(command.userId(), command.workspaceId(), command.storyKey(), Permission.EDIT_STORIES);
+            Subtask subtask = command.subtaskKey() == null
+                    ? null
+                    : subtasks.require(command.userId(), command.workspaceId(), command.subtaskKey(), Permission.EDIT_STORIES);
+            UserStory story = subtask == null
+                    ? stories.require(command.userId(), command.workspaceId(), command.storyKey(), Permission.EDIT_STORIES)
+                    : subtasks.storyOf(subtask);
             EvidenceCriteria.require(story, command.criterionId());
             byte[] head = content.readNBytes(HEAD_SIZE);
             String contentType = detector.detect(head)
@@ -89,7 +98,7 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
 
             storage.put(key, new ByteArrayInputStream(file.content()), file.contentType());
 
-            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), command.criterionId(), key, file.contentType(),
+            Evidence evidence = Evidence.create(command.workspaceId(), story.getId(), subtask == null ? null : subtask.getId(), command.criterionId(), key, file.contentType(),
                     file.content().length, sha256Hex(file.content()), command.userId());
 
             Evidence saved;
@@ -101,7 +110,8 @@ public class UploadEvidenceService implements UploadEvidenceUseCase {
                 throw exception;
             }
 
-            activity.record(saved.getWorkspaceId(), saved.getStoryId(), Actor.user(command.userId()), ActivityType.EVIDENCE_ADDED,
+            activity.record(saved.getWorkspaceId(), saved.getStoryId(), subtask == null ? null : subtask.getKey(),
+                    Actor.user(command.userId()), ActivityType.EVIDENCE_ADDED,
                     null, EvidenceCriteria.text(story, saved.getCriterionId()));
 
             return authors.view(command.userId(), saved);

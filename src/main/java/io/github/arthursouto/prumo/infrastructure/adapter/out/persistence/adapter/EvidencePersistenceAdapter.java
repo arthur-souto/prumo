@@ -51,6 +51,14 @@ public class EvidencePersistenceAdapter implements EvidenceRepositoryPort {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Evidence> findOfSubtask(UUID subtaskId) {
+        return repository.findBySubtaskIdOrderByCreatedAtAsc(subtaskId).stream()
+                .map(EvidencePersistenceAdapter::toDomain)
+                .toList();
+    }
+
+    @Override
     @Transactional
     public void unlinkCriteriaNotIn(UUID storyId, Collection<UUID> criterionIds) {
         if (criterionIds.isEmpty()) {
@@ -104,6 +112,7 @@ public class EvidencePersistenceAdapter implements EvidenceRepositoryPort {
         entity.setId(evidence.getId());
         entity.setWorkspaceId(evidence.getWorkspaceId());
         entity.setStoryId(evidence.getStoryId());
+        entity.setSubtaskId(evidence.getSubtaskId());
         entity.setCriterionId(evidence.getCriterionId());
         entity.setStorageKey(evidence.getStorageKey());
         entity.setContentType(evidence.getContentType());
@@ -120,6 +129,7 @@ public class EvidencePersistenceAdapter implements EvidenceRepositoryPort {
                 entity.getId(),
                 entity.getWorkspaceId(),
                 entity.getStoryId(),
+                entity.getSubtaskId(),
                 entity.getCriterionId(),
                 entity.getStorageKey(),
                 entity.getContentType(),

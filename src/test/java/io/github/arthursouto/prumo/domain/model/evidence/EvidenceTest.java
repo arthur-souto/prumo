@@ -11,7 +11,7 @@ class EvidenceTest {
     private final UUID author = UUID.randomUUID();
 
     private Evidence evidence(UUID criterionId) {
-        return Evidence.create(UUID.randomUUID(), UUID.randomUUID(), criterionId, "2026/11/a.png", "image/png", 10, "ab".repeat(32), author);
+        return Evidence.create(UUID.randomUUID(), UUID.randomUUID(), null, criterionId, "2026/11/a.png", "image/png", 10, "ab".repeat(32), author);
     }
 
     @Test
@@ -42,7 +42,7 @@ class EvidenceTest {
         assertThat(evidence(null).isUploadedBy(author)).isTrue();
         assertThat(evidence(null).isUploadedBy(UUID.randomUUID())).isFalse();
 
-        Evidence orphan = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, "k", "image/png", 1, "x", null, null, false);
+        Evidence orphan = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, null, "k", "image/png", 1, "x", null, null, false);
         assertThat(orphan.isUploadedBy(author)).isFalse();
     }
 }

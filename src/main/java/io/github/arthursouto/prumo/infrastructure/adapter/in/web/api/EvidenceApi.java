@@ -53,6 +53,27 @@ public interface EvidenceApi {
             @Parameter(description = "An acceptance criterion of the story to tie it to") @RequestParam(required = false) UUID criterionId
     );
 
+    @Operation(summary = "List the evidences of a subtask", description = "Oldest first.", security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/subtasks/{key}/evidences")
+    List<EvidenceResponse> ofSubtask(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId,
+            @PathVariable String key
+    );
+
+    @Operation(summary = "Attach an image to a subtask",
+            description = "Same rules as attaching to a story. The evidence also shows up on the subtask's story, and stays "
+                    + "there if the subtask is removed.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping(value = "/subtasks/{key}/evidences", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<EvidenceResponse> uploadToSubtask(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable UUID workspaceId,
+            @PathVariable String key,
+            @RequestPart("file") MultipartFile file,
+            @Parameter(description = "An acceptance criterion of the subtask's story to tie it to") @RequestParam(required = false) UUID criterionId
+    );
+
     @Operation(summary = "Download an evidence's image",
             description = "Same access as the story. Streams the file, or redirects (302) to a temporary URL when the storage driver offers one.",
             security = @SecurityRequirement(name = "bearerAuth"),

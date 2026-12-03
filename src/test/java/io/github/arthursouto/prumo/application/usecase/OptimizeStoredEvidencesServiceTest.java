@@ -53,7 +53,7 @@ class OptimizeStoredEvidencesServiceTest {
 
     private Evidence stored(String key, byte[] content, String contentType, boolean optimized) {
         storage.put(key, new ByteArrayInputStream(content), contentType);
-        Evidence evidence = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), key, contentType,
+        Evidence evidence = Evidence.restore(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, UUID.randomUUID(), key, contentType,
                 content.length, UploadEvidenceService.sha256Hex(content), UUID.randomUUID(), Instant.parse("2026-01-10T10:00:00Z"), optimized);
         repository.save(evidence);
         return evidence;

@@ -15,6 +15,8 @@ public interface EvidenceJpaRepository extends JpaRepository<EvidenceEntity, UUI
 
     List<EvidenceEntity> findByStoryIdOrderByCreatedAtAsc(UUID storyId);
 
+    List<EvidenceEntity> findBySubtaskIdOrderByCreatedAtAsc(UUID subtaskId);
+
     @Modifying
     @Query("update EvidenceEntity e set e.criterionId = null where e.storyId = :storyId and e.criterionId is not null and e.criterionId not in :kept")
     int unlinkCriteriaNotIn(@Param("storyId") UUID storyId, @Param("kept") Collection<UUID> kept);

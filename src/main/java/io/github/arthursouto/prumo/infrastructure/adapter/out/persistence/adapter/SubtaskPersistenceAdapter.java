@@ -46,6 +46,12 @@ public class SubtaskPersistenceAdapter implements SubtaskRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Subtask> findAllByIds(Collection<UUID> ids) {
+        return repository.findAllById(ids).stream().map(SubtaskMapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Subtask> findAllByWorkspaceIdAndKeys(UUID workspaceId, Collection<String> keys) {
         return repository.findByWorkspaceIdAndSubtaskKeyIn(workspaceId, keys).stream().map(SubtaskMapper::toDomain).toList();
     }

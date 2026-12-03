@@ -34,6 +34,8 @@ export default async function SubtaskPage({ params, searchParams }: SubtaskPageP
       workspaceId={workspace.id}
       initial={subtask}
       storyTitle={story.title}
+      criteria={story.acceptanceCriteria}
+      storyVersion={story.updatedAt}
       repository={repositories.find((candidate) => candidate.id === story.repositoryId)}
       canBranch={story.repositoryId !== null}
     />
