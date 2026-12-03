@@ -3,7 +3,7 @@
 import { Plus, Search } from "lucide-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useT } from "@/i18n/client";
 import { useCreateWorkspace } from "./CreateWorkspace";
 import styles from "./home.module.css";
@@ -15,9 +15,12 @@ export function WorkspaceList({ workspaces }: { workspaces: WorkspaceRow[] }) {
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
 
-  useEffect(() => {
+  const [seenParams, setSeenParams] = useState(params);
+
+  if (seenParams !== params) {
+    setSeenParams(params);
     setQuery(params.get("q") ?? "");
-  }, [params]);
+  }
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();

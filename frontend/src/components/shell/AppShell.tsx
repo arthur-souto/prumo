@@ -8,6 +8,7 @@ import { can } from "@/lib/permissions";
 import { PermissionsProvider } from "@/lib/permissions-context";
 import { RealtimeProvider } from "@/lib/realtime/RealtimeProvider";
 import { PresenceProvider } from "@/lib/realtime/presence";
+import { useStoredValue } from "@/lib/use-stored-value";
 import { Sidebar, type NavKey, type WorkspaceRef } from "./Sidebar";
 import { Topbar, type Crumb } from "./Topbar";
 import styles from "./shell.module.css";
@@ -25,8 +26,15 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
   const t = useT();
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
+  const [storedCollapse, storeCollapse] = useStoredValue(COLLAPSE_KEY);
+  const collapsed = storedCollapse === "1";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState(pathname);
+
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    setMenuOpen(false);
+  }
 
   const { workspace, active, crumbs, scroll } = useMemo(() => {
     const match = WORKSPACE_PATH.exec(pathname);
@@ -66,18 +74,6 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
     };
   }, [pathname, workspaces, t]);
 
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* storage unavailable: start expanded */
-    }
-  }, []);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
-
   /* A refused action means the role changed since the page loaded: refetch it so the interface shows the new permissions. */
   useEffect(() => {
     const refresh = () => router.refresh();
@@ -98,14 +94,7 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
   }, [menuOpen]);
 
   function toggle() {
-    setCollapsed((current) => {
-      try {
-        localStorage.setItem(COLLAPSE_KEY, current ? "0" : "1");
-      } catch {
-        /* the toggle still works for this visit */
-      }
-      return !current;
-    });
+    storeCollapse(collapsed ? "0" : "1");
   }
 
   return (

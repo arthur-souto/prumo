@@ -63,17 +63,19 @@ export function MembersTable({ workspaceId, workspaceName, userId, role }: Membe
   const [announcement, setAnnouncement] = useState("");
   const canManage = useCan()("MANAGE_MEMBERS");
 
-  const load = useCallback(async () => {
-    const result = await sendJson<Member[]>(base, "GET");
+  const load = useCallback(
+    () =>
+      sendJson<Member[]>(base, "GET").then((result) => {
+        if (result.ok && result.data) {
+          setMembers(result.data);
+          setStatus("ready");
+          return;
+        }
 
-    if (result.ok && result.data) {
-      setMembers(result.data);
-      setStatus("ready");
-      return;
-    }
-
-    setStatus("failed");
-  }, [base]);
+        setStatus("failed");
+      }),
+    [base],
+  );
 
   useEffect(() => {
     void load();

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readAccessToken = vi.fn(async (): Promise<string | undefined> => "tok");
-const backendFetch = vi.fn(async (_path: string, _init?: RequestInit): Promise<Response> => new Response(null, { status: 200 }));
+const backendFetch = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 200 }));
 vi.mock("@/lib/cookies", () => ({ readAccessToken }));
 vi.mock("@/lib/backend", () => ({ backendFetch }));
 

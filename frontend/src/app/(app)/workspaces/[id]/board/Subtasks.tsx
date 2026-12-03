@@ -2,7 +2,7 @@
 
 import { Copy, ExternalLink, GitBranch, GitMerge, GitPullRequest, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -122,20 +122,20 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
     [onProgress],
   );
 
+  const showLoadError = useEffectEvent((result: ApiResult<unknown>) => setError(errorMessage(t, result.code, result.reason)));
+
   useEffect(() => {
     let cancelled = false;
 
     sendJson<Subtask[]>(`${base}/stories/${story.key}/subtasks`, "GET").then((result) => {
       if (cancelled) return;
       if (result.ok && result.data) setItems(result.data);
-      else setError(errorMessage(t, result.code, result.reason));
+      else showLoadError(result);
     });
 
     return () => {
       cancelled = true;
     };
-    // loaded once per story; later changes are applied locally, and live ones below
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, story.key]);
 
   /* A colleague (or GitHub) changed a subtask of this story: read the list again. The card's progress comes with the

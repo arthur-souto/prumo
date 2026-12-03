@@ -37,22 +37,28 @@ export function MemberInvites({ workspaceId }: { workspaceId: string }) {
   const [actionError, setActionError] = useState<string>();
   const linkRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
-    setStatus("loading");
-    const result = await sendJson<Invite[]>(base, "GET");
+  const load = useCallback(
+    () =>
+      sendJson<Invite[]>(base, "GET").then((result) => {
+        if (result.ok && result.data) {
+          setInvites(result.data);
+          setStatus("ready");
+          return;
+        }
 
-    if (result.ok && result.data) {
-      setInvites(result.data);
-      setStatus("ready");
-      return;
-    }
-
-    setStatus("failed");
-  }, [base]);
+        setStatus("failed");
+      }),
+    [base],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  function reload() {
+    setStatus("loading");
+    return load();
+  }
 
   useEffect(() => {
     if (fresh) {
@@ -106,7 +112,7 @@ export function MemberInvites({ workspaceId }: { workspaceId: string }) {
     }
 
     setActionError(result.code === "conflict" ? t("invites.closed") : errorMessage(t, result.code));
-    if (result.code === "conflict") void load();
+    if (result.code === "conflict") void reload();
   }
 
   async function onRevoke() {
@@ -128,7 +134,7 @@ export function MemberInvites({ workspaceId }: { workspaceId: string }) {
     }
 
     setActionError(result.code === "conflict" ? t("invites.closed") : errorMessage(t, result.code));
-    if (result.code === "conflict") void load();
+    if (result.code === "conflict") void reload();
   }
 
   async function onCopy() {
@@ -215,7 +221,10 @@ export function MemberInvites({ workspaceId }: { workspaceId: string }) {
       ) : status === "failed" ? (
         <div className={styles.failed}>
           <Alert>{t("invites.failed")}</Alert>
-          <Button size="sm" onClick={() => void load()}>
+          <Button
+            size="sm"
+            onClick={() => void reload()}
+          >
             {t("common.retry")}
           </Button>
         </div>

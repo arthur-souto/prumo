@@ -13,7 +13,11 @@ function comment(id: string, body: string, authorId = "u-ana", mine = false): Co
   return { id, authorId, authorName: authorId === "u-me" ? "Me" : "Ana", authorAvatarUrl: null, subtaskKey: null, body, createdAt: "2026-12-01T10:00:00Z", editedAt: null, mine };
 }
 
-const data = ({ mine: _mine, ...rest }: Comment) => rest;
+function data(item: Comment) {
+  const shared: Partial<Comment> = { ...item };
+  delete shared.mine;
+  return shared;
+}
 
 async function live(initial: Comment[], refetched: Comment[] = initial) {
   const channel = stubChannel({

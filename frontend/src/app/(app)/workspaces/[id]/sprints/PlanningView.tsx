@@ -87,17 +87,17 @@ export function PlanningView({ workspaceId, board, members, repositories: initia
   const active = sprints.find((sprint) => sprint.state === "ACTIVE");
   const date = (value: string) => formatDate(value, dateLocale(locale));
 
-  useEffect(() => {
-    if (!reportId) {
-      setReport(null);
-      return;
-    }
+  const knownReport = reportId ? sprints.find((sprint) => sprint.id === reportId) : undefined;
+  const [followed, setFollowed] = useState<{ id: string | null; sprints: Sprint[] }>();
 
-    const known = sprints.find((sprint) => sprint.id === reportId);
-    if (known) {
-      setReport(known);
-      return;
-    }
+  if (!followed || followed.id !== reportId || followed.sprints !== sprints) {
+    setFollowed({ id: reportId, sprints });
+    if (!reportId) setReport(null);
+    else if (knownReport) setReport(knownReport);
+  }
+
+  useEffect(() => {
+    if (!reportId || knownReport) return;
 
     let current = true;
     sendJson<Sprint>(`${base}/sprints/${encodeURIComponent(reportId)}`, "GET").then((response) => {
@@ -109,7 +109,7 @@ export function PlanningView({ workspaceId, board, members, repositories: initia
     return () => {
       current = false;
     };
-  }, [base, reportId, sprints]);
+  }, [base, reportId, knownReport]);
 
   const visible = useMemo(() => {
     const term = normalizeText(text.trim());

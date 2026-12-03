@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Download, ExternalLink, ImageOff, ImagePlus, ListChecks, Trash2 } from "lucide-react";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -55,15 +56,24 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
   const [linking, setLinking] = useState(false);
   const linkable = criteria.filter((item): item is ChecklistItem & { id: string } => item.id !== null);
 
-  const load = useCallback(async () => {
-    const result = await sendJson<Evidence[]>(`${base}/stories/${storyKey}/evidences`, "GET");
-    setFailed(!result.ok);
-    if (result.ok && result.data) setEvidences(result.data);
-  }, [base, storyKey]);
+  const load = useCallback(
+    () =>
+      sendJson<Evidence[]>(`${base}/stories/${storyKey}/evidences`, "GET").then((result) => {
+        setFailed(!result.ok);
+        if (result.ok && result.data) setEvidences(result.data);
+      }),
+    [base, storyKey],
+  );
+  const source = `${base}/stories/${storyKey}`;
+  const [seenSource, setSeenSource] = useState(source);
 
-  useEffect(() => {
+  if (seenSource !== source) {
+    setSeenSource(source);
     setEvidences(null);
     setViewing(null);
+  }
+
+  useEffect(() => {
     void load();
   }, [load]);
 
@@ -272,7 +282,7 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
                   {broken.has(evidence.id) ? (
                     <ImageOff size={20} aria-hidden="true" />
                   ) : (
-                    <img className={styles.thumbnail} src={contentUrl(evidence)} alt="" loading="lazy" onError={() => markBroken(evidence.id)} />
+                    <Image className={styles.thumbnail} src={contentUrl(evidence)} alt="" width={160} height={120} unoptimized onError={() => markBroken(evidence.id)} />
                   )}
                 </button>
                 {criterionText(evidence) ? (
@@ -317,8 +327,12 @@ export function Evidences({ workspaceId, storyKey, criteria, version, onChange }
                   {t("evidences.brokenImage")}
                 </div>
               ) : (
-                <img
+                <Image
                   className={styles.full}
+                  width={1600}
+                  height={1200}
+                  unoptimized
+                  loading="eager"
                   src={contentUrl(current)}
                   alt={t("evidences.open", { index: (viewing ?? 0) + 1 })}
                   onError={() => markBroken(current.id)}

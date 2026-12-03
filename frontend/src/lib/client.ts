@@ -50,6 +50,7 @@ function someHeaders(headers: Record<string, string>) {
 
 async function result<T>(response: Response | null): Promise<ApiResult<T>> {
   if (response?.status === 401) {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a route handler that sets cookies and redirects, so it needs a full document load
     window.location.assign(`/api/auth/refresh?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }
 

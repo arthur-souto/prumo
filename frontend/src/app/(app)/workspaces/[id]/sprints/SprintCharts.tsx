@@ -26,12 +26,12 @@ function useTooltip() {
     </div>
   ) : null;
 
-  return { ref, show, hide: () => setTip(null), node };
+  return { containerRef: ref, show, hide: () => setTip(null), node };
 }
 
 export function StatusChart({ slices, total }: { slices: StatusSlice[]; total: number }) {
   const t = useT();
-  const tooltip = useTooltip();
+  const { containerRef, show, hide, node } = useTooltip();
   const name = (slice: StatusSlice) => (slice.id === "other" ? t("sprints.other") : slice.name);
   const tip = (slice: StatusSlice) => (
     <>
@@ -43,7 +43,7 @@ export function StatusChart({ slices, total }: { slices: StatusSlice[]; total: n
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.title}>{t("sprints.byStatus")}</figcaption>
-      <div ref={tooltip.ref} className={styles.plot} onPointerLeave={tooltip.hide}>
+      <div ref={containerRef} className={styles.plot} onPointerLeave={hide}>
         <div className={styles.segments} role="img" aria-label={t("sprints.byStatus")}>
           {slices
             .filter((slice) => slice.points > 0)
@@ -52,11 +52,11 @@ export function StatusChart({ slices, total }: { slices: StatusSlice[]; total: n
                 key={slice.id}
                 className={styles.segment}
                 style={{ flexGrow: slice.points, background: `var(--series-${slice.slot})` }}
-                onPointerMove={(event) => tooltip.show(event, tip(slice))}
+                onPointerMove={(event) => show(event, tip(slice))}
               />
             ))}
         </div>
-        {tooltip.node}
+        {node}
       </div>
       <table className={styles.table}>
         <tbody>
@@ -78,7 +78,7 @@ export function StatusChart({ slices, total }: { slices: StatusSlice[]; total: n
 
 export function AssigneeChart({ rows }: { rows: AssigneeRow[] }) {
   const t = useT();
-  const tooltip = useTooltip();
+  const { containerRef, show, hide, node } = useTooltip();
   const max = Math.max(1, ...rows.map((row) => row.done + row.remaining));
 
   return (
@@ -96,7 +96,7 @@ export function AssigneeChart({ rows }: { rows: AssigneeRow[] }) {
           </li>
         </ul>
       </div>
-      <div ref={tooltip.ref} className={styles.plot} onPointerLeave={tooltip.hide}>
+      <div ref={containerRef} className={styles.plot} onPointerLeave={hide}>
         <ul className={styles.rows}>
           {rows.map((row) => {
             const name = row.member?.name ?? t("story.unassigned");
@@ -107,7 +107,7 @@ export function AssigneeChart({ rows }: { rows: AssigneeRow[] }) {
                 key={row.id ?? "none"}
                 className={styles.row}
                 onPointerMove={(event) =>
-                  tooltip.show(
+                  show(
                     event,
                     <>
                       <strong>{name}</strong>
@@ -137,7 +137,7 @@ export function AssigneeChart({ rows }: { rows: AssigneeRow[] }) {
             );
           })}
         </ul>
-        {tooltip.node}
+        {node}
       </div>
     </figure>
   );
