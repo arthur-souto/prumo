@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { backendFetch } from "./backend";
 import { readAccessToken } from "./cookies";
 import type { Board, GithubConnection, Repository, Member, Sprint, SprintPage, SprintState, Story, Subtask } from "./board-types";
+import type { WorkspaceOverview } from "./home-summary";
 import type { Workspace } from "./workspace-types";
 
 async function authedGet(path: string) {
@@ -23,14 +24,14 @@ export async function listWorkspaces(): Promise<Workspace[]> {
   return response?.ok ? ((await response.json()) as Workspace[]) : [];
 }
 
-export async function requireWorkspaces(): Promise<Workspace[]> {
-  const response = await authedGet("/api/v1/workspaces");
+export async function requireWorkspaceOverview(): Promise<WorkspaceOverview[]> {
+  const response = await authedGet("/api/v1/workspaces/overview");
 
   if (!response?.ok) {
     throw new Error("Workspaces unavailable");
   }
 
-  return (await response.json()) as Workspace[];
+  return (await response.json()) as WorkspaceOverview[];
 }
 
 export async function getWorkspace(id: string): Promise<Workspace | null> {
@@ -61,12 +62,6 @@ export async function listMembers(workspaceId: string): Promise<Member[]> {
   const response = await authedGet(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
 
   return response?.ok ? ((await response.json()) as Member[]) : [];
-}
-
-export async function findMembers(workspaceId: string): Promise<Member[] | null> {
-  const response = await authedGet(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
-
-  return response?.ok ? ((await response.json()) as Member[]) : null;
 }
 
 export async function listSprints(workspaceId: string, states: SprintState[] = []): Promise<Sprint[]> {

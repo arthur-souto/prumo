@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.adapter;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.ColumnStoryCount;
 import io.github.arthursouto.prumo.application.port.out.StoryRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.query.StorySearchCriteria;
 import io.github.arthursouto.prumo.application.port.out.result.PageResult;
@@ -133,6 +134,12 @@ public class StoryPersistenceAdapter implements StoryRepositoryPort {
     @Transactional(readOnly = true)
     public List<UserStory> findAllByWorkspaceIdAndKeys(UUID workspaceId, Collection<String> keys) {
         return hydrate(storyRepository.findByWorkspaceIdAndStoryKeyIn(workspaceId, keys));
+    }
+
+    @Override
+    public Map<UUID, Long> countByColumn(Collection<UUID> workspaceIds) {
+        return storyRepository.countByColumn(workspaceIds).stream()
+                .collect(Collectors.toMap(ColumnStoryCount::columnId, ColumnStoryCount::total));
     }
 
     @Override

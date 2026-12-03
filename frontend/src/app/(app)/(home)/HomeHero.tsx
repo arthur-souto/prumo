@@ -6,7 +6,7 @@ import styles from "./home.module.css";
 
 type HomeHeroProps = {
   userName: string;
-  stories: StoryProgress | null;
+  stories: StoryProgress;
 };
 
 export async function HomeHero({ userName, stories }: HomeHeroProps) {
@@ -14,7 +14,6 @@ export async function HomeHero({ userName, stories }: HomeHeroProps) {
   const [firstName] = userName.trim().split(/\s+/);
 
   function summary() {
-    if (!stories) return t("workspaces.summaryUnavailable");
     if (stories.total === 0) return t("workspaces.summaryEmpty");
     return t("workspaces.summary", { done: stories.done, total: stories.total, open: stories.total - stories.done });
   }

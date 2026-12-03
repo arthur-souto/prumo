@@ -24,6 +24,10 @@ public interface UserStoryJpaRepository extends JpaRepository<UserStoryEntity, U
 
     long countByWorkspaceId(UUID workspaceId);
 
+    @Query("select new io.github.arthursouto.prumo.infrastructure.adapter.out.persistence.jpa.ColumnStoryCount(s.columnId, count(s)) "
+            + "from UserStoryEntity s where s.workspaceId in :workspaceIds group by s.columnId")
+    List<ColumnStoryCount> countByColumn(@Param("workspaceIds") Collection<UUID> workspaceIds);
+
     @Query(value = """
             UPDATE user_stories SET assignee_id = NULL, updated_at = now(), version = version + 1
             WHERE workspace_id = :workspaceId AND assignee_id = :userId

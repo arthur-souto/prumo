@@ -1,5 +1,9 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.prumo.application.port.in.result.WorkspaceOverview;
+import io.github.arthursouto.prumo.application.port.in.result.MemberFace;
+import io.github.arthursouto.prumo.application.port.in.command.ListWorkspaceOverviewsQuery;
+import io.github.arthursouto.prumo.application.port.in.ListWorkspaceOverviewsUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeWorkspaceAvatarUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateWorkspaceUseCase;
 import io.github.arthursouto.prumo.application.port.in.DeleteWorkspaceUseCase;
@@ -59,6 +63,9 @@ class WorkspaceControllerTest {
     private GetWorkspaceUseCase getWorkspace;
 
     @Mock
+    private ListWorkspaceOverviewsUseCase listOverviews;
+
+    @Mock
     private UpdateWorkspaceUseCase updateWorkspace;
 
     @Mock
@@ -79,6 +86,7 @@ class WorkspaceControllerTest {
                 .standaloneSetup(new WorkspaceController(
                         createWorkspace,
                         listWorkspaces,
+                        listOverviews,
                         getWorkspace,
                         updateWorkspace,
                         deleteWorkspace,
@@ -132,6 +140,24 @@ class WorkspaceControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Acme"));
+    }
+
+    @Test
+    void overviewReturnsProgressAndMembersWithoutEmails() throws Exception {
+        Workspace workspace = Workspace.create("Acme", "acme", null, userId);
+        when(listOverviews.execute(new ListWorkspaceOverviewsQuery(userId)))
+                .thenReturn(List.of(new WorkspaceOverview(workspace, 4, 3, List.of(new MemberFace(userId, "Ana", null)))));
+
+        mockMvc.perform(get("/api/v1/workspaces/overview").principal(principal()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].workspace.name").value("Acme"))
+                .andExpect(jsonPath("$[0].workspace.role").value("OWNER"))
+                .andExpect(jsonPath("$[0].stories.total").value(4))
+                .andExpect(jsonPath("$[0].stories.done").value(3))
+                .andExpect(jsonPath("$[0].members[0].name").value("Ana"))
+                .andExpect(jsonPath("$[0].members[0].email").doesNotExist());
+
+        verifyNoInteractions(getWorkspace);
     }
 
     @Test

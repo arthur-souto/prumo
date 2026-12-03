@@ -1,5 +1,7 @@
 package io.github.arthursouto.prumo.infrastructure.config;
 
+import io.github.arthursouto.prumo.application.usecase.ListWorkspaceOverviewsService;
+import io.github.arthursouto.prumo.application.port.in.ListWorkspaceOverviewsUseCase;
 import io.github.arthursouto.prumo.application.port.in.AcceptInviteUseCase;
 import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.AssignStoryUseCase;
@@ -399,6 +401,14 @@ public class UseCaseConfig {
     @Bean
     ListWorkspacesUseCase listWorkspacesUseCase(WorkspaceRepositoryPort workspaceRepository) {
         return new ListWorkspacesService(workspaceRepository);
+    }
+
+    @Bean
+    ListWorkspaceOverviewsUseCase listWorkspaceOverviewsUseCase(WorkspaceRepositoryPort workspaceRepository,
+                                                                BoardRepositoryPort boardRepository,
+                                                                StoryRepositoryPort storyRepository,
+                                                                UserRepositoryPort userRepository) {
+        return new ListWorkspaceOverviewsService(workspaceRepository, boardRepository, storyRepository, userRepository);
     }
 
     @Bean

@@ -127,6 +127,10 @@ public final class Board {
         return columns.get(0);
     }
 
+    public BoardColumn doneColumn() {
+        return ofKind(ColumnKind.DONE).orElseGet(() -> columns.get(columns.size() - 1));
+    }
+
     public Optional<BoardColumn> ofKind(ColumnKind kind) {
         return columns.stream().filter(column -> column.getKind() == kind).findFirst();
     }

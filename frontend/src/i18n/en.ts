@@ -120,8 +120,6 @@ export const en = {
     greeting: "Hello, {name}",
     summary: { by: "total", one: "{done} of {total} story done · {open} open", other: "{done} of {total} stories done · {open} open" },
     summaryEmpty: "No stories in your workspaces yet",
-    summaryUnavailable: "The story summary is unavailable right now",
-    progressUnavailable: "Progress unavailable",
     createNew: "Create new workspace",
     createdOn: "Created on {date}",
     memberCount: { one: "{count} member", other: "{count} members" },

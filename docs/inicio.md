@@ -16,8 +16,13 @@ A rota `/` reúne os workspaces de quem está logado.
 
 - Uma história está concluída quando está na coluna do tipo `DONE`. Se o quadro não tiver essa coluna, vale a última.
 - Em aberto é o total menos as concluídas.
-- Se o quadro de algum workspace não carregar, o resumo avisa que está indisponível e o card mostra **Progresso indisponível**. Se os membros não carregarem, o card mostra só a quantidade.
-- Se a lista de workspaces não carregar, aparece a tela de erro.
+- Se os dados dos workspaces não carregarem, aparece a tela de erro.
+
+## Requisições
+
+- A tela faz três requisições ao backend, qualquer que seja o número de workspaces: `GET /api/v1/users/me`, `GET /api/v1/workspaces` (menu lateral) e `GET /api/v1/workspaces/overview` (cards e resumo).
+- `overview` devolve, por workspace, os dados do card: total de histórias, quantas estão concluídas e os membros, sem e-mail. Ele só lê: não cria o quadro de um workspace que ainda não foi aberto.
+- Os cards não pré-carregam o quadro (`prefetch={false}`); a busca acontece no clique.
 
 ## Estados vazios
 

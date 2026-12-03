@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.infrastructure.adapter.out.persistence;
 
+import java.util.Map;
 import io.github.arthursouto.prumo.application.exceptions.KeyPrefixTakenException;
 import io.github.arthursouto.prumo.domain.exceptions.StoryChangedException;
 import io.github.arthursouto.prumo.domain.model.board.Board;
@@ -92,6 +93,26 @@ class BoardAndStoryPersistenceIT {
         assertThat(loaded.getKeyPrefix()).isEqualTo("AAA");
         assertThat(loaded.getColumns()).extracting(BoardColumn::getName)
                 .containsExactly("To Do", "In Progress", "In Review", "Done");
+    }
+
+    @Test
+    void readsSeveralBoardsAndCountsTheirStoriesByColumn() {
+        Board board = boards.save(Board.withDefaults(workspaceId, "CNT"));
+        UUID empty = workspace("e-" + UUID.randomUUID());
+        boards.save(Board.withDefaults(empty, "EMP"));
+        UUID withoutBoard = workspace("n-" + UUID.randomUUID());
+        stories.save(story(board, ColumnKind.TODO, 1, "a"));
+        stories.save(story(board, ColumnKind.DONE, 2, "b"));
+        stories.save(story(board, ColumnKind.DONE, 3, "c"));
+        List<UUID> ids = List.of(workspaceId, empty, withoutBoard);
+
+        assertThat(boards.findAllByWorkspaceIds(ids)).extracting(Board::getKeyPrefix).containsExactlyInAnyOrder("CNT", "EMP");
+        assertThat(boards.findAllByWorkspaceIds(ids)).allSatisfy(loaded -> assertThat(loaded.getColumns())
+                .extracting(BoardColumn::getName)
+                .containsExactly("To Do", "In Progress", "In Review", "Done"));
+        assertThat(stories.countByColumn(ids)).containsOnly(
+                Map.entry(board.ofKind(ColumnKind.TODO).orElseThrow().getId(), 1L),
+                Map.entry(board.ofKind(ColumnKind.DONE).orElseThrow().getId(), 2L));
     }
 
     @Test
