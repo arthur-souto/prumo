@@ -160,7 +160,7 @@ Outros caminhos podem ser definidos em `JWT_PRIVATE_KEY_PATH` e `JWT_PUBLIC_KEY_
 | `POST /api/v1/auth/logout` | Recebe `{"refresh_token": "..."}` e revoga o refresh token |
 | `GET /api/v1/users/me` | Retorna o usuário do access token (exige `Authorization: Bearer`) |
 
-O access token dura 15 minutos e o refresh token 7 dias, ambos configuráveis. Reusar um refresh token já rotacionado revoga toda a sequência de tokens daquela sessão. No Swagger (`/swagger-ui.html`), use o botão **Authorize** com o `access_token` do login para chamar as rotas protegidas.
+O access token dura 15 minutos e o refresh token 7 dias, ambos configuráveis. Reusar um refresh token já rotacionado revoga toda a sequência de tokens daquela sessão, inclusive quando duas renovações com o mesmo token chegam ao mesmo tempo: só uma troca o token. No Swagger (`/swagger-ui.html`), use o botão **Authorize** com o `access_token` do login para chamar as rotas protegidas.
 
 ### Login com GitHub
 
@@ -397,6 +397,27 @@ Para compilar e testar:
 ```
 
 O `verify` roda os testes unitários (`*Test`) e os de integração (`*IT`, que precisam do Docker para o Testcontainers) e gera o relatório de cobertura em `target/site/jacoco/index.html`. A linha de base e as lacunas estão em [docs/cobertura.md](docs/cobertura.md).
+
+## Uma réplica só
+
+A v1 foi feita para rodar com **uma única instância do backend** e uma do front. Com mais de uma, o app não funciona corretamente:
+
+| O que assume uma instância | O que acontece com duas ou mais |
+|---|---|
+| Quadro ao vivo e presença, guardados na memória do backend | **As atualizações ao vivo não são compartilhadas entre instâncias:** cada uma só avisa as abas conectadas nela e conta as próprias versões do quadro, que pode recarregar sem parar. Alguém removido de um workspace pode manter a conexão aberta em outra instância até o token vencer |
+| Login com GitHub e vínculo de conta, que usam a sessão HTTP em memória | O login falha quando a volta do GitHub cai em outra instância |
+| Tarefas agendadas (pull requests, fotos diárias da sprint e manutenção das evidências), sem trava entre instâncias | Chamadas repetidas ao GitHub e trabalho feito em dobro |
+| Evidências no disco local, o padrão | Cada instância só enxerga os arquivos que gravou; use o [driver S3](docs/evidencias.md#guardar-num-bucket-s3) ou um volume compartilhado |
+| Renovação de sessão no front, agrupada na memória do processo | Renovações simultâneas em fronts diferentes usam o mesmo refresh token duas vezes, e a sessão é encerrada |
+
+As chaves JWT e a chave de cifragem dos tokens do GitHub também precisariam ser as mesmas em todas as instâncias. O `docker-compose.yml` sobe uma instância de cada.
+
+## Roadmap
+
+Depois da v1:
+
+- **Várias instâncias do backend, com o quadro ao vivo compartilhado por PostgreSQL `LISTEN/NOTIFY`**, sem um serviço novo para operar. A história está no [backlog do quadro ao vivo](docs/cowork.md#backlog-da-v2).
+- Estado do login com GitHub e trava das tarefas agendadas no banco, para completar o suporte a várias instâncias.
 
 ## Integração contínua
 

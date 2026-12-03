@@ -12,7 +12,12 @@ public interface RefreshTokenRepositoryPort {
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
-    void rotate(RefreshToken current, RefreshToken next);
+    /**
+     * Revokes {@code current} and saves {@code next}, in one transaction, only if {@code current} is still active.
+     *
+     * @return false, saving nothing, when another request revoked it first
+     */
+    boolean rotate(RefreshToken current, RefreshToken next);
 
     void revokeFamily(UUID familyId, Instant revokedAt);
 

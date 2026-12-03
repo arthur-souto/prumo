@@ -65,7 +65,11 @@ public class RefreshTokensService implements RefreshTokensUseCase {
 
         TokenIssuer.IssuedPair issued = tokenIssuer.issue(user, current.getFamilyId());
         current.revoke(now);
-        refreshTokenRepository.rotate(current, issued.refreshToken());
+
+        if (!refreshTokenRepository.rotate(current, issued.refreshToken())) {
+            refreshTokenRepository.revokeFamily(current.getFamilyId(), now);
+            throw new InvalidRefreshTokenException();
+        }
 
         return issued.tokens();
     }

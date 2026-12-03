@@ -32,9 +32,13 @@ public class RefreshTokenPersistenceAdapter implements RefreshTokenRepositoryPor
 
     @Override
     @Transactional
-    public void rotate(RefreshToken current, RefreshToken next) {
-        repository.save(RefreshTokenMapper.toEntity(current));
+    public boolean rotate(RefreshToken current, RefreshToken next) {
+        if (repository.revokeIfActive(current.getId(), current.getRevokedAt()) == 0) {
+            return false;
+        }
+
         repository.save(RefreshTokenMapper.toEntity(next));
+        return true;
     }
 
     @Override
