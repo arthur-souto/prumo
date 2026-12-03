@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 
 export const pt: Messages = {
   meta: {
+    docs: "Documentação",
     description: "Gestão de projetos para times de software",
     login: "Entrar",
     register: "Cadastrar",
@@ -82,6 +83,7 @@ export const pt: Messages = {
     permissionDenied: "Seu papel neste workspace não permite isso. A página agora mostra o que você pode fazer.",
   },
   nav: {
+    docs: "Documentação",
     board: "Quadro",
     backlog: "Backlog",
     sprints: "Sprints",
@@ -92,6 +94,19 @@ export const pt: Messages = {
     workspaces: "Workspaces",
     settings: "Configurações",
     logout: "Sair",
+  },
+  docs: {
+    title: "Documentação",
+    lead: "Como usar o Prumo, por assunto.",
+    topics: "Assuntos",
+  },
+  tips: {
+    title: "Dicas",
+    all: "Ver documentação",
+    search: { title: "Busque sem o mouse", text: "Aperte / para ir à busca do topo." },
+    markdown: { title: "Leve a história para uma IA", text: "Copiar como Markdown leva descrição, critérios e subtarefas." },
+    branch: { title: "Crie a branch pela subtarefa", text: "Com um repositório vinculado à história, a branch sai da própria subtarefa." },
+    invite: { title: "Convide por link", text: "Donos e admins geram links que valem uma vez, na aba Membros." },
   },
   workspaces: {
     progress: { by: "total", one: "{done} de {total} história concluída", other: "{done} de {total} histórias concluídas" },
@@ -104,13 +119,14 @@ export const pt: Messages = {
     emptyTitle: "Crie seu primeiro workspace",
     emptyText: "Workspaces reúnem os projetos e as pessoas de um time em um só lugar.",
     noMatch: "Nenhum workspace corresponde a “{query}”.",
-    columns: {
-      name: "Nome",
-      slug: "Slug",
-      role: "Seu papel",
-      members: "Membros",
-      created: "Criado em",
-    },
+    greeting: "Olá, {name}",
+    summary: { by: "total", one: "{done} de {total} história concluída · {open} em aberto", other: "{done} de {total} histórias concluídas · {open} em aberto" },
+    summaryEmpty: "Nenhuma história nos seus workspaces ainda",
+    summaryUnavailable: "Resumo das histórias indisponível no momento",
+    progressUnavailable: "Progresso indisponível",
+    createNew: "Criar novo workspace",
+    createdOn: "Criado em {date}",
+    memberCount: { one: "{count} membro", other: "{count} membros" },
     roles: {
       OWNER: "Dono",
       ADMIN: "Admin",

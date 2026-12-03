@@ -2,6 +2,7 @@
 
 import {
   ChevronsUpDown,
+  BookOpen,
   Columns3,
   GitBranch,
   IterationCw,
@@ -33,7 +34,7 @@ import type { Permission } from "@/lib/permissions";
 import type { WorkspaceRole } from "@/lib/workspace-types";
 import styles from "./shell.module.css";
 
-export type NavKey = "home" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "members" | "workspaceSettings";
+export type NavKey = "home" | "docs" | "settings" | "board" | "backlog" | "sprints" | "repositories" | "members" | "workspaceSettings";
 export type WorkspaceRef = { id: string; name: string; avatarUrl?: string | null; role?: WorkspaceRole; permissions?: Permission[] };
 
 type SidebarProps = {
@@ -52,6 +53,8 @@ export function Sidebar({ workspaces, workspace, active, collapsed, onToggle, on
   const router = useRouter();
   const size = 18;
 
+  const docs: Item = { key: "docs", href: "/docs", label: t("nav.docs"), icon: <BookOpen size={size} aria-hidden="true" /> };
+
   const items: Item[] = workspace
     ? [
         { key: "board", href: `/workspaces/${workspace.id}/board`, label: t("nav.board"), icon: <Columns3 size={size} aria-hidden="true" /> },
@@ -60,9 +63,11 @@ export function Sidebar({ workspaces, workspace, active, collapsed, onToggle, on
         { key: "repositories", href: `/workspaces/${workspace.id}/repositories`, label: t("nav.repositories"), icon: <GitBranch size={size} aria-hidden="true" /> },
         { key: "members", href: `/workspaces/${workspace.id}/members`, label: t("nav.members"), icon: <Users size={size} aria-hidden="true" /> },
         { key: "workspaceSettings", href: `/workspaces/${workspace.id}`, label: t("nav.workspaceSettings"), icon: <SlidersHorizontal size={size} aria-hidden="true" /> },
+        docs,
       ]
     : [
         { key: "home", href: "/", label: t("nav.workspaces"), icon: <LayoutGrid size={size} aria-hidden="true" /> },
+        docs,
         { key: "settings", href: "/settings", label: t("nav.settings"), icon: <Settings size={size} aria-hidden="true" /> },
       ];
 

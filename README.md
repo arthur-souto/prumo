@@ -27,6 +27,8 @@
 ## Destaques
 
 - **Histórias em Markdown:** um clique copia a história inteira (campos, descrição, critérios de aceite, subtarefas com branch e PRs), pronta para colar numa IA; dá para vê-la renderizada ou como código, como no GitHub; e dá para criar uma história completa, com critérios e subtarefas, colando Markdown a partir de um modelo.
+- **Tela inicial:** saudação, resumo das histórias concluídas e em aberto, e um card por workspace com progresso, membros e data de criação. Veja [docs/inicio.md](docs/inicio.md).
+- **Documentação no app:** a aba **Documentação** (`/docs`) explica o uso por assunto, e a tela inicial traz dicas que levam a cada um.
 - **Quadro Kanban** com arrastar e soltar, colunas configuráveis, filtros por sprint, prioridade, label e responsável, e busca com sugestões.
 - **Subtarefas ligadas ao GitHub:** cada subtarefa pode criar a própria branch (`feature/PRU-14-...`), uma de cada vez ou várias de uma vez. Os pull requests aparecem nela com o estado e, se a automação estiver ligada, movem a subtarefa e a história sozinhos.
 - **Sprints** com planejamento, burndown, velocity e relatório de encerramento.
@@ -55,6 +57,12 @@ Copie a história inteira (campos, descrição, critérios de aceite, subtarefas
     </td>
   </tr>
 </table>
+
+### Tela inicial
+
+<p align="center">
+  <img src="docs/imagens/inicio.png" alt="Tela inicial do Prumo no tema claro, com a saudação Olá, Arthur, o resumo 12 de 16 histórias concluídas e 4 em aberto, o botão Criar workspace, uma ilustração isométrica de um time diante de um quadro, a busca, os cards dos workspaces Prumo e HexBank com progresso e membros e o card Criar novo workspace" width="100%">
+</p>
 
 ### Mais telas
 
@@ -197,7 +205,7 @@ Quem já tem conta (por exemplo, criada com senha) vincula o GitHub estando loga
 
 Papéis por workspace: `OWNER`, `ADMIN`, `MEMBER` e `VIEWER` (veja [docs/permissoes.md](docs/permissoes.md)). Quem não é membro sempre recebe 404, para não revelar que o workspace existe. Excluir um usuário que é dono de workspace é bloqueado pelo banco: o workspace precisa ser excluído antes.
 
-No front, `/` lista os workspaces (com busca e o botão **Create workspace**) e `/workspaces/{id}` mostra os detalhes, os membros (com e-mail, papel e data de entrada, remoção e saída), as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
+No front, `/` é a [tela inicial](docs/inicio.md), com os workspaces, a busca e o botão **Criar workspace**, e `/workspaces/{id}` mostra os detalhes, os membros (com e-mail, papel e data de entrada, remoção e saída), as configurações (com a foto) e a exclusão com confirmação pelo nome. Perfil, foto, senha e papéis: [docs/perfil.md](docs/perfil.md).
 
 ### User stories e quadro Kanban
 
@@ -325,7 +333,7 @@ npm install
 npm run dev
 ```
 
-Telas: `/login`, `/register`, `/` (workspaces), `/settings` (perfil, senha e token do GitHub), `/workspaces/{id}` (configurações), `/board`, `/backlog`, `/repositories` e `/subtasks/{key}`. O callback do GitHub é `/auth/callback`, então mantenha `FRONTEND_OAUTH_CALLBACK_URL=http://localhost:3000/auth/callback` no backend (para outro endereço, veja [docs/rede-local.md](docs/rede-local.md)). O front encaminha `/oauth2/*` e `/login/oauth2/*` ao backend, por isso o login com GitHub começa e termina na origem do front.
+Telas: `/login`, `/register`, `/` (workspaces), `/docs` (documentação), `/settings` (perfil, senha e token do GitHub), `/workspaces/{id}` (configurações), `/board`, `/backlog`, `/repositories` e `/subtasks/{key}`. O callback do GitHub é `/auth/callback`, então mantenha `FRONTEND_OAUTH_CALLBACK_URL=http://localhost:3000/auth/callback` no backend (para outro endereço, veja [docs/rede-local.md](docs/rede-local.md)). O front encaminha `/oauth2/*` e `/login/oauth2/*` ao backend, por isso o login com GitHub começa e termina na origem do front.
 
 #### Testes do front
 
