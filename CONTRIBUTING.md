@@ -12,7 +12,7 @@ Para uma falha de segurança, não abra uma issue: siga o [SECURITY.md](SECURITY
 
 ## Ambiente
 
-Você precisa de Java 25, Node 26 (a versão está em `frontend/.nvmrc`) e Docker. O passo a passo, com o OAuth App do GitHub e as chaves, está em [Como rodar](README.md#como-rodar).
+Você precisa de Java 25, Node 26 (a versão está em `frontend/.nvmrc`) e Docker. O passo a passo, com as chaves e o login com GitHub, está no [Guia de desenvolvimento](docs/guia-de-desenvolvimento.md).
 
 ## Arquitetura do back end
 

@@ -104,9 +104,9 @@ jobs:
       - name: Cadastro pelo front
         run: |
           curl --fail-with-body --silent --show-error \
-            -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
+            -H 'Content-Type: application/json' -H 'Origin: http://localhost:7300' \
             -d '{"name":"CI","email":"ci@example.test","password":"only-for-this-run"}' \
-            http://localhost:3000/api/auth/register | tee /dev/stderr | grep -q '"loggedIn":true'
+            http://localhost:7300/api/auth/register | tee /dev/stderr | grep -q '"loggedIn":true'
       - name: Logs
         if: failure()
         run: docker compose logs --no-color --tail 200
