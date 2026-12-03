@@ -76,6 +76,7 @@ class RefreshTokensServiceTest {
         when(refreshTokenCodec.generate()).thenReturn("new-raw");
         when(refreshTokenCodec.hash("new-raw")).thenReturn("new-hash");
         when(accessTokenIssuer.issue(user)).thenReturn(accessToken);
+        when(refreshTokenRepository.rotate(any(RefreshToken.class), any(RefreshToken.class))).thenReturn(true);
 
         AuthTokens tokens = service.execute(new RefreshTokensCommand("old-raw"));
 
@@ -93,6 +94,24 @@ class RefreshTokensServiceTest {
         assertThat(tokens.user()).isSameAs(user);
         assertThat(tokens.accessToken()).isEqualTo(accessToken);
         assertThat(tokens.refreshToken()).isEqualTo("new-raw");
+    }
+
+    @Test
+    void losingTheRotationToAConcurrentRequestRevokesTheWholeFamily() {
+        User user = User.registerExternal("Ada", "ada@example.com", null);
+        RefreshToken current = RefreshToken.issue(user.getId(), UUID.randomUUID(), "old-hash", NOW.minusSeconds(60), NOW.plusSeconds(3600));
+        when(refreshTokenCodec.hash("old-raw")).thenReturn("old-hash");
+        when(refreshTokenRepository.findByTokenHash("old-hash")).thenReturn(Optional.of(current));
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(refreshTokenCodec.generate()).thenReturn("new-raw");
+        when(refreshTokenCodec.hash("new-raw")).thenReturn("new-hash");
+        when(accessTokenIssuer.issue(user)).thenReturn(new AccessToken("jwt", NOW.plusSeconds(900)));
+        when(refreshTokenRepository.rotate(any(RefreshToken.class), any(RefreshToken.class))).thenReturn(false);
+
+        assertThatThrownBy(() -> service.execute(new RefreshTokensCommand("old-raw")))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+
+        verify(refreshTokenRepository).revokeFamily(current.getFamilyId(), NOW);
     }
 
     @Test

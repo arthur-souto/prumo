@@ -344,7 +344,7 @@ As propriedades ficam em `app.realtime` (`application.yaml`).
 - **Proxy reverso.** Na frente do Next ou do backend, o proxy precisa repassar `text/event-stream` sem bufferizar nem comprimir, e com timeout de leitura maior que o keep-alive (15 s). O route handler já manda `X-Accel-Buffering: no` (nginx) e `Cache-Control: no-cache, no-transform`. No nginx, por exemplo: `proxy_buffering off; proxy_read_timeout 1h;`.
 - **Limite de conexões do navegador.** Em HTTP/1.1, o navegador abre no máximo cerca de 6 conexões por origem, e cada aba num workspace usa uma o tempo todo. Com muitas abas abertas no mesmo navegador, as outras requisições podem esperar. Em HTTP/2 (o comum atrás de um proxy com HTTPS) o limite é bem maior.
 - **Uma conexão por aba.** Cada aba abre a sua; compartilhar uma conexão entre as abas do mesmo navegador (uma aba líder repassando às outras) ficou para uma história própria. Em HTTP/2 isso pesa pouco.
-- **Uma instância só.** As conexões, a presença e o log de eventos do quadro ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela, e cada uma teria suas próprias versões. Para escalar, o registro precisa de um meio compartilhado (Redis pub/sub, por exemplo) atrás das mesmas portas; nada fora do adaptador muda.
+- **Uma instância só.** As conexões, a presença e o log de eventos do quadro ficam na memória do backend. Com mais de uma instância, cada uma só veria as abas conectadas nela, e cada uma teria suas próprias versões. A v1 roda com uma réplica só (veja [Uma réplica só](../README.md#uma-réplica-só), no README). Depois dela, o caminho é compartilhar o registro por PostgreSQL `LISTEN/NOTIFY` atrás das mesmas portas; nada fora do adaptador muda.
 - **Canal fora do ar.** Se o canal cair, as abas tentam reconectar em segundo plano, com espera crescente. Quem usa não vê erro: só deixa de ver os dados ao vivo até a conexão voltar. Ao voltar, o quadro recebe o que perdeu ou recarrega sozinho.
 - **Reinício do backend.** O log de eventos não sobrevive a um reinício: a época muda, e toda aba que reconecta recarrega o quadro uma vez.
 
@@ -424,7 +424,7 @@ Hoje o log de eventos vive na memória e nasce com uma época nova a cada iníci
 
 Como membro de um workspace, quero que o quadro ao vivo funcione igual com várias instâncias do backend, para que o app possa crescer sem que cada pessoa só veja quem está conectado na mesma instância.
 
-Hoje o log de eventos, as conexões e a presença ficam na memória de uma instância: com duas, cada uma só entrega a quem está conectado nela e cada uma teria versões próprias. Pôr um meio compartilhado atrás das mesmas portas (`WorkspaceEventPort`, `RealtimePublisherPort`, `PresenceRegistryPort`): Redis (`INCR` para a versão e pub/sub para distribuir) ou Postgres (`LISTEN/NOTIFY`). Gatilho: a segunda instância do backend.
+Hoje o log de eventos, as conexões e a presença ficam na memória de uma instância: com duas, cada uma só entrega a quem está conectado nela e cada uma teria versões próprias. Pôr um meio compartilhado atrás das mesmas portas (`WorkspaceEventPort`, `RealtimePublisherPort`, `PresenceRegistryPort`): PostgreSQL, com a versão numa tabela e `LISTEN/NOTIFY` para distribuir, sem um serviço novo para operar. Gatilho: a segunda instância do backend.
 
 ## Acceptance criteria
 
@@ -437,8 +437,8 @@ Hoje o log de eventos, as conexões e a presença ficam na memória de uma inst�
 
 ## Subtasks
 
-- [ ] Escolher o meio compartilhado (Redis ou Postgres)
-  Versão única por workspace entre instâncias e distribuição dos eventos. Registrar a decisão em `docs/cowork.md`.
+- [ ] Desenhar a versão e a distribuição no PostgreSQL
+  Versão única por workspace entre instâncias e eventos distribuídos por `LISTEN/NOTIFY`, lembrando do limite de 8000 bytes por aviso. Registrar a decisão em `docs/cowork.md`.
 - [ ] Implementar o `WorkspaceEventPort` compartilhado
   Sequenciador entre instâncias, com o mesmo contrato de versão e época.
 - [ ] Distribuir as mensagens de presença e dos eventos entre as instâncias

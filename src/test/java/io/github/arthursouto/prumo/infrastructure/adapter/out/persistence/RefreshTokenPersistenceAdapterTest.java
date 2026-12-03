@@ -18,7 +18,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,18 +66,30 @@ class RefreshTokenPersistenceAdapterTest {
     }
 
     @Test
-    void rotateSavesTheRevokedCurrentTokenAndTheNextOne() {
+    void rotateRevokesTheActiveCurrentTokenAndSavesTheNextOne() {
         RefreshToken current = RefreshToken.issue(UUID.randomUUID(), UUID.randomUUID(), "old", NOW, NOW.plusSeconds(60));
         current.revoke(NOW);
         RefreshToken next = RefreshToken.issue(current.getUserId(), current.getFamilyId(), "new", NOW, NOW.plusSeconds(60));
+        when(repository.revokeIfActive(current.getId(), NOW)).thenReturn(1);
 
-        adapter.rotate(current, next);
+        assertThat(adapter.rotate(current, next)).isTrue();
 
         ArgumentCaptor<RefreshTokenEntity> captor = ArgumentCaptor.forClass(RefreshTokenEntity.class);
-        verify(repository, times(2)).save(captor.capture());
-        assertThat(captor.getAllValues()).extracting(RefreshTokenEntity::getTokenHash).containsExactly("old", "new");
-        assertThat(captor.getAllValues().get(0).getRevokedAt()).isEqualTo(NOW);
-        assertThat(captor.getAllValues().get(1).getRevokedAt()).isNull();
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getTokenHash()).isEqualTo("new");
+        assertThat(captor.getValue().getRevokedAt()).isNull();
+    }
+
+    @Test
+    void rotateSavesNothingWhenTheCurrentTokenWasAlreadyRevoked() {
+        RefreshToken current = RefreshToken.issue(UUID.randomUUID(), UUID.randomUUID(), "old", NOW, NOW.plusSeconds(60));
+        current.revoke(NOW);
+        RefreshToken next = RefreshToken.issue(current.getUserId(), current.getFamilyId(), "new", NOW, NOW.plusSeconds(60));
+        when(repository.revokeIfActive(current.getId(), NOW)).thenReturn(0);
+
+        assertThat(adapter.rotate(current, next)).isFalse();
+
+        verify(repository, never()).save(any(RefreshTokenEntity.class));
     }
 
     @Test
