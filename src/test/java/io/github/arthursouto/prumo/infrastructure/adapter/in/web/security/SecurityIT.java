@@ -326,4 +326,73 @@ class SecurityIT {
                 .andExpect(status().is3xxRedirection());
         assertThat(session.getAttribute(attribute)).isNull();
     }
+
+    private String personalToken(Account account, String scope) throws Exception {
+        JsonNode created = body(mockMvc.perform(post("/api/v1/users/me/tokens")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(account.token()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"cli\",\"scope\":\"" + scope + "\",\"expiresInDays\":30}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        return created.get("token").asString();
+    }
+
+    @Test
+    void aPersonalAccessTokenActsAsItsOwnerUntilRevoked() throws Exception {
+        Account owner = account();
+        UUID workspaceId = workspaceOf(owner);
+        String token = personalToken(owner, "READ");
+
+        mockMvc.perform(get("/api/v1/workspaces/" + workspaceId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk());
+
+        jdbc.update("UPDATE personal_access_tokens SET revoked_at = now() WHERE user_id = ?", owner.id());
+
+        mockMvc.perform(get("/api/v1/workspaces/" + workspaceId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void expiredAndUnknownPersonalAccessTokensGetTheSame401() throws Exception {
+        Account owner = account();
+        String token = personalToken(owner, "READ");
+        jdbc.update("UPDATE personal_access_tokens SET expires_at = now() - interval '1 minute' WHERE user_id = ?", owner.id());
+
+        for (String candidate : List.of(token, "prumo_pat_unknown")) {
+            mockMvc.perform(get("/api/v1/workspaces").header(HttpHeaders.AUTHORIZATION, bearer(candidate)))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void aPersonalAccessTokenNeverReachesTheAccountRoutes() throws Exception {
+        String token = personalToken(account(), "WRITE");
+
+        mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/users/me/tokens").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\",\"scope\":\"WRITE\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+//    @Test
+//    void theTokenScopeNarrowsTheRoleAndNeverWidensIt() throws Exception {
+//        Account owner = account();
+//        Account viewer = account();
+//        UUID workspaceId = workspaceOf(owner);
+//        join(workspaceId, viewer, "VIEWER");
+//        String path = "/api/v1/workspaces/" + workspaceId;
+//        String update = "{\"name\":\"Renamed\"}";
+//
+//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "READ")))
+//                        .contentType(MediaType.APPLICATION_JSON).content(update))
+//                .andExpect(status().isForbidden());
+//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(viewer, "WRITE")))
+//                        .contentType(MediaType.APPLICATION_JSON).content(update))
+//                .andExpect(status().isForbidden());
+//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "WRITE")))
+//                        .contentType(MediaType.APPLICATION_JSON).content(update))
+//                .andExpect(status().isOk());
+//    }
 }

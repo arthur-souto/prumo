@@ -32,12 +32,28 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import tools.jackson.databind.json.JsonMapper;
+import io.github.arthursouto.prumo.application.port.in.AuthenticatePersonalAccessTokenUseCase;
+import io.github.arthursouto.prumo.domain.model.auth.PersonalAccessToken;
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.provider.PersonalAccessTokenAuthenticationProvider;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.authentication.AuthenticationManagerResolver;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 
 import java.time.Clock;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    /** Only a browser session (JWT, which carries ROLE_*) reaches these; a personal access token gets 403. */
+    private static final String[] ACCOUNT_ROUTES = {
+            "/api/v1/users/**",
+            "/api/v1/github/**",
+            "/api/v1/invites/**"
+    };
 
     private static final String[] SWAGGER_ROUTES = {
             "/swagger-ui.html",
@@ -80,7 +96,10 @@ public class SecurityConfig {
                                             OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService,
                                             OAuthProperties oauthProperties,
                                             JsonMapper jsonMapper,
-                                            Clock clock) {
+                                            Clock clock,
+                                            JwtDecoder jwtDecoder,
+                                            AuthenticatePersonalAccessTokenUseCase authenticatePersonalAccessTokenUseCase
+    ) {
         AuthenticationManager authenticationManager = new ProviderManager(
                 new LocalAuthenticationProvider(authenticateUser)
         );
@@ -97,6 +116,18 @@ public class SecurityConfig {
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
 
+        JwtAuthenticationProvider jwtProvider = new JwtAuthenticationProvider(jwtDecoder);
+        jwtProvider.setJwtAuthenticationConverter(jwtConverter);
+        AuthenticationManager jwtManager = new ProviderManager(jwtProvider);
+        AuthenticationManager tokenManager = new ProviderManager(
+                new PersonalAccessTokenAuthenticationProvider(authenticatePersonalAccessTokenUseCase));
+        BearerTokenResolver bearerTokens = new DefaultBearerTokenResolver();
+        AuthenticationManagerResolver<HttpServletRequest> managers = request -> {
+            String token = bearerTokens.resolve(request);
+            return token != null && token.startsWith(PersonalAccessToken.PREFIX) ? tokenManager : jwtManager;
+        };
+
+
         http
                 .addFilterBefore(loginFilter, UsernamePasswordAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -107,9 +138,10 @@ public class SecurityConfig {
                         .requestMatchers(ACTUATOR_ROUTES).permitAll()
                         .requestMatchers(AUTH_ROUTES).permitAll()
                         .requestMatchers(PUBLIC_ROUTES).permitAll()
+                        .requestMatchers(ACCOUNT_ROUTES).hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
+                        .authenticationManagerResolver(managers))
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")

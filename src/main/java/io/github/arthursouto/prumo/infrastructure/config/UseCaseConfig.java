@@ -939,4 +939,11 @@ public class UseCaseConfig {
                                                                       Clock clock) {
         return new RevokePersonalAccessTokenService(repository, clock);
     }
+
+    @Bean
+    AuthenticatePersonalAccessTokenUseCase authenticatePersonalAccessTokenUseCase(PersonalAccessTokenRepositoryPort repository,
+                                                                                  PersonalAccessTokenCodecPort codec,
+                                                                                  Clock clock) {
+        return new AuthenticatePersonalAccessTokenService(repository, codec, clock);
+    }
 }
