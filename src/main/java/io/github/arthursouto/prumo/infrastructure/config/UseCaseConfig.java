@@ -147,8 +147,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    CreateWorkspaceUseCase createWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository) {
-        return new CreateWorkspaceService(workspaceRepository);
+    CreateWorkspaceUseCase createWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
+        return new CreateWorkspaceService(access, workspaceRepository);
     }
 
     @Bean
@@ -170,16 +170,17 @@ public class UseCaseConfig {
     }
 
     @Bean
-    UpdateWorkspaceUseCase updateWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository) {
-        return new UpdateWorkspaceService(workspaceRepository);
+    UpdateWorkspaceUseCase updateWorkspaceUseCase(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
+        return new UpdateWorkspaceService(access, workspaceRepository);
     }
 
     @Bean
-    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceRepositoryPort workspaceRepository,
+    DeleteWorkspaceUseCase deleteWorkspaceUseCase(WorkspaceAccess access,
+                                                  WorkspaceRepositoryPort workspaceRepository,
                                                   EvidenceRepositoryPort evidenceRepository,
                                                   EvidenceStoragePort storage,
                                                   AvatarImages avatarImages) {
-        return new DeleteWorkspaceService(workspaceRepository, evidenceRepository, storage, avatarImages);
+        return new DeleteWorkspaceService(access, workspaceRepository, evidenceRepository, storage, avatarImages);
     }
 
     @Bean
@@ -203,8 +204,8 @@ public class UseCaseConfig {
     }
 
     @Bean
-    WorkspaceAccess workspaceAccess(WorkspaceRepositoryPort workspaceRepository) {
-        return new WorkspaceAccess(workspaceRepository);
+    WorkspaceAccess workspaceAccess(WorkspaceRepositoryPort workspaceRepository, CallerScopePort callerScope) {
+        return new WorkspaceAccess(workspaceRepository, callerScope);
     }
 
     @Bean

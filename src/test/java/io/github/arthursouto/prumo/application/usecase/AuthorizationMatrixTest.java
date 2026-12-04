@@ -192,8 +192,9 @@ class AuthorizationMatrixTest {
                     .toList();
         }
 
-        // GetWorkspace, UpdateWorkspace and DeleteWorkspace load the workspace themselves, so they are listed by hand
-        assertThat(USE_CASES.keySet()).containsAll(guarded);
+        // GetWorkspace loads the workspace itself, so it is listed by hand. CreateWorkspace has no workspace to hold a
+        // permission in: it only asks the guard whether the caller may write
+        assertThat(USE_CASES.keySet()).containsAll(guarded.stream().filter(name -> !name.equals("CreateWorkspaceService")).toList());
     }
 
     private Class<?> load(String simpleName) {

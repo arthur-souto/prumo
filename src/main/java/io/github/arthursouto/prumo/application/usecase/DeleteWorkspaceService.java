@@ -5,8 +5,6 @@ import io.github.arthursouto.prumo.application.port.in.command.DeleteWorkspaceCo
 import io.github.arthursouto.prumo.application.port.out.EvidenceRepositoryPort;
 import io.github.arthursouto.prumo.application.port.out.EvidenceStoragePort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
-import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
-import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 import io.github.arthursouto.prumo.domain.model.workspace.Workspace;
 
@@ -19,13 +17,15 @@ import java.util.List;
  */
 public class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
 
+    private final WorkspaceAccess access;
     private final WorkspaceRepositoryPort workspaceRepository;
     private final EvidenceRepositoryPort evidenceRepository;
     private final EvidenceStoragePort storage;
     private final AvatarImages images;
 
-    public DeleteWorkspaceService(WorkspaceRepositoryPort workspaceRepository, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage,
+    public DeleteWorkspaceService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository, EvidenceRepositoryPort evidenceRepository, EvidenceStoragePort storage,
                                   AvatarImages images) {
+        this.access = access;
         this.workspaceRepository = workspaceRepository;
         this.evidenceRepository = evidenceRepository;
         this.storage = storage;
@@ -34,13 +34,7 @@ public class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
 
     @Override
     public void execute(DeleteWorkspaceCommand command) {
-        Workspace workspace = workspaceRepository.findById(command.workspaceId())
-                .filter(found -> found.hasMember(command.userId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-
-        if (!workspace.can(command.userId(), Permission.DELETE_WORKSPACE)) {
-            throw new PermissionDeniedException(Permission.DELETE_WORKSPACE.name());
-        }
+        Workspace workspace = access.require(command.userId(), command.workspaceId(), Permission.DELETE_WORKSPACE);
 
         List<String> keys = evidenceRepository.findKeysOfWorkspace(workspace.getId());
 

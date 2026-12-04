@@ -22,6 +22,8 @@ public class LeaveWorkspaceService implements LeaveWorkspaceUseCase {
 
     @Override
     public void execute(LeaveWorkspaceCommand command) {
+        access.requireWritable();
+
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember left = workspace.leave(command.userId());
 

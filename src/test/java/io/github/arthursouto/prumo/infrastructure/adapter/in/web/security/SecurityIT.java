@@ -376,23 +376,68 @@ class SecurityIT {
                 .andExpect(status().isForbidden());
     }
 
-//    @Test
-//    void theTokenScopeNarrowsTheRoleAndNeverWidensIt() throws Exception {
-//        Account owner = account();
-//        Account viewer = account();
-//        UUID workspaceId = workspaceOf(owner);
-//        join(workspaceId, viewer, "VIEWER");
-//        String path = "/api/v1/workspaces/" + workspaceId;
-//        String update = "{\"name\":\"Renamed\"}";
-//
-//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "READ")))
-//                        .contentType(MediaType.APPLICATION_JSON).content(update))
-//                .andExpect(status().isForbidden());
-//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(viewer, "WRITE")))
-//                        .contentType(MediaType.APPLICATION_JSON).content(update))
-//                .andExpect(status().isForbidden());
-//        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "WRITE")))
-//                        .contentType(MediaType.APPLICATION_JSON).content(update))
-//                .andExpect(status().isOk());
-//    }
+    @Test
+    void theTokenScopeNarrowsTheRoleAndNeverWidensIt() throws Exception {
+        Account owner = account();
+        Account viewer = account();
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, viewer, "VIEWER");
+        String path = "/api/v1/workspaces/" + workspaceId;
+        String update = "{\"name\":\"Renamed\"}";
+
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "READ")))
+                        .contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(viewer, "WRITE")))
+                        .contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(personalToken(owner, "WRITE")))
+                        .contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aReadTokenCannotCreateDeleteOrLeaveAWorkspaceNorRemoveAMember() throws Exception {
+        Account owner = account();
+        Account member = account();
+        UUID workspaceId = workspaceOf(owner);
+        join(workspaceId, member, "MEMBER");
+        String path = "/api/v1/workspaces/" + workspaceId;
+        String ownerToken = personalToken(owner, "READ");
+        String memberToken = personalToken(member, "READ");
+
+        mockMvc.perform(post("/api/v1/workspaces").header(HttpHeaders.AUTHORIZATION, bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Another\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(path + "/members/" + member.id()).header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(path + "/members/me").header(HttpHeaders.AUTHORIZATION, bearer(memberToken)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(memberToken)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void theOwnerCreatesListsAndRevokesTokens() throws Exception {
+        Account owner = account();
+        String token = personalToken(owner, "READ");
+
+        mockMvc.perform(get("/api/v1/users/me/tokens").header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].hint").value(token.substring(token.length() - 4)))
+                .andExpect(jsonPath("$[0].token").doesNotExist());
+
+        String id = body(mockMvc.perform(get("/api/v1/users/me/tokens").header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+                .andReturn()).get(0).get("id").asString();
+
+        mockMvc.perform(delete("/api/v1/users/me/tokens/" + id).header(HttpHeaders.AUTHORIZATION, bearer(account().token())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/v1/users/me/tokens/" + id).header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/workspaces").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isUnauthorized());
+    }
 }

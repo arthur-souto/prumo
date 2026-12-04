@@ -16,14 +16,18 @@ public class CreateWorkspaceService implements CreateWorkspaceUseCase {
     private static final int MAX_SLUG_LENGTH = 50;
     private static final String FALLBACK_SLUG = "workspace";
 
+    private final WorkspaceAccess access;
     private final WorkspaceRepositoryPort workspaceRepository;
 
-    public CreateWorkspaceService(WorkspaceRepositoryPort workspaceRepository) {
+    public CreateWorkspaceService(WorkspaceAccess access, WorkspaceRepositoryPort workspaceRepository) {
+        this.access = access;
         this.workspaceRepository = workspaceRepository;
     }
 
     @Override
     public Workspace execute(CreateWorkspaceCommand command) {
+        access.requireWritable();
+
         String name = command.name().strip();
         String description = command.description() == null || command.description().isBlank()
                 ? null
