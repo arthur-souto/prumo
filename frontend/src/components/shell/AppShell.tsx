@@ -40,8 +40,8 @@ export function AppShell({ user, workspaces, children }: AppShellProps) {
     const match = WORKSPACE_PATH.exec(pathname);
 
     if (!match) {
-      const section = pathname.startsWith("/settings") ? "settings" : pathname.startsWith("/docs") ? "docs" : "home";
-      const label = { settings: t("settings.title"), docs: t("docs.title"), home: t("nav.workspaces") }[section];
+      const section = pathname.startsWith("/settings") ? "settings" : pathname.startsWith("/docs") ? "docs" : pathname.startsWith("/agents") ? "agents" : "home";
+      const label = { settings: t("settings.title"), docs: t("docs.title"), agents: t("mcp.title"), home: t("nav.workspaces") }[section];
 
       return {
         workspace: null,

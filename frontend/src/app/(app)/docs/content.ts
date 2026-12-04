@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/core";
 
-export type TopicId = "inicio" | "historias" | "markdown" | "github" | "sprints" | "evidencias" | "equipe" | "conta" | "tokens";
+export type TopicId = "inicio" | "historias" | "markdown" | "github" | "sprints" | "evidencias" | "equipe" | "conta" | "tokens" | "mcp";
 
 export type Topic = { id: TopicId; title: string; body: string };
 
@@ -117,7 +117,91 @@ Os pull requests são encontrados pela chave no nome da branch ou no título. Co
 - **Revogar** vale a partir da requisição seguinte. Trocar a senha não revoga tokens.
 - Cada pessoa pode ter até 20 tokens ativos.
 - Quem tem o token age como você. Não o coloque no código nem em um repositório.
-- A API é a do backend (\`http://localhost:8080\` no desenvolvimento). O app instalado com o Docker ainda não a expõe.`,
+- Agentes de IA conectam pelo servidor MCP, somente leitura, no endereço do app seguido de \`/mcp\`.
+- A API REST é a do backend (\`http://localhost:8080\` no desenvolvimento). O app instalado com o Docker não a expõe.`,
+  },
+  {
+    id: "mcp",
+    title: "Agentes de IA (MCP)",
+    body: `Um agente de IA, como o Claude Code ou o Cursor, pode ler o Prumo pelo **MCP**: workspaces, quadro, histórias, critérios de aceite e a branch de cada subtarefa. O acesso é somente leitura.
+
+1. Em **Configurações**, crie um token **Só leitura**.
+2. Registre o servidor no agente, no endereço do app seguido de \`/mcp\` (os exemplos usam \`http://localhost:7300/mcp\`).
+
+Escolha o seu cliente. Antes, guarde o token numa variável de ambiente: \`export PRUMO_TOKEN=prumo_pat_...\`
+
+**Claude Code**
+
+\`\`\`shell
+claude mcp add --transport http prumo http://localhost:7300/mcp \
+  --header "Authorization: Bearer $PRUMO_TOKEN"
+\`\`\`
+
+**Codex**, em \`~/.codex/config.toml\` (informe o nome da variável, não o token):
+
+\`\`\`toml
+[mcp_servers.prumo]
+url = "http://localhost:7300/mcp"
+bearer_token_env_var = "PRUMO_TOKEN"
+\`\`\`
+
+**GitHub Copilot no VS Code**, em \`~/.copilot/mcp-config.json\`:
+
+\`\`\`json
+{
+  "mcpServers": {
+    "prumo": {
+      "type": "http",
+      "url": "http://localhost:7300/mcp",
+      "headers": { "Authorization": "Bearer \${PRUMO_TOKEN}" },
+      "tools": ["*"]
+    }
+  }
+}
+\`\`\`
+
+**Gemini CLI** (grava o token em \`~/.gemini/settings.json\`):
+
+\`\`\`shell
+gemini mcp add --scope user --transport http \
+  --header "Authorization: Bearer $PRUMO_TOKEN" prumo http://localhost:7300/mcp
+\`\`\`
+
+**Claude Desktop**, em \`claude_desktop_config.json\`, pela ponte \`mcp-remote\` (pacote de terceiros que precisa do Node; o token fica em texto no arquivo):
+
+\`\`\`json
+{
+  "mcpServers": {
+    "prumo": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:7300/mcp", "--header", "Authorization:\${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer prumo_pat_..." }
+    }
+  }
+}
+\`\`\`
+
+**Cursor e outros:** use um cliente com Streamable HTTP, a mesma URL e o cabeçalho \`Authorization: Bearer <token>\`.
+
+Abra uma sessão nova do agente e confira se o \`prumo\` aparece com 5 ferramentas.
+
+Depois é só pedir, por exemplo: "liste meus workspaces do Prumo" ou "leia a história PRU-12 e liste os critérios de aceite".
+
+| Ferramenta | Para quê |
+|---|---|
+| \`list_workspaces\` | Seus workspaces |
+| \`get_board\` | Colunas e histórias do quadro |
+| \`search_stories\` | Buscar histórias |
+| \`get_story\` | Descrição, critérios, subtarefas e pull requests |
+| \`suggest_branch\` | Nome da branch de uma subtarefa |
+
+![Aba Agentes de IA, com o Claude Code ligado ao servidor MCP no centro do diagrama](/docs/mcp-agentes.png)
+
+![Resposta do Claude Code ao ler uma história pelo MCP: coluna, prioridade, descrição, critérios de aceite e a tabela de subtarefas com status](/docs/mcp-leitura-historia.png)
+
+- A aba **Agentes de IA**, no menu lateral, mostra as ferramentas e quais agentes se conectaram.
+- O agente vê só o que você vê, com o seu papel.
+- Revogar o token corta o acesso na próxima chamada.`,
   },
 ];
 
@@ -234,7 +318,91 @@ Pull requests are found by the key in the branch name or title. With automation 
 - **Revoke** takes effect on the next request. Changing your password does not revoke tokens.
 - Each person can have up to 20 active tokens.
 - Whoever holds the token acts as you. Keep it out of code and repositories.
-- The API is the back end's (\`http://localhost:8080\` in development). The Docker install does not expose it yet.`,
+- AI agents connect through the read-only MCP server, at the app's address followed by \`/mcp\`.
+- The REST API is the back end's (\`http://localhost:8080\` in development). The Docker install does not expose it.`,
+  },
+  {
+    id: "mcp",
+    title: "AI agents (MCP)",
+    body: `An AI agent, such as Claude Code or Cursor, can read Prumo through **MCP**: workspaces, board, stories, acceptance criteria and each subtask's branch. Access is read-only.
+
+1. In **Settings**, create a **Read only** token.
+2. Register the server in the agent, at the app's address followed by \`/mcp\` (the examples use \`http://localhost:7300/mcp\`).
+
+Pick your client. First, keep the token in an environment variable: \`export PRUMO_TOKEN=prumo_pat_...\`
+
+**Claude Code**
+
+\`\`\`shell
+claude mcp add --transport http prumo http://localhost:7300/mcp \
+  --header "Authorization: Bearer $PRUMO_TOKEN"
+\`\`\`
+
+**Codex**, in \`~/.codex/config.toml\` (give the variable name, not the token):
+
+\`\`\`toml
+[mcp_servers.prumo]
+url = "http://localhost:7300/mcp"
+bearer_token_env_var = "PRUMO_TOKEN"
+\`\`\`
+
+**GitHub Copilot in VS Code**, in \`~/.copilot/mcp-config.json\`:
+
+\`\`\`json
+{
+  "mcpServers": {
+    "prumo": {
+      "type": "http",
+      "url": "http://localhost:7300/mcp",
+      "headers": { "Authorization": "Bearer \${PRUMO_TOKEN}" },
+      "tools": ["*"]
+    }
+  }
+}
+\`\`\`
+
+**Gemini CLI** (stores the token in \`~/.gemini/settings.json\`):
+
+\`\`\`shell
+gemini mcp add --scope user --transport http \
+  --header "Authorization: Bearer $PRUMO_TOKEN" prumo http://localhost:7300/mcp
+\`\`\`
+
+**Claude Desktop**, in \`claude_desktop_config.json\`, through the \`mcp-remote\` bridge (a third-party package that needs Node; the token sits in plain text in the file):
+
+\`\`\`json
+{
+  "mcpServers": {
+    "prumo": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:7300/mcp", "--header", "Authorization:\${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer prumo_pat_..." }
+    }
+  }
+}
+\`\`\`
+
+**Cursor and others:** use a client with Streamable HTTP, the same URL and the \`Authorization: Bearer <token>\` header.
+
+Open a new agent session and check that \`prumo\` shows up with 5 tools.
+
+Then just ask, for example: "list my Prumo workspaces" or "read story PRU-12 and list its acceptance criteria".
+
+| Tool | What for |
+|---|---|
+| \`list_workspaces\` | Your workspaces |
+| \`get_board\` | The board's columns and stories |
+| \`search_stories\` | Searching stories |
+| \`get_story\` | Description, criteria, subtasks and pull requests |
+| \`suggest_branch\` | A subtask's branch name |
+
+![The AI agents tab, with Claude Code linked to the MCP server at the centre of the diagram](/docs/mcp-agentes.png)
+
+![Claude Code's answer after reading a story through MCP: column, priority, description, acceptance criteria and the subtasks table](/docs/mcp-leitura-historia.png)
+
+- The **AI agents** tab, in the sidebar, shows the tools and which agents connected.
+- The agent only sees what you see, with your role.
+- Revoking the token cuts access on the next call.`,
   },
 ];
 

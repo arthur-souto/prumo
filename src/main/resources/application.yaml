@@ -11,6 +11,19 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  ai:
+    mcp:
+      server:
+        # MCP server for AI agents (docs/mcp.md): stateless Streamable HTTP at /mcp, tools only, no AI model.
+        name: prumo
+        version: "@project.version@"
+        protocol: STATELESS
+        type: SYNC
+        instructions: "Prumo is a project management tool for software teams: workspaces, a Kanban board, stories with acceptance criteria and subtasks with git branches. Start with list_workspaces."
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
 
 app:
   security:

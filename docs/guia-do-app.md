@@ -61,6 +61,16 @@ Se subir sem o `--env-file`, o app volta sem o botão do GitHub; os dados não m
 
 O login com GitHub é diferente da **integração com repositórios e pull requests**, que usa um personal access token salvo em **Configurações**, dentro do app.
 
+## Conectar um agente de IA
+
+O app no Docker já traz o [servidor MCP](mcp.md), somente leitura, em `http://localhost:7300/mcp`. Crie um token **Só leitura** em **Configurações → Tokens de acesso pessoais** e registre no agente. No Claude Code:
+
+```shell
+claude mcp add --transport http prumo http://localhost:7300/mcp --header "Authorization: Bearer $PRUMO_TOKEN"
+```
+
+Em [outra porta](#outra-porta), troque o `7300` no endereço.
+
 ## Outra porta
 
 ```shell

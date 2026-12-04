@@ -21,7 +21,7 @@ Envie o token no cabeçalho `Authorization`, direto para o backend:
 curl -H "Authorization: Bearer $PRUMO_TOKEN" http://localhost:8080/api/v1/workspaces
 ```
 
-O endereço acima é o do [desenvolvimento](guia-de-desenvolvimento.md). O [app no Docker](guia-do-app.md) não publica a porta do backend, e o front não repassa tokens, então ainda não dá para usá-los ali.
+O endereço acima é o do [desenvolvimento](guia-de-desenvolvimento.md). O [app no Docker](guia-do-app.md) não publica a porta do backend: ali o front repassa apenas o [servidor MCP](mcp.md), em `http://localhost:7300/mcp`, e a API REST continua sem acesso por fora.
 
 ## O que um token alcança
 

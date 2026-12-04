@@ -7,6 +7,8 @@ O Prumo segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 ### Added
 
 - Tokens de acesso pessoais com escopo (só leitura ou leitura e escrita), validade e revogação, para scripts e agentes de IA.
+- Servidor MCP somente leitura em `/mcp`, para agentes de IA lerem workspaces, quadro e histórias; o front repassa a rota, inclusive no app instalado com o Docker.
+- Aba **Agentes de IA** no menu, com o endereço, as ferramentas e os agentes que se conectaram.
 
 ## 1.0.0
 

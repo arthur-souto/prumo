@@ -30,6 +30,7 @@
         <tika.version>3.2.3</tika.version>
         <webp-imageio.version>0.11.0</webp-imageio.version>
         <aws-sdk.version>2.59.1</aws-sdk.version>
+        <spring-ai.version>2.0.3</spring-ai.version>
         <!-- the WebP encoder loads native code; Java 24+ warns, and will later refuse, unless this is passed -->
         <native-access>--enable-native-access=ALL-UNNAMED</native-access>
         <!-- filled by the JaCoCo agent; empty when it does not run, so @{argLine} below always resolves -->
@@ -45,10 +46,21 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
