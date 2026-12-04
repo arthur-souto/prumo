@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { mockFetch, requests } from "@/test/fetch";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { mockFetch, requests, sentBody } from "@/test/fetch";
 import { board, repository, story } from "@/test/fixtures";
 import { router } from "@/test/navigation";
 import { renderWithProviders, ROLE_PERMISSIONS } from "@/test/render";
@@ -244,6 +244,71 @@ describe("BoardView", () => {
 
     await waitFor(() => expect(screen.queryByRole("region", { name: "To Do" })).not.toBeInTheDocument());
     expect(requests(fetch, "DELETE")[0].url.searchParams.get("moveTo")).toBe("done");
+  });
+
+  // the toasts are a region too, so only the board's sections count
+  const columnOrder = () =>
+    screen.getAllByRole("region").filter((region) => region.tagName === "SECTION" && region.querySelector("h2"))
+      .map((region) => region.getAttribute("aria-label"));
+
+  it("moves a column from its menu right away and saves the new order", async () => {
+    const fetch = mockFetch([{ method: "PUT", path: `${BASE}/board/columns/order`, body: board() }]);
+    const { user } = render();
+    const [first, second, ...rest] = columnOrder();
+
+    await user.click(within(column(first!)).getByRole("button", { name: "Column options" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move right" }));
+
+    await waitFor(() => expect(columnOrder()).toEqual([second, first, ...rest]));
+    const ids = board().columns.map((item) => item.id);
+    expect(sentBody(fetch)).toEqual({ columnIds: [ids[1], ids[0], ...ids.slice(2)] });
+  });
+
+  /** jsdom has no layout: the columns are given one, side by side, so the drag has somewhere to go. */
+  function layOutColumns() {
+    return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const section = this.closest("section[aria-label]");
+      const index = section ? Array.from(section.parentElement!.children).indexOf(section) : 0;
+      return DOMRect.fromRect({ x: index * 300, y: 0, width: 280, height: 600 });
+    });
+  }
+
+  async function drag(handle: Element, toX: number) {
+    const pointer = { isPrimary: true, button: 0, pointerId: 1 };
+    fireEvent.pointerDown(handle, { ...pointer, clientX: 20, clientY: 10 });
+    fireEvent.pointerMove(document, { ...pointer, clientX: 40, clientY: 10 });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    fireEvent.pointerMove(document, { ...pointer, clientX: toX, clientY: 10 });
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    fireEvent.pointerUp(document, { ...pointer, clientX: toX, clientY: 10 });
+  }
+
+  it("drags a column by its name to any place and saves the new order", async () => {
+    const fetch = mockFetch([{ method: "PUT", path: `${BASE}/board/columns/order`, body: board() }]);
+    render();
+    const layout = layOutColumns();
+    const [first, ...others] = columnOrder();
+    const last = others.length;
+
+    await drag(within(column(first!)).getByRole("heading"), 20 + last * 300);
+
+    await waitFor(() => expect(columnOrder()).toEqual([...others, first]));
+    const ids = board().columns.map((item) => item.id);
+    expect(sentBody(fetch)).toEqual({ columnIds: [...ids.slice(1), ids[0]] });
+    layout.mockRestore();
+  });
+
+  it("does not let a member drag columns", async () => {
+    const fetch = mockFetch([]);
+    render({ canManageBoard: false, permissions: ROLE_PERMISSIONS.MEMBER });
+    const layout = layOutColumns();
+    const before = columnOrder();
+
+    await drag(within(column(before[0]!)).getByRole("heading"), 920);
+
+    expect(columnOrder()).toEqual(before);
+    expect(fetch).not.toHaveBeenCalled();
+    layout.mockRestore();
   });
 
   it("only owners and admins see the column tools", () => {

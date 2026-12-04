@@ -5,14 +5,13 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  closestCorners,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { arrayMove, horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -34,6 +33,7 @@ import modal from "../../../modal-form.module.css";
 import settings from "../workspace.module.css";
 import { ActiveSprintBar } from "./ActiveSprintBar";
 import { BoardColumn } from "./BoardColumn";
+import { boardCollisions, columnDragId, draggedColumnId } from "./column-drag";
 import { CardContent } from "./StoryCard";
 import { CreateStoryModal } from "./CreateStoryModal";
 import { StoryDrawer } from "./StoryDrawer";
@@ -262,11 +262,14 @@ export function BoardView({
     const id = String(event.active.id);
     const column = findColumn(id);
 
+    // a dragged column sets it too, so live changes wait for the drop
     setActiveId(id);
     origin.current = column ? { column, ...neighbours(layout[column], id) } : null;
   }
 
   function onDragOver({ active: dragged, over }: DragOverEvent) {
+    if (draggedColumnId(dragged.id)) return;
+
     const from = findColumn(dragged.id);
     const to = findColumn(over?.id);
 
@@ -289,6 +292,14 @@ export function BoardView({
 
   async function onDragEnd({ active: dragged, over }: DragEndEvent) {
     setActiveId(null);
+    const columnId = draggedColumnId(dragged.id);
+
+    if (columnId) {
+      const target = over ? draggedColumnId(over.id) : undefined;
+      if (target) await reorderColumn(columnId, target);
+      return;
+    }
+
     const id = String(dragged.id);
     const container = findColumn(id);
 
@@ -390,14 +401,16 @@ export function BoardView({
     await reload();
   }
 
-  async function shiftColumn(column: Column, direction: -1 | 1) {
-    const ids = columns.map((candidate) => candidate.id);
-    const index = ids.indexOf(column.id);
-    const target = index + direction;
+  /** Puts a column where another one is, on screen at once, and saves the order. */
+  async function reorderColumn(columnId: string, targetId: string) {
+    const ordered = [...columns].sort((a, b) => a.position - b.position);
+    const from = ordered.findIndex((column) => column.id === columnId);
+    const to = ordered.findIndex((column) => column.id === targetId);
 
-    if (target < 0 || target >= ids.length) return;
+    if (from < 0 || to < 0 || from === to) return;
 
-    const next = arrayMove(columns, index, target);
+    // the board is drawn by position, so the positions change along with the order
+    const next = arrayMove(ordered, from, to).map((column, position) => ({ ...column, position }));
     setColumns(next);
 
     const result = await sendJson(`${base}/board/columns/order`, "PUT", { columnIds: next.map((item) => item.id) });
@@ -406,6 +419,13 @@ export function BoardView({
       setError(errorMessage(t, result.code, result.reason));
       await reload();
     }
+  }
+
+  async function shiftColumn(column: Column, direction: -1 | 1) {
+    const ordered = [...columns].sort((a, b) => a.position - b.position);
+    const target = ordered[ordered.findIndex((candidate) => candidate.id === column.id) + direction];
+
+    if (target) await reorderColumn(column.id, target.id);
   }
 
   async function syncPullRequests() {
@@ -495,7 +515,7 @@ export function BoardView({
       <DndContext
         id={`board-${workspaceId}`}
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={boardCollisions}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
@@ -505,34 +525,36 @@ export function BoardView({
         }}
       >
         <div className={styles.columns}>
-          {orderedColumns.map((column, index) => {
-            const ids = layout[column.id] ?? [];
-            const visible = ids.map((id) => stories[id]).filter((story): story is Story => Boolean(story));
+          <SortableContext items={orderedColumns.map((column) => columnDragId(column.id))} strategy={horizontalListSortingStrategy}>
+            {orderedColumns.map((column, index) => {
+              const ids = layout[column.id] ?? [];
+              const visible = ids.map((id) => stories[id]).filter((story): story is Story => Boolean(story));
 
-            return (
-              <BoardColumn
-                members={members}
-                sprints={sprintsById}
-                key={column.id}
-                column={column}
-                stories={visible.filter((story) => matchesStoryFilters(story, filters))}
-                allCount={ids.length}
-                filtering={filtering}
-                landedId={landedId}
-                highlights={highlights}
-                dragDisabled={filtering || !canEdit}
-                canCreate={canEdit}
-                canManage={canManageBoard}
-                isFirst={index === 0}
-                isLast={index === orderedColumns.length - 1}
-                onOpen={(story) => setSelectedId(story.id)}
-                onCreate={setCreatingIn}
-                onRename={(target) => setDialog({ kind: "rename", column: target })}
-                onDelete={(target) => setDialog({ kind: "delete", column: target })}
-                onShift={shiftColumn}
-              />
-            );
-          })}
+              return (
+                <BoardColumn
+                  members={members}
+                  sprints={sprintsById}
+                  key={column.id}
+                  column={column}
+                  stories={visible.filter((story) => matchesStoryFilters(story, filters))}
+                  allCount={ids.length}
+                  filtering={filtering}
+                  landedId={landedId}
+                  highlights={highlights}
+                  dragDisabled={filtering || !canEdit}
+                  canCreate={canEdit}
+                  canManage={canManageBoard}
+                  isFirst={index === 0}
+                  isLast={index === orderedColumns.length - 1}
+                  onOpen={(story) => setSelectedId(story.id)}
+                  onCreate={setCreatingIn}
+                  onRename={(target) => setDialog({ kind: "rename", column: target })}
+                  onDelete={(target) => setDialog({ kind: "delete", column: target })}
+                  onShift={shiftColumn}
+                />
+              );
+            })}
+          </SortableContext>
         </div>
         <DragOverlay>
           {active ? (
