@@ -81,7 +81,7 @@ class WorkspaceServicesTest {
 
     @BeforeEach
     void setUp() {
-        createService = new CreateWorkspaceService(repository);
+        createService = new CreateWorkspaceService(new WorkspaceAccess(repository), repository);
     }
 
     @Test
@@ -154,7 +154,7 @@ class WorkspaceServicesTest {
         Workspace workspace = withMembers();
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         when(repository.save(any(Workspace.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        UpdateWorkspaceService service = new UpdateWorkspaceService(repository);
+        UpdateWorkspaceService service = new UpdateWorkspaceService(new WorkspaceAccess(repository), repository);
 
         Workspace updated = service.execute(new UpdateWorkspaceCommand(admin, workspace.getId(), "  New name ", "  "));
 
@@ -172,7 +172,7 @@ class WorkspaceServicesTest {
         Workspace workspace = withMembers();
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
 
-        assertThatThrownBy(() -> new UpdateWorkspaceService(repository)
+        assertThatThrownBy(() -> new UpdateWorkspaceService(new WorkspaceAccess(repository), repository)
                 .execute(new UpdateWorkspaceCommand(UUID.randomUUID(), workspace.getId(), "x", null)))
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(repository, never()).save(any(Workspace.class));
@@ -182,7 +182,7 @@ class WorkspaceServicesTest {
     void onlyTheOwnerCanDelete() {
         Workspace workspace = withMembers();
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
-        DeleteWorkspaceService service = new DeleteWorkspaceService(repository, evidenceRepository, storage, images);
+        DeleteWorkspaceService service = new DeleteWorkspaceService(new WorkspaceAccess(repository), repository, evidenceRepository, storage, images);
 
         assertThatThrownBy(() -> service.execute(new DeleteWorkspaceCommand(admin, workspace.getId())))
                 .isInstanceOf(ForbiddenException.class);
@@ -201,7 +201,7 @@ class WorkspaceServicesTest {
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
         when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
 
-        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+        new DeleteWorkspaceService(new WorkspaceAccess(repository), repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         InOrder order = inOrder(repository, storage);
         order.verify(repository).deleteById(workspace.getId());
@@ -215,7 +215,7 @@ class WorkspaceServicesTest {
         workspace.changeAvatarUrl("/api/v1/avatars/" + UUID.randomUUID());
         when(repository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
 
-        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+        new DeleteWorkspaceService(new WorkspaceAccess(repository), repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         InOrder order = inOrder(repository, images);
         order.verify(repository).deleteById(workspace.getId());
@@ -229,7 +229,7 @@ class WorkspaceServicesTest {
         when(evidenceRepository.findKeysOfWorkspace(workspace.getId())).thenReturn(List.of("2026/11/a.webp", "2026/11/b.png"));
         doThrow(new IllegalStateException("disk error")).when(storage).delete("2026/11/a.webp");
 
-        new DeleteWorkspaceService(repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
+        new DeleteWorkspaceService(new WorkspaceAccess(repository), repository, evidenceRepository, storage, images).execute(new DeleteWorkspaceCommand(userId, workspace.getId()));
 
         verify(repository).deleteById(workspace.getId());
         verify(storage).delete("2026/11/b.png");

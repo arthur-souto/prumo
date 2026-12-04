@@ -22,6 +22,8 @@ public class RemoveWorkspaceMemberService implements RemoveWorkspaceMemberUseCas
 
     @Override
     public void execute(RemoveWorkspaceMemberCommand command) {
+        access.requireWritable();
+
         Workspace workspace = access.member(command.userId(), command.workspaceId());
         WorkspaceMember removed = workspace.removeMember(command.userId(), command.memberId());
 

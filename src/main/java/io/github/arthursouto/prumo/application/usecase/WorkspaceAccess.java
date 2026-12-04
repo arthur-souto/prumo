@@ -1,5 +1,6 @@
 package io.github.arthursouto.prumo.application.usecase;
 
+import io.github.arthursouto.prumo.application.port.out.CallerScopePort;
 import io.github.arthursouto.prumo.application.port.out.WorkspaceRepositoryPort;
 import io.github.arthursouto.prumo.domain.exceptions.PermissionDeniedException;
 import io.github.arthursouto.prumo.domain.exceptions.ResourceNotFoundException;
@@ -15,9 +16,23 @@ import java.util.UUID;
 public class WorkspaceAccess {
 
     private final WorkspaceRepositoryPort workspaceRepository;
+    private final CallerScopePort callerScope;
 
-    public WorkspaceAccess(WorkspaceRepositoryPort workspaceRepository) {
+    public WorkspaceAccess(WorkspaceRepositoryPort workspaceRepository, CallerScopePort callerScopePort) {
         this.workspaceRepository = workspaceRepository;
+        this.callerScope = callerScopePort;
+    }
+
+    /** For the unit tests that build it by hand: a caller without a token, never read-only. */
+    public WorkspaceAccess(WorkspaceRepositoryPort workspaceRepository) {
+        this(workspaceRepository, () -> false);
+    }
+
+    /** For writes that do not belong to one workspace yet, such as creating one. */
+    public void requireWritable() {
+        if (callerScope.readOnly()) {
+            throw new PermissionDeniedException("WRITE");
+        }
     }
 
     /**
@@ -33,7 +48,7 @@ public class WorkspaceAccess {
     public Workspace require(UUID userId, UUID workspaceId, Permission permission) {
         Workspace workspace = member(userId, workspaceId);
 
-        if (!workspace.can(userId, permission)) {
+        if (!workspace.can(userId, permission) || (permission != Permission.VIEW && callerScope.readOnly())) {
             throw new PermissionDeniedException(permission.name());
         }
 
