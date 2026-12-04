@@ -44,4 +44,12 @@ class AdaptersTest {
             .should().dependOnClassesThat().haveFullyQualifiedName(PERMISSION)
             .orShould().dependOnClassesThat().haveFullyQualifiedName(WORKSPACE_ROLE)
             .as("FF-ADP-04: controllers do not decide permissions; authorization lives in the use cases (WorkspaceAccess)");
+
+    @ArchTest
+    static final ArchRule FF_ADP_05 = noClasses()
+            .that().resideInAPackage("..adapter.in.mcp..")
+            .should().dependOnClassesThat().resideInAPackage("..application.usecase..")
+            .orShould().dependOnClassesThat().haveFullyQualifiedName(PERMISSION)
+            .orShould().dependOnClassesThat().haveFullyQualifiedName(WORKSPACE_ROLE)
+            .as("FF-ADP-05: MCP tools talk to port.in and never decide permissions; authorization lives in the use cases");
 }

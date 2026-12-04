@@ -24,6 +24,20 @@
   <img src="docs/imagens/quadro.png" alt="Quadro Kanban do Prumo no tema claro, com a sprint 2 ativa no topo, filtros e cards mostrando sprint, subtarefas, pontos, prioridade, PRs e responsável" width="100%">
 </p>
 
+## Agentes de IA (MCP)
+
+O Claude Code, o Codex e outros agentes conectam-se ao Prumo pelo **MCP**, com um token pessoal, e leem workspaces, quadro e histórias sem você copiar nada à mão. O acesso é somente leitura. Veja como conectar em [docs/mcp.md](docs/mcp.md).
+
+<p align="center">
+  <img src="docs/imagens/mcp-agentes.png" alt="Aba Agentes de IA, com o Claude Code ligado ao servidor MCP no centro do diagrama" width="100%">
+</p>
+<p align="center"><sub><b>Quem está conectado</b>: cada agente em volta do servidor, com o status e o token usado.</sub></p>
+
+<p align="center">
+  <img src="docs/imagens/mcp-leitura-historia.png" alt="Resposta do Claude Code ao ler uma história pelo MCP: coluna, prioridade, descrição, critérios de aceite e a tabela de subtarefas com status" width="100%">
+</p>
+<p align="center"><sub><b>Uma história lida pelo agente</b>: basta pedir os detalhes pela chave.</sub></p>
+
 ## Destaques
 
 - **Histórias em Markdown:** um clique copia a história inteira (campos, descrição, critérios de aceite, subtarefas com branch e PRs), pronta para colar numa IA; dá para vê-la renderizada ou como código, como no GitHub; e dá para criar uma história completa, com critérios e subtarefas, colando Markdown a partir de um modelo.
@@ -36,6 +50,7 @@
 - **Papéis e permissões:** `OWNER`, `ADMIN`, `MEMBER` e `VIEWER` (só leitura), com uma matriz única de permissões verificada no servidor. Excluir histórias é só para admins. Veja [docs/permissoes.md](docs/permissoes.md).
 - **Membros:** todo membro vê a equipe com e-mail, papel e data de entrada; donos e admins removem pessoas, e qualquer um (menos o dono) pode sair. Quem sai perde o acesso na hora, as histórias dessa pessoa ficam sem responsável (registrado no histórico), e os comentários e evidências continuam com o nome dela. O workspace nunca fica sem dono ou admin. Veja [docs/membros.md](docs/membros.md).
 - **Tokens de acesso pessoais:** scripts e agentes de IA usam a API com um token de leitura ou de escrita, limitado pelo papel de quem o criou, com validade e revogação. Veja [docs/tokens.md](docs/tokens.md).
+- **Servidor MCP:** agentes de IA, como o Claude Code e o Cursor, leem workspaces, quadro e histórias com um token pessoal. Veja [docs/mcp.md](docs/mcp.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).

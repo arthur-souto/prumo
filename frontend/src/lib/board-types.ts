@@ -236,3 +236,15 @@ export type PersonalAccessToken = {
   lastUsedAt: string | null;
   revokedAt: string | null;
 };
+
+/** The MCP server as the settings screen shows it: its tools and the agents that connected with the person's tokens. */
+export type McpOverview = {
+  tools: { name: string; description: string; readOnly: boolean; parameters: { name: string; required: boolean }[] }[];
+  connections: {
+    clientName: string;
+    clientVersion: string | null;
+    tokenName: string;
+    tokenActive: boolean;
+    lastConnectedAt: string;
+  }[];
+};

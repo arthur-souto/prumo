@@ -104,3 +104,11 @@
   background: var(--surface-sunken);
   font-weight: var(--font-weight-semibold);
 }
+
+.markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-md);
+}

@@ -37,7 +37,7 @@ Em **Configurações → Tokens de acesso pessoais** você cria tokens para scri
    curl -H "Authorization: Bearer prumo_pat_..." http://localhost:8080/api/v1/workspaces
    ```
 
-No ambiente de desenvolvimento (`docker-compose.yml`) a API fica em `localhost:8080`. No quickstart só a porta 7300 do front é exposta, então o uso por fora (curl, agentes) chega com a rota de repasse do MCP.
+No ambiente de desenvolvimento (`docker-compose.yml`) a API fica em `localhost:8080`. No quickstart só a porta 7300 do front é exposta: agentes conectam pelo [servidor MCP](mcp.md), em `http://localhost:7300/mcp`, e a API REST não fica acessível por fora.
 
 Revogar um token tem efeito já na próxima requisição. Um token não acessa as rotas da conta (perfil, senha, tokens, GitHub, convites). Os detalhes estão em [tokens.md](tokens.md).
 

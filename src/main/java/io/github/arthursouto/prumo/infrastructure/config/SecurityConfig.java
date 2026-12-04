@@ -1,5 +1,8 @@
 package io.github.arthursouto.prumo.infrastructure.config;
 
+import io.github.arthursouto.prumo.infrastructure.adapter.in.web.security.filter.AgentConnectionFilter;
+import io.github.arthursouto.prumo.application.port.in.RecordAgentConnectionUseCase;
+import org.springframework.beans.factory.annotation.Value;
 import io.github.arthursouto.prumo.application.port.in.AuthenticateUserUseCase;
 import io.github.arthursouto.prumo.application.port.in.IssueTokensUseCase;
 import io.github.arthursouto.prumo.application.port.in.LinkOAuthIdentityUseCase;
@@ -41,6 +44,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 
 import java.time.Clock;
 
@@ -98,7 +102,9 @@ public class SecurityConfig {
                                             JsonMapper jsonMapper,
                                             Clock clock,
                                             JwtDecoder jwtDecoder,
-                                            AuthenticatePersonalAccessTokenUseCase authenticatePersonalAccessTokenUseCase
+                                            AuthenticatePersonalAccessTokenUseCase authenticatePersonalAccessTokenUseCase,
+                                            RecordAgentConnectionUseCase recordAgentConnection,
+                                            @Value("${spring.ai.mcp.server.streamable-http.mcp-endpoint:/mcp}") String mcpEndpoint
     ) {
         AuthenticationManager authenticationManager = new ProviderManager(
                 new LocalAuthenticationProvider(authenticateUser)
@@ -130,6 +136,8 @@ public class SecurityConfig {
 
         http
                 .addFilterBefore(loginFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new AgentConnectionFilter(recordAgentConnection, jsonMapper, mcpEndpoint),
+                        BearerTokenAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

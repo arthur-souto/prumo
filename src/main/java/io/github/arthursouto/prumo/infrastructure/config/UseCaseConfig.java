@@ -947,4 +947,16 @@ public class UseCaseConfig {
                                                                                   Clock clock) {
         return new AuthenticatePersonalAccessTokenService(repository, codec, clock);
     }
+
+    @Bean
+    RecordAgentConnectionUseCase recordAgentConnectionUseCase(AgentConnectionRepositoryPort connections, Clock clock) {
+        return new RecordAgentConnectionService(connections, clock);
+    }
+
+    @Bean
+    ListAgentConnectionsUseCase listAgentConnectionsUseCase(PersonalAccessTokenRepositoryPort tokens,
+                                                            AgentConnectionRepositoryPort connections,
+                                                            Clock clock) {
+        return new ListAgentConnectionsService(tokens, connections, clock);
+    }
 }
