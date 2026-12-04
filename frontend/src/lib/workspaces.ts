@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { backendFetch } from "./backend";
 import { readAccessToken } from "./cookies";
-import type { Board, GithubConnection, Repository, Member, Sprint, SprintPage, SprintState, Story, Subtask } from "./board-types";
+import type { Board, GithubConnection, PersonalAccessToken, Repository, Member, Sprint, SprintPage, SprintState, Story, Subtask } from "./board-types";
 import type { WorkspaceOverview } from "./home-summary";
 import type { Workspace } from "./workspace-types";
 
@@ -56,6 +56,12 @@ export async function getGithubConnection(): Promise<GithubConnection> {
   const response = await authedGet("/api/v1/github/connection");
 
   return response?.ok ? ((await response.json()) as GithubConnection) : { connected: false, login: null, connectedAt: null };
+}
+
+export async function listPersonalAccessTokens(): Promise<PersonalAccessToken[]> {
+  const response = await authedGet("/api/v1/users/me/tokens");
+
+  return response?.ok ? ((await response.json()) as PersonalAccessToken[]) : [];
 }
 
 export async function listMembers(workspaceId: string): Promise<Member[]> {

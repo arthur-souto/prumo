@@ -19,6 +19,14 @@ Teste só em uma instância sua.
 
 As correções entram na `main` e na versão mais recente. Não há correções retroativas para versões anteriores.
 
+## Tokens de acesso pessoais
+
+- Tokens de acesso pessoais são guardados só como hash SHA-256 e mostrados uma única vez.
+- Trate um token como uma senha: não o coloque em commits; use variável de ambiente.
+- Token vazado: revogue em Configurações. Tokens não criam outros tokens nem mudam senha.
+
+Escopos, alcance e uso indireto do GitHub estão em [docs/tokens.md](docs/tokens.md).
+
 ## Antes de expor uma instância
 
 O começo rápido (`docker-compose.quickstart.yml`) foi feito para a própria máquina: o banco usa uma senha fixa, sem porta publicada, e os cookies de sessão não exigem HTTPS. Para expor, remova `SESSION_COOKIE_SECURE`, troque a senha e sirva por HTTPS.

@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/core";
 
-export type TopicId = "inicio" | "historias" | "markdown" | "github" | "sprints" | "evidencias" | "equipe" | "conta";
+export type TopicId = "inicio" | "historias" | "markdown" | "github" | "sprints" | "evidencias" | "equipe" | "conta" | "tokens";
 
 export type Topic = { id: TopicId; title: string; body: string };
 
@@ -98,6 +98,27 @@ Os pull requests são encontrados pela chave no nome da branch ou no título. Co
 - A foto pode ser PNG, JPEG ou WebP, com até 2 MB.
 - Trocar a senha encerra todas as sessões, inclusive a atual.`,
   },
+  {
+    id: "tokens",
+    title: "Tokens de acesso pessoais",
+    body: `Um token pessoal deixa um script ou um agente de IA, como o Claude Code, usar a API do Prumo no seu lugar. Ele não é o token do GitHub.
+
+1. Em **Configurações**, no cartão **Tokens de acesso pessoais**, dê um nome, escolha o escopo e a validade (30 dias, 90 dias ou sem validade) e clique em **Criar token**.
+2. Copie o token na hora: ele não é mostrado de novo.
+3. Envie-o no cabeçalho \`Authorization: Bearer <token>\`.
+
+| Escopo | O que pode fazer nos workspaces |
+|---|---|
+| Só leitura | Ler o que o seu papel permite ver |
+| Leitura e escrita | O que o seu papel permite em cada workspace |
+
+- O escopo só restringe: um token nunca pode mais do que você.
+- Tokens não acessam o que é da conta: perfil, senha, outros tokens, token do GitHub e aceite de convites.
+- **Revogar** vale a partir da requisição seguinte. Trocar a senha não revoga tokens.
+- Cada pessoa pode ter até 20 tokens ativos.
+- Quem tem o token age como você. Não o coloque no código nem em um repositório.
+- A API é a do backend (\`http://localhost:8080\` no desenvolvimento). O app instalado com o Docker ainda não a expõe.`,
+  },
 ];
 
 const en: Topic[] = [
@@ -193,6 +214,27 @@ Pull requests are found by the key in the branch name or title. With automation 
 
 - Pictures can be PNG, JPEG or WebP, up to 2 MB.
 - Changing the password ends every session, including the current one.`,
+  },
+  {
+    id: "tokens",
+    title: "Personal access tokens",
+    body: `A personal token lets a script or an AI agent, such as Claude Code, use the Prumo API on your behalf. It is not the GitHub token.
+
+1. In **Settings**, on the **Personal access tokens** card, give it a name, pick the scope and the expiration (30 days, 90 days or none) and click **Create token**.
+2. Copy the token right away: it is not shown again.
+3. Send it in the \`Authorization: Bearer <token>\` header.
+
+| Scope | What it can do in workspaces |
+|---|---|
+| Read only | Read what your role lets you see |
+| Read and write | What your role allows in each workspace |
+
+- The scope only narrows: a token can never do more than you.
+- Tokens cannot reach your account: profile, password, other tokens, the GitHub token and accepting invites.
+- **Revoke** takes effect on the next request. Changing your password does not revoke tokens.
+- Each person can have up to 20 active tokens.
+- Whoever holds the token acts as you. Keep it out of code and repositories.
+- The API is the back end's (\`http://localhost:8080\` in development). The Docker install does not expose it yet.`,
   },
 ];
 

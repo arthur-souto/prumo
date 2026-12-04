@@ -2,6 +2,12 @@
 
 O Prumo segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## Não lançado
+
+### Added
+
+- Tokens de acesso pessoais com escopo (só leitura ou leitura e escrita), validade e revogação, para scripts e agentes de IA.
+
 ## 1.0.0
 
 Primeira versão pública: gestão de projetos para times de software, com o GitHub dentro do fluxo.
