@@ -223,3 +223,16 @@ export type Velocity = {
   averageCompleted: number;
   averageCommitted: number;
 };
+
+export type TokenScope = "READ" | "WRITE";
+
+export type PersonalAccessToken = {
+  id: string;
+  name: string;
+  scope: TokenScope;
+  hint: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};

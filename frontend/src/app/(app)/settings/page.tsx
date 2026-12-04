@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/session";
-import { getGithubConnection } from "@/lib/workspaces";
+import { getGithubConnection, listPersonalAccessTokens } from "@/lib/workspaces";
 import { getT } from "@/i18n/server";
 import styles from "../workspaces/[id]/workspace.module.css";
 import { GithubTokenSettings } from "./GithubTokenSettings";
 import { PasswordSettings } from "./PasswordSettings";
+import { PersonalAccessTokenSettings } from "./PersonalAccessTokenSettings";
 import { ProfileSettings } from "./ProfileSettings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,7 +20,7 @@ type SettingsPageProps = {
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
   const { refreshed } = await searchParams;
   const user = await requireUser("/settings", refreshed);
-  const connection = await getGithubConnection();
+  const [connection, tokens] = await Promise.all([getGithubConnection(), listPersonalAccessTokens()]);
   const { t } = await getT();
 
   return (
@@ -29,6 +30,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         <ProfileSettings name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
         <PasswordSettings hasPassword={user.hasPassword} />
         <GithubTokenSettings connection={connection} />
+        <PersonalAccessTokenSettings tokens={tokens} />
       </div>
     </div>
   );

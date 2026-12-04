@@ -36,7 +36,8 @@ public class CreatePersonalAccessTokenService implements CreatePersonalAccessTok
         }
 
         if (repository.countActiveByUserId(command.userId(), now) >= PersonalAccessToken.MAX_ACTIVE_PER_USER) {
-            throw new BusinessRuleException("A token lasts from 1 to " + MAX_DAYS + " days, or never expires");
+            throw new BusinessRuleException("You can have at most " + PersonalAccessToken.MAX_ACTIVE_PER_USER
+                    + " active tokens; revoke one to create another");
         }
 
         String raw = codec.generate();

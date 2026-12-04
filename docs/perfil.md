@@ -25,6 +25,22 @@ Em **Configurações → Senha**, informe a senha atual e a nova (de 8 a 72 cara
 - Deu certo: **todas as sessões da conta são encerradas**, inclusive a atual, e você volta para o login. Assim uma sessão roubada não sobrevive à troca.
 - Conta que só entra com o GitHub não tem senha, e o card explica isso.
 
+## Tokens de acesso pessoais
+
+Em **Configurações → Tokens de acesso pessoais** você cria tokens para scripts e agentes de IA (Claude Code, Cursor).
+
+1. Dê um nome, escolha o escopo (**Só leitura** ou **Leitura e escrita**) e a validade.
+2. Copie o token na hora: ele começa com `prumo_pat_` e não aparece de novo.
+3. Use no cabeçalho `Authorization`:
+
+   ```shell
+   curl -H "Authorization: Bearer prumo_pat_..." http://localhost:8080/api/v1/workspaces
+   ```
+
+No ambiente de desenvolvimento (`docker-compose.yml`) a API fica em `localhost:8080`. No quickstart só a porta 7300 do front é exposta, então o uso por fora (curl, agentes) chega com a rota de repasse do MCP.
+
+Revogar um token tem efeito já na próxima requisição. Um token não acessa as rotas da conta (perfil, senha, tokens, GitHub, convites). Os detalhes estão em [tokens.md](tokens.md).
+
 ## Foto do workspace
 
 Em **Configurações do workspace → Configurações**, donos e admins enviam ou removem a foto, com as mesmas regras da foto de perfil. Ela aparece na lista de workspaces e no seletor da barra lateral. Um `MEMBER` recebe 403 se tentar pela API, e o controle nem aparece para ele.

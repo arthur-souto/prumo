@@ -39,6 +39,16 @@ O código não compara papéis, e sim permissões. A matriz abaixo existe num lu
 - **A permissão é verificada antes de buscar o recurso.** Um leitor que tenta editar uma história que não existe recebe 403, e não 404: ele não pode editar histórias, existam ou não.
 - **O papel vale na hora.** Ele é lido do banco a cada requisição; nenhum token ou sessão guarda o papel. Quem tem o papel trocado já é tratado pelo papel novo na requisição seguinte.
 
+## Tokens de acesso pessoais
+
+Um [token pessoal](tokens.md) nunca faz mais do que o seu papel permite. O que ele pode é a interseção do papel com o escopo:
+
+| Papel no workspace | Token só leitura | Token leitura e escrita |
+|---|---|---|
+| `OWNER`, `ADMIN` | ver | tudo que o papel permite |
+| `MEMBER` | ver | ver, comentar, editar histórias |
+| `VIEWER` | ver | ver |
+
 ## Como trocar o papel de alguém
 
 Um `OWNER` ou `ADMIN` troca o papel de qualquer membro para `ADMIN`, `MEMBER` ou `VIEWER` com `PUT /api/v1/workspaces/{id}/members/{userId}/role` e o corpo `{ "role": "VIEWER" }`. A resposta é o membro com o papel novo.

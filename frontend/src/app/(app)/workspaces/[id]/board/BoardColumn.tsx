@@ -1,13 +1,15 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ArrowLeft, ArrowRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownSeparator, DropdownTrigger } from "@/components/ui/DropdownMenu";
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/client";
 import type { Column, Member, Sprint, Story } from "@/lib/board-types";
+import { columnDragId } from "./column-drag";
 import { StoryCard } from "./StoryCard";
 import styles from "./board.module.css";
 
@@ -56,17 +58,29 @@ export function BoardColumn({
 }: BoardColumnProps) {
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  // The column itself moves too, dragged by its name. Keyboard users have "Move left" and "Move right" in its menu.
+  const { setNodeRef: setColumnRef, listeners, transform, transition, isDragging } = useSortable({
+    id: columnDragId(column.id),
+    disabled: !canManage,
+  });
   const icon = 16;
 
   return (
-    <section className={`${styles.column} ${isOver ? styles.over : ""}`} aria-label={column.name}>
+    <section
+      ref={setColumnRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`${styles.column} ${isOver ? styles.over : ""} ${isDragging ? styles.columnDragging : ""}`}
+      aria-label={column.name}
+    >
       <header className={styles.columnHeader}>
-        <h2 className={styles.columnName}>
-          {column.name}
-          <span className={styles.count} aria-label={t("board.cardCount", { count: allCount })}>
-            {filtering ? `${stories.length}/${allCount}` : allCount}
-          </span>
-        </h2>
+        <div className={canManage ? styles.columnHandle : undefined} {...(canManage ? listeners : undefined)}>
+          <h2 className={styles.columnName}>
+            {column.name}
+            <span className={styles.count} aria-label={t("board.cardCount", { count: allCount })}>
+              {filtering ? `${stories.length}/${allCount}` : allCount}
+            </span>
+          </h2>
+        </div>
         {canManage ? (
           <DropdownMenu>
             <DropdownTrigger>

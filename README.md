@@ -35,6 +35,7 @@
 - **Perfil e papéis:** cada pessoa troca nome, foto e senha em Configurações; donos e admins dão uma foto ao workspace; e todo membro vê quem está no workspace e o que cada papel pode fazer. Veja [docs/perfil.md](docs/perfil.md).
 - **Papéis e permissões:** `OWNER`, `ADMIN`, `MEMBER` e `VIEWER` (só leitura), com uma matriz única de permissões verificada no servidor. Excluir histórias é só para admins. Veja [docs/permissoes.md](docs/permissoes.md).
 - **Membros:** todo membro vê a equipe com e-mail, papel e data de entrada; donos e admins removem pessoas, e qualquer um (menos o dono) pode sair. Quem sai perde o acesso na hora, as histórias dessa pessoa ficam sem responsável (registrado no histórico), e os comentários e evidências continuam com o nome dela. O workspace nunca fica sem dono ou admin. Veja [docs/membros.md](docs/membros.md).
+- **Tokens de acesso pessoais:** scripts e agentes de IA usam a API com um token de leitura ou de escrita, limitado pelo papel de quem o criou, com validade e revogação. Veja [docs/tokens.md](docs/tokens.md).
 - **Convites:** donos e admins geram um link de convite (com e-mail opcional e papel de membro ou admin), que vale uma vez e expira em 7 dias. Quem abre o link entra ou se cadastra e já cai no workspace. Veja [docs/convites.md](docs/convites.md).
 - **Histórico de atividade** de cada história, com a foto de quem fez cada mudança, o que o GitHub fez sozinho e comentários em Markdown.
 - **Evidências:** prints anexados à história (arrastar, colar ou escolher), ligados a um critério de aceite, convertidos para WebP e guardados em disco ou num bucket S3. Veja [docs/evidencias.md](docs/evidencias.md).
@@ -144,6 +145,8 @@ Abra http://localhost:7300, crie uma conta com e-mail e senha e pronto. A primei
 | `GET /api/v1/users/me` | Retorna o usuário do access token (exige `Authorization: Bearer`) |
 
 O access token dura 15 minutos e o refresh token 7 dias, ambos configuráveis. Reusar um refresh token já rotacionado revoga toda a sequência de tokens daquela sessão, inclusive quando duas renovações com o mesmo token chegam ao mesmo tempo: só uma troca o token. No Swagger (`/swagger-ui.html`), use o botão **Authorize** com o `access_token` do login para chamar as rotas protegidas.
+
+Para scripts e agentes de IA há os [tokens de acesso pessoais](docs/tokens.md), enviados no mesmo cabeçalho `Authorization: Bearer`.
 
 ### Login com GitHub
 
