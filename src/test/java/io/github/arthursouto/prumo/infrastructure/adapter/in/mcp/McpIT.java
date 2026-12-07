@@ -55,6 +55,8 @@ class McpIT {
 
     private static final String PASSWORD = "s3cret-pass";
     private static final String TOOLS_LIST = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}";
+    private static final List<String> READ_TOOLS = List.of(
+            "list_workspaces", "get_board", "search_stories", "get_story", "suggest_branch");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -97,8 +99,17 @@ class McpIT {
         agent.initialize();
 
         assertThat(agent.listTools().tools()).extracting(Tool::name).containsExactlyInAnyOrder(
-                "list_workspaces", "get_board", "search_stories", "get_story", "suggest_branch");
-        assertThat(agent.listTools().tools()).allSatisfy(tool -> assertThat(tool.annotations().readOnlyHint()).isTrue());
+                "list_workspaces", "get_board", "search_stories", "get_story", "suggest_branch",
+                "move_story", "set_criterion_done", "change_subtask_status", "create_subtask", "add_comment");
+        assertThat(agent.listTools().tools()).filteredOn(tool -> READ_TOOLS.contains(tool.name()))
+                .hasSize(5)
+                .allSatisfy(tool -> assertThat(tool.annotations().readOnlyHint()).isTrue());
+        assertThat(agent.listTools().tools()).filteredOn(tool -> !READ_TOOLS.contains(tool.name()))
+                .hasSize(5)
+                .allSatisfy(tool -> {
+                    assertThat(tool.annotations().readOnlyHint()).isFalse();
+                    assertThat(tool.annotations().destructiveHint()).isFalse();
+                });
 
         assertThat(text(agent.callTool(new CallToolRequest("list_workspaces", Map.of())))).contains(workspaceId);
 
@@ -153,10 +164,11 @@ class McpIT {
         agent.callTool(new CallToolRequest("list_workspaces", Map.of()));
 
         JsonNode overview = overview(session);
-        assertThat(overview.get("tools")).hasSize(5);
-        assertThat(overview.get("tools").get(0).get("name").asString()).isEqualTo("get_board");
-        assertThat(overview.get("tools").get(0).get("readOnly").asBoolean()).isTrue();
-        assertThat(overview.get("tools").get(0).get("parameters").get(0).get("name").asString()).isEqualTo("workspaceId");
+        assertThat(overview.get("tools")).hasSize(10);
+        JsonNode board = tool(overview, "get_board");
+        assertThat(board.get("readOnly").asBoolean()).isTrue();
+        assertThat(board.get("parameters").get(0).get("name").asString()).isEqualTo("workspaceId");
+        assertThat(tool(overview, "move_story").get("readOnly").asBoolean()).isFalse();
         assertThat(overview.get("connections")).hasSize(1);
         JsonNode connection = overview.get("connections").get(0);
         assertThat(connection.get("clientName").asString()).isNotBlank();
@@ -170,6 +182,16 @@ class McpIT {
 
         // the overview belongs to the account: a personal access token cannot read it
         assertThat(get("/api/v1/users/me/mcp", token).statusCode()).isEqualTo(403);
+    }
+
+    private static JsonNode tool(JsonNode overview, String name) {
+        for (JsonNode tool : overview.get("tools")) {
+            if (name.equals(tool.get("name").asString())) {
+                return tool;
+            }
+        }
+
+        throw new AssertionError("The overview has no tool " + name);
     }
 
     private JsonNode overview(String session) throws Exception {
