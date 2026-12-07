@@ -6,7 +6,7 @@ export const PRIORITIES: Priority[] = ["URGENT", "HIGH", "MEDIUM", "LOW"];
 
 export type ChecklistItem = { id: string | null; text: string; done: boolean };
 
-export type ChangeSource = "USER" | "GITHUB";
+export type ChangeSource = "USER" | "GITHUB" | "AGENT";
 
 export type SubtaskStatus = "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 

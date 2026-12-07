@@ -62,10 +62,19 @@ describe("asBoardEvent", () => {
     expect(asBoardEvent(null)).toBeNull();
   });
 
-  it("treats a missing origin or actor as none and any source but GITHUB as a person", () => {
+  it("treats a missing origin or actor as none and any unknown source as a person", () => {
     expect(asBoardEvent({ type: "x", epoch: "e", version: 1, payload: {}, actor: { userId: 7, source: "ROBOT" } })).toMatchObject({
       origin: null,
       actor: { userId: null, source: "USER" },
+    });
+  });
+
+  it("keeps GITHUB and AGENT as the source of the actor", () => {
+    expect(asBoardEvent({ type: "x", epoch: "e", version: 1, payload: {}, actor: { userId: "u1", source: "AGENT" } })).toMatchObject({
+      actor: { userId: "u1", source: "AGENT" },
+    });
+    expect(asBoardEvent({ type: "x", epoch: "e", version: 1, payload: {}, actor: { userId: null, source: "GITHUB" } })).toMatchObject({
+      actor: { userId: null, source: "GITHUB" },
     });
   });
 });

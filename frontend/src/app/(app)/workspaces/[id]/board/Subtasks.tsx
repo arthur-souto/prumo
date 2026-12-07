@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Select } from "@/components/ui/Select";
+import { AgentOrigin } from "./AgentOrigin";
 import { GithubOrigin } from "./GithubOrigin";
 import { TextField } from "@/components/ui/TextField";
 import { useToast } from "@/components/ui/Toast";
@@ -328,6 +329,7 @@ export function Subtasks({ workspaceId, story, repository, onProgress }: Subtask
                 {subtask.title}
               </Link>
               {subtask.statusSource === "GITHUB" ? <GithubOrigin action="status" /> : null}
+              {subtask.statusSource === "AGENT" ? <AgentOrigin action="status" /> : null}
               <Select
                 compact
                 variant="quiet"

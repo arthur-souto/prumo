@@ -909,6 +909,10 @@ export const en = {
     statusByGithub: "Updated automatically by GitHub",
     columnByGithub: "Moved automatically by GitHub",
     viaGithub: "via GitHub",
+    statusByAgent: "Updated by an AI agent",
+    columnByAgent: "Moved by an AI agent",
+    changeByAgent: "Made by an AI agent",
+    viaAgent: "via agent",
   },
   boardSettings: {
     title: "Board",

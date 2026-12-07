@@ -75,7 +75,7 @@ export function asBoardEvent(message: unknown): BoardEvent | null {
     version: value.version,
     at: typeof value.at === "string" ? value.at : "",
     origin: typeof value.origin === "string" ? value.origin : null,
-    actor: { userId: typeof actor.userId === "string" ? actor.userId : null, source: actor.source === "GITHUB" ? "GITHUB" : "USER" },
+    actor: { userId: typeof actor.userId === "string" ? actor.userId : null, source: actor.source === "GITHUB" || actor.source === "AGENT" ? actor.source : "USER" },
     payload: value.payload,
   };
 }

@@ -911,6 +911,10 @@ export const pt: Messages = {
     statusByGithub: "Atualizado automaticamente pelo GitHub",
     columnByGithub: "Movida automaticamente pelo GitHub",
     viaGithub: "via GitHub",
+    statusByAgent: "Atualizado por um agente de IA",
+    columnByAgent: "Movida por um agente de IA",
+    changeByAgent: "Feito por um agente de IA",
+    viaAgent: "via agente",
   },
   boardSettings: {
     title: "Quadro",
