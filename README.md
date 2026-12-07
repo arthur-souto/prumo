@@ -26,7 +26,7 @@
 
 ## Agentes de IA (MCP)
 
-O Claude Code, o Codex e outros agentes conectam-se ao Prumo pelo **MCP**, com um token pessoal, e leem workspaces, quadro e histórias sem você copiar nada à mão. O acesso é somente leitura. Veja como conectar em [docs/mcp.md](docs/mcp.md).
+O Claude Code, o Codex e outros agentes conectam-se ao Prumo pelo **MCP**, com um token pessoal, e leem workspaces, quadro e histórias sem você copiar nada à mão. Com um token só leitura o acesso é apenas de leitura; com um token de leitura e escrita, o agente também move histórias, marca critérios e comenta, e tudo fica marcado como feito por um agente. Veja como conectar em [docs/mcp.md](docs/mcp.md).
 
 <p align="center">
   <img src="docs/imagens/mcp-agentes.png" alt="Aba Agentes de IA, com o Claude Code ligado ao servidor MCP no centro do diagrama" width="100%">

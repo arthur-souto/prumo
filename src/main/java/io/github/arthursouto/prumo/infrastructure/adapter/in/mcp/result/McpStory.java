@@ -15,14 +15,14 @@ public record McpStory(String key, String title, String description, String prio
                        List<McpSubtask> subtasks, List<McpPullRequest> pullRequests) {
 
     public record Criterion(UUID id, String text, boolean done) {
-        static Criterion from(ChecklistItem item) {
+        public static Criterion from(ChecklistItem item) {
             return new Criterion(item.id(), item.text(), item.done());
         }
     }
 
     public record McpSubtask(String key, String title, String description, String status, String branch,
                              List<McpPullRequest> pullRequests) {
-        static McpSubtask from(SubtaskView view) {
+        public static McpSubtask from(SubtaskView view) {
             Subtask subtask = view.subtask();
             return new McpSubtask(subtask.getKey(), subtask.getTitle(), subtask.getDescription(),
                     subtask.getStatus().name(), subtask.getBranchName(),

@@ -7,6 +7,7 @@ import { useT } from "@/i18n/client";
 import { CardViewers } from "@/components/presence/StoryViewers";
 import { Avatar } from "@/components/ui/Avatar";
 import type { Member, Sprint, Story } from "@/lib/board-types";
+import { AgentOrigin } from "./AgentOrigin";
 import { GithubOrigin } from "./GithubOrigin";
 import { PriorityBadge } from "./PriorityBadge";
 import styles from "./board.module.css";
@@ -140,6 +141,7 @@ export function CardContent({
             </span>
           ) : null}
           {story.columnSource === "GITHUB" ? <GithubOrigin compact action="column" /> : null}
+          {story.columnSource === "AGENT" ? <AgentOrigin compact action="column" /> : null}
           {pullRequest ? (
             <span
               className={`${styles.icon} ${pullRequest.className}`}

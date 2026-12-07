@@ -105,7 +105,7 @@ public class InMemoryWorkspaceEventLog implements WorkspaceEventPort {
         synchronized (log) {
             Instant at = clock.instant();
             for (WorkspaceEvent event : events) {
-                // only a person's change comes back to the tab that made it; GitHub's goes to every tab
+                // only a person's change comes back to the tab that made it; GitHub's and an agent's go to every tab
                 UUID origin = event.actor().source() == ChangeSource.USER ? requestOrigin : null;
                 long version = log.version + 1;
                 String json = serialize(resolved(event), version, at, origin);

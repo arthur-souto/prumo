@@ -22,7 +22,7 @@ public record StoryResponse(
         StoryPriority priority,
         Integer storyPoints,
         UUID columnId,
-        @Schema(description = "Who last moved the story: USER on the board, or GITHUB for the pull request sync") ChangeSource columnSource,
+        @Schema(description = "Who last moved the story: USER on the board, GITHUB for the pull request sync, or AGENT for an AI agent through MCP") ChangeSource columnSource,
         List<String> labels,
         List<ChecklistResponse> acceptanceCriteria,
         UUID repositoryId,

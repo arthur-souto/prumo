@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { useI18n } from "@/i18n/client";
 import { sendJson } from "@/lib/client";
 import type { ActivityEntry, SubtaskStatus } from "@/lib/board-types";
+import { AgentOrigin } from "./AgentOrigin";
 import styles from "./activity.module.css";
 
 const UPDATED_FIELDS = ["title", "description", "priority", "points", "labels", "criteria"] as const;
@@ -56,6 +57,8 @@ export function ActivityFeed({ workspaceId, scope, version }: ActivityFeedProps)
             .map((field) => t(`activity.field.${field}`))
             .join(", "),
         });
+      case "STORY_RENAMED":
+        return t("activity.STORY_RENAMED", { from: entry.from ?? "", to: entry.to ?? "" });
       case "STORY_POINTS_CHANGED":
         if (!entry.to) return t("activity.POINTS_CLEARED");
         if (!entry.from) return t("activity.POINTS_SET", { to: entry.to });
@@ -138,6 +141,11 @@ export function ActivityFeed({ workspaceId, scope, version }: ActivityFeedProps)
                     <strong className={styles.actor}>
                       {entry.source === "GITHUB" ? t("activity.github") : (entry.actorName ?? t("activity.someone"))}
                     </strong>{" "}
+                    {entry.source === "AGENT" ? (
+                      <>
+                        <AgentOrigin action="change" />{" "}
+                      </>
+                    ) : null}
                     {describe(entry)}
                   </span>
                   <time className={styles.time} dateTime={entry.createdAt} title={exact(entry.createdAt)}>

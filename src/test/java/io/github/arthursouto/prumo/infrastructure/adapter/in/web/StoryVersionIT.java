@@ -251,10 +251,14 @@ class StoryVersionIT {
         assertThat(jdbc.queryForObject("SELECT title FROM user_stories WHERE story_key = ? AND workspace_id = ?", String.class, key, workspaceId))
                 .isEqualTo("Ana's title");
 
-        // the history has only the fields each edit really changed
+        // the history has only the fields each edit really changed, and a new title keeps the old one
+        UUID storyId = UUID.fromString(created.get("id").asString());
         assertThat(jdbc.queryForList("SELECT to_value FROM story_activity WHERE story_id = ? AND type = 'STORY_UPDATED' ORDER BY created_at",
-                String.class, UUID.fromString(created.get("id").asString())))
-                .containsExactly("priority", "title,description");
+                String.class, storyId))
+                .containsExactly("priority", "description");
+        assertThat(jdbc.queryForList("SELECT from_value || ' -> ' || to_value FROM story_activity WHERE story_id = ? AND type = 'STORY_RENAMED'",
+                String.class, storyId))
+                .containsExactly("Original -> Ana's title");
     }
 
     /** Both edits start from version 0 at the same instant; whatever the order, the outcome must be the same. */

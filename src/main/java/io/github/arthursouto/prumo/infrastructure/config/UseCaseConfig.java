@@ -414,6 +414,11 @@ public class UseCaseConfig {
     }
 
     @Bean
+    RenameStoryUseCase renameStoryUseCase(StoryLookup stories, UpdateStoryUseCase updateStory) {
+        return new RenameStoryService(stories, updateStory);
+    }
+
+    @Bean
     UpdateStoryUseCase updateStoryUseCase(StoryLookup stories, StoryRepositoryPort storyRepository, ActivityLog activity, EvidenceRepositoryPort evidenceRepository, WorkspaceEvents workspaceEvents) {
         return new UpdateStoryService(stories, storyRepository, activity, evidenceRepository, workspaceEvents);
     }

@@ -882,6 +882,7 @@ export const en = {
     STORY_CREATED: "created the story",
     STORY_MOVED: "moved it from {from} to {to}",
     STORY_UPDATED: "edited {fields}",
+    STORY_RENAMED: "changed the title from “{from}” to “{to}”",
     POINTS_SET: "estimated it at {to} points",
     POINTS_CHANGED: "changed the points from {from} to {to}",
     POINTS_CLEARED: "cleared the points estimate",
@@ -909,6 +910,10 @@ export const en = {
     statusByGithub: "Updated automatically by GitHub",
     columnByGithub: "Moved automatically by GitHub",
     viaGithub: "via GitHub",
+    statusByAgent: "Updated by an AI agent",
+    columnByAgent: "Moved by an AI agent",
+    changeByAgent: "Made by an AI agent",
+    viaAgent: "via agent",
   },
   boardSettings: {
     title: "Board",

@@ -39,7 +39,7 @@ public class AddCommentService implements AddCommentUseCase {
         }
 
         CommentView view = authors.view(commentRepository.save(comment));
-        events.batch(command.workspaceId(), Actor.user(command.userId())).commentCreated(view).publish();
+        events.batch(command.workspaceId(), Actor.of(command.source(), command.userId())).commentCreated(view).publish();
 
         return view;
     }

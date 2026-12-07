@@ -7,7 +7,9 @@ O Prumo segue o [versionamento semântico](https://semver.org/lang/pt-BR/).
 ### Added
 
 - Tokens de acesso pessoais com escopo (só leitura ou leitura e escrita), validade e revogação, para scripts e agentes de IA.
-- Servidor MCP somente leitura em `/mcp`, para agentes de IA lerem workspaces, quadro e histórias; o front repassa a rota, inclusive no app instalado com o Docker.
+- Servidor MCP em `/mcp`, para agentes de IA lerem workspaces, quadro e histórias; o front repassa a rota, inclusive no app instalado com o Docker.
+- Escrita pelo servidor MCP, com um token de leitura e escrita: o agente cria histórias, muda o título de uma história, move a história (inclusive para colunas criadas pelo time), marca critérios, muda o status das subtarefas, cria subtarefas e comenta. Nenhuma ferramenta apaga dados, e um token só leitura ou um papel de leitor recebem erro. As mudanças ficam registradas como feitas por um agente, em nome do dono do token, e o quadro, a subtarefa e o histórico mostram o selo **via agente**.
+- O histórico da história passa a guardar o título antigo e o novo quando o título muda ("mudou o título de X para Y"), no app e pelo MCP.
 - Aba **Agentes de IA** no menu, com o endereço, as ferramentas e os agentes que se conectaram.
 
 ## 1.0.0

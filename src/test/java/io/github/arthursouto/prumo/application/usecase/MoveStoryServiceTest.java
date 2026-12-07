@@ -242,6 +242,29 @@ class MoveStoryServiceTest {
     }
 
     @Test
+    void aMoveByAnAgentIsRecordedAsTheAgentOfTheTokenOwner() {
+        saves();
+
+        service.execute(new MoveStoryCommand(userId, workspace.getId(), "PRU-4", progress, null, a.getId(), ChangeSource.AGENT));
+
+        Activity entry = theOnlyHistoryEntry();
+        assertThat(moving.getColumnSource()).isEqualTo(ChangeSource.AGENT);
+        assertThat(entry.source()).isEqualTo(ChangeSource.AGENT);
+        assertThat(entry.actorId()).isEqualTo(userId);
+    }
+
+    @Test
+    void aRebalanceByAnAgentMarksOnlyTheMovedStory() {
+        UserStory twin = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.IN_PROGRESS), 5, "G");
+        when(storyRepository.findAllByColumnId(progress)).thenReturn(List.of(a, twin, c));
+
+        service.execute(new MoveStoryCommand(userId, workspace.getId(), "PRU-4", progress, a.getId(), twin.getId(), ChangeSource.AGENT));
+
+        assertThat(moving.getColumnSource()).isEqualTo(ChangeSource.AGENT);
+        assertThat(List.of(a, twin, c)).extracting(UserStory::getColumnSource).containsOnly(ChangeSource.USER);
+    }
+
+    @Test
     void reorderingInsideTheSameColumnLeavesNoHistory() {
         when(storyRepository.findAllByColumnId(todo)).thenReturn(List.of(moving));
         saves();

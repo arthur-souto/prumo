@@ -190,6 +190,17 @@ class InMemoryWorkspaceEventLogTest {
     }
 
     @Test
+    void anAgentChangeReachesEveryTabIncludingTheOwnersOwn() {
+        InMemoryWorkspaceEventLog log = log(100, 1_000_000, 32_768);
+
+        inRequestWith(UUID.randomUUID().toString());
+        log.publish(workspace, List.of(moved(ChangeSource.AGENT)));
+
+        assertThat(json(0).get("actor").get("source").asString()).isEqualTo("AGENT");
+        assertThat(json(0).get("origin").isNull()).isTrue();
+    }
+
+    @Test
     void theOriginIsTheValidTabOfTheRequestAndNeverStampedOnGithubChanges() {
         InMemoryWorkspaceEventLog log = log(100, 1_000_000, 32_768);
         UUID tab = UUID.randomUUID();

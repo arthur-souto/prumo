@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { ActivityFeed } from "../../board/ActivityFeed";
 import { Comments } from "../../board/Comments";
 import { Evidences } from "../../board/Evidences";
+import { AgentOrigin } from "../../board/AgentOrigin";
 import { GithubOrigin } from "../../board/GithubOrigin";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { TextArea } from "@/components/ui/TextArea";
@@ -207,6 +208,7 @@ export function SubtaskView({ workspaceId, initial, storyTitle, criteria, storyV
           <label className={styles.field}>
             <span>
               {t("story.status")} {subtask.statusSource === "GITHUB" ? <GithubOrigin action="status" /> : null}
+              {subtask.statusSource === "AGENT" ? <AgentOrigin action="status" /> : null}
             </span>
             <Select value={subtask.status} disabled={!canEdit} onChange={(event) => void changeStatus(event.target.value as SubtaskStatus)}>
               {SUBTASK_STATUSES.map((status) => (

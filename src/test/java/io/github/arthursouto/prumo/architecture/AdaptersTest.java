@@ -16,6 +16,7 @@ class AdaptersTest {
     private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
     private static final String PERMISSION = "io.github.arthursouto.prumo.domain.model.workspace.Permission";
     private static final String WORKSPACE_ROLE = "io.github.arthursouto.prumo.domain.model.workspace.WorkspaceRole";
+    private static final String CALLER_SCOPE_PORT = "io.github.arthursouto.prumo.application.port.out.CallerScopePort";
 
     @ArchTest
     static final ArchRule FF_ADP_01 = noClasses()
@@ -52,4 +53,12 @@ class AdaptersTest {
             .orShould().dependOnClassesThat().haveFullyQualifiedName(PERMISSION)
             .orShould().dependOnClassesThat().haveFullyQualifiedName(WORKSPACE_ROLE)
             .as("FF-ADP-05: MCP tools talk to port.in and never decide permissions; authorization lives in the use cases");
+
+    @ArchTest
+    static final ArchRule FF_ADP_06 = noClasses()
+            .that().resideInAPackage("..adapter.in.mcp..")
+            .and().doNotImplement(CALLER_SCOPE_PORT)
+            .should().dependOnClassesThat().haveFullyQualifiedName(CALLER_SCOPE_PORT)
+            .as("FF-ADP-06: MCP tools never read the token scope; it reaches the use cases through McpCaller.call and the"
+                    + " one CallerScopePort that adapter.in.mcp implements");
 }

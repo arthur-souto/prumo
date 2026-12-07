@@ -34,6 +34,10 @@ O token age como a pessoa que o criou, e o escopo só restringe: nunca amplia o 
 
 O papel é lido a cada requisição: quem é removido ou rebaixado perde o acesso também pelos tokens.
 
+### Escrita pelo servidor MCP
+
+No [servidor MCP](mcp.md#escrita), as ferramentas que alteram o quadro (criar história, mudar o título, mover história, marcar critério, mudar o status de subtarefa, criar subtarefa e comentar) seguem a mesma regra: um token `READ` recebe um erro curto citando `WRITE` e nada muda, e um token `WRITE` faz o que o papel da pessoa permite, nada além. Tudo fica registrado como feito por um **agente**, em nome do dono do token, no histórico e no quadro. Nenhuma dessas ferramentas apaga dados nem chama o GitHub.
+
 Rotas da conta só aceitam a sessão do navegador, com qualquer escopo (403 para tokens):
 
 - `/api/v1/users/**`: perfil, senha, foto, vínculos de login e os próprios tokens (um token não cria outro);
@@ -67,6 +71,6 @@ Um token desconhecido, vencido ou revogado recebe 401, sempre com a mesma respos
 
 ## Cuidados
 
-- Prefira `READ` e uma validade curta.
+- Prefira `READ` e uma validade curta. Use `WRITE` só para o agente que deve atualizar o quadro, e lembre que ele pode ser enganado por instruções escondidas em descrições e comentários ([segurança do MCP](mcp.md#segurança)).
 - Um token por ferramenta, para revogar só o que for preciso.
 - Guarde-o em variável de ambiente ou cofre, nunca no código nem no repositório.

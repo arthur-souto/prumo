@@ -26,8 +26,9 @@ public class ChangeSubtaskStatusService implements ChangeSubtaskStatusUseCase {
         Subtask subtask = lookup.require(command.userId(), command.workspaceId(), command.key(), Permission.EDIT_STORIES);
         Board board = boards.ensure(lookup.workspace(command.userId(), command.workspaceId(), Permission.EDIT_STORIES));
 
-        WorkspaceEvents.Batch batch = events.batch(command.workspaceId(), Actor.user(command.userId()));
-        SubtaskView view = lookup.view(workflow.changeStatus(board, subtask, command.status(), Actor.user(command.userId()), batch));
+        Actor actor = Actor.of(command.source(), command.userId());
+        WorkspaceEvents.Batch batch = events.batch(command.workspaceId(), actor);
+        SubtaskView view = lookup.view(workflow.changeStatus(board, subtask, command.status(), actor, batch));
         batch.publish();
 
         return view;

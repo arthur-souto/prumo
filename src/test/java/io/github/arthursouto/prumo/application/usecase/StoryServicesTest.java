@@ -126,6 +126,41 @@ class StoryServicesTest {
     }
 
     @Test
+    void aStoryCreatedByAnAgentIsRecordedAsTheAgentOfTheTokenOwner() {
+        asMember();
+        when(boardRepository.findByWorkspaceId(workspace.getId())).thenReturn(Optional.of(board));
+        when(boardRepository.allocateStoryNumber(workspace.getId())).thenReturn(1);
+        when(storyRepository.findAllByColumnId(BoardFixtures.column(board, ColumnKind.TODO).getId())).thenReturn(List.of());
+        when(storyRepository.save(any(UserStory.class))).thenAnswer(call -> call.getArgument(0));
+
+        new CreateStoryService(access, provisioner, boardRepository, storyRepository, new ActivityLog(activityRepository), TestEvents.silent())
+                .execute(new CreateStoryCommand(userId, workspace.getId(), "Reset", null, null, null, List.of(), List.of(), null,
+                        io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT));
+
+        ArgumentCaptor<Activity> recorded = ArgumentCaptor.forClass(Activity.class);
+        verify(activityRepository).save(recorded.capture());
+        assertThat(recorded.getValue().type()).isEqualTo(ActivityType.STORY_CREATED);
+        assertThat(recorded.getValue().source()).isEqualTo(io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT);
+        assertThat(recorded.getValue().actorId()).isEqualTo(userId);
+    }
+
+    @Test
+    void anEditByAnAgentIsRecordedAsTheAgentOfTheTokenOwner() {
+        asMember();
+        UserStory story = storedAt(4);
+        when(storyRepository.save(story)).thenAnswer(call -> story.withVersion(5L));
+
+        updateService(new TestEvents()).execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "Renamed", null,
+                StoryPriority.MEDIUM, null, List.of(), List.of(), 4L, null,
+                io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT));
+
+        ArgumentCaptor<Activity> recorded = ArgumentCaptor.forClass(Activity.class);
+        verify(activityRepository).save(recorded.capture());
+        assertThat(recorded.getValue().source()).isEqualTo(io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT);
+        assertThat(recorded.getValue().actorId()).isEqualTo(userId);
+    }
+
+    @Test
     void createsInTheRequestedColumn() {
         asMember();
         UUID progress = BoardFixtures.column(board, ColumnKind.IN_PROGRESS).getId();
@@ -487,10 +522,30 @@ class StoryServicesTest {
         new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent()).execute(editing("New", StoryPriority.HIGH));
 
         ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
+        verify(activityRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(Activity::type).containsExactly(ActivityType.STORY_UPDATED, ActivityType.STORY_RENAMED);
+        assertThat(saved.getAllValues().get(0).toValue()).isEqualTo("priority");
+        assertThat(saved.getAllValues()).extracting(Activity::actorId).containsOnly(userId);
+    }
+
+    @Test
+    void renamingAStoryRecordsTheOldAndTheNewTitleAsAnEntryOfItsOwn() {
+        asMember();
+        UserStory story = BoardFixtures.story(workspace, BoardFixtures.column(board, ColumnKind.TODO), 1, "a");
+        story.update("Old title", null, StoryPriority.LOW, null, List.of(), List.of());
+        when(storyRepository.findByWorkspaceIdAndKey(workspace.getId(), "PRU-1")).thenReturn(Optional.of(story));
+        when(storyRepository.save(story)).thenReturn(story);
+
+        new UpdateStoryService(lookup, storyRepository, new ActivityLog(activityRepository), mock(EvidenceRepositoryPort.class), TestEvents.silent())
+                .execute(new UpdateStoryCommand(userId, workspace.getId(), "PRU-1", "  New title  ", null, StoryPriority.LOW, null,
+                        List.of(), List.of(), null, null, io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT));
+
+        ArgumentCaptor<Activity> saved = ArgumentCaptor.forClass(Activity.class);
         verify(activityRepository).save(saved.capture());
-        assertThat(saved.getValue().type()).isEqualTo(ActivityType.STORY_UPDATED);
-        assertThat(saved.getValue().toValue()).isEqualTo("title,priority");
-        assertThat(saved.getValue().actorId()).isEqualTo(userId);
+        assertThat(saved.getValue().type()).isEqualTo(ActivityType.STORY_RENAMED);
+        assertThat(saved.getValue().fromValue()).isEqualTo("Old title");
+        assertThat(saved.getValue().toValue()).isEqualTo("New title");
+        assertThat(saved.getValue().source()).isEqualTo(io.github.arthursouto.prumo.domain.model.story.ChangeSource.AGENT);
     }
 
     private List<Activity> pointsEdit(Integer before, Integer after, String title) {
@@ -532,16 +587,16 @@ class StoryServicesTest {
     }
 
     @Test
-    void editingTheTitleAndThePointsTogetherWritesTwoEntriesWithoutNamingThePointsTwice() {
+    void editingTheTitleAndThePointsTogetherWritesTwoEntriesWithoutNamingEitherTwice() {
         List<Activity> entries = pointsEdit(3, 5, "Renamed");
 
-        assertThat(entries).extracting(Activity::type).containsExactly(ActivityType.STORY_UPDATED, ActivityType.STORY_POINTS_CHANGED);
-        assertThat(entries.get(0).toValue()).isEqualTo("title");
+        assertThat(entries).extracting(Activity::type).containsExactly(ActivityType.STORY_RENAMED, ActivityType.STORY_POINTS_CHANGED);
+        assertThat(entries.get(0).toValue()).isEqualTo("Renamed");
     }
 
     @Test
     void leavingThePointsAloneRecordsNoPointsEntry() {
-        assertThat(pointsEdit(3, 3, "Renamed")).extracting(Activity::type).containsExactly(ActivityType.STORY_UPDATED);
+        assertThat(pointsEdit(3, 3, "Renamed")).extracting(Activity::type).containsExactly(ActivityType.STORY_RENAMED);
         org.mockito.Mockito.clearInvocations(activityRepository);
         assertThat(pointsEdit(null, null, "Same")).isEmpty();
     }
