@@ -48,8 +48,13 @@ public class WorkspaceAccess {
     public Workspace require(UUID userId, UUID workspaceId, Permission permission) {
         Workspace workspace = member(userId, workspaceId);
 
-        if (!workspace.can(userId, permission) || (permission != Permission.VIEW && callerScope.readOnly())) {
+        if (!workspace.can(userId, permission)) {
             throw new PermissionDeniedException(permission.name());
+        }
+
+        // the role allows it, so the token is what stops it: name WRITE, the scope it lacks, not the role's permission
+        if (permission != Permission.VIEW && callerScope.readOnly()) {
+            throw new PermissionDeniedException("WRITE");
         }
 
         return workspace;

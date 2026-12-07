@@ -44,7 +44,19 @@ class WorkspaceAccessScopeTest {
         when(workspace.can(USER, Permission.EDIT_STORIES)).thenReturn(true);
 
         assertThatThrownBy(() -> new WorkspaceAccess(repository, () -> true).require(USER, WORKSPACE, Permission.EDIT_STORIES))
-                .isInstanceOf(PermissionDeniedException.class);
+                .isInstanceOf(PermissionDeniedException.class)
+                .extracting("permission").isEqualTo("WRITE");
+    }
+
+    @Test
+    void aRoleWithoutThePermissionIsNamedEvenWhenTheTokenIsReadOnlyToo() {
+        when(repository.findById(WORKSPACE)).thenReturn(Optional.of(workspace));
+        when(workspace.hasMember(USER)).thenReturn(true);
+        when(workspace.can(USER, Permission.EDIT_STORIES)).thenReturn(false);
+
+        assertThatThrownBy(() -> new WorkspaceAccess(repository, () -> true).require(USER, WORKSPACE, Permission.EDIT_STORIES))
+                .isInstanceOf(PermissionDeniedException.class)
+                .extracting("permission").isEqualTo("EDIT_STORIES");
     }
 
     @Test
