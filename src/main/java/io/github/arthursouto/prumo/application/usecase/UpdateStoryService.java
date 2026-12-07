@@ -114,10 +114,19 @@ public class UpdateStoryService implements UpdateStoryUseCase {
 
         UserStory saved = storyRepository.save(story);
         List<String> changed = before.changedFields(saved);
+        Actor actor = Actor.of(command.source(), command.userId());
 
-        if (!changed.isEmpty()) {
-            activity.record(saved.getWorkspaceId(), saved.getId(), Actor.user(command.userId()), ActivityType.STORY_UPDATED,
-                    null, String.join(",", changed));
+        // a new title has its own entry, with the old and the new one, as the points do; the others only name the fields
+        List<String> edited = changed.stream().filter(field -> !field.equals("title")).toList();
+
+        if (!edited.isEmpty()) {
+            activity.record(saved.getWorkspaceId(), saved.getId(), actor, ActivityType.STORY_UPDATED,
+                    null, String.join(",", edited));
+        }
+
+        if (changed.contains("title")) {
+            activity.record(saved.getWorkspaceId(), saved.getId(), actor, ActivityType.STORY_RENAMED,
+                    before.title(), saved.getTitle());
         }
 
         if (changed.contains("criteria")) {
@@ -125,7 +134,7 @@ public class UpdateStoryService implements UpdateStoryUseCase {
         }
 
         if (!Objects.equals(before.points(), saved.getStoryPoints())) {
-            activity.record(saved.getWorkspaceId(), saved.getId(), Actor.user(command.userId()), ActivityType.STORY_POINTS_CHANGED,
+            activity.record(saved.getWorkspaceId(), saved.getId(), actor, ActivityType.STORY_POINTS_CHANGED,
                     pointsText(before.points()), pointsText(saved.getStoryPoints()));
         }
 
@@ -133,7 +142,7 @@ public class UpdateStoryService implements UpdateStoryUseCase {
         if (!Objects.equals(before.points(), saved.getStoryPoints())) {
             applied.add("points");
         }
-        events.batch(saved.getWorkspaceId(), Actor.user(command.userId())).storyUpdated(saved, applied).publish();
+        events.batch(saved.getWorkspaceId(), actor).storyUpdated(saved, applied).publish();
 
         return saved;
     }

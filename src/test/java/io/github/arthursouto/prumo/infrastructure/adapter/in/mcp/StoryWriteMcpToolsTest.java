@@ -2,13 +2,17 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.mcp;
 
 import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeSubtaskStatusUseCase;
+import io.github.arthursouto.prumo.application.port.in.CreateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.RenameStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.SetChecklistItemDoneUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.AddCommentCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ChangeSubtaskStatusCommand;
+import io.github.arthursouto.prumo.application.port.in.command.CreateStoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateSubtaskCommand;
 import io.github.arthursouto.prumo.application.port.in.command.MoveStoryCommand;
+import io.github.arthursouto.prumo.application.port.in.command.RenameStoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.SetChecklistItemDoneCommand;
 import io.github.arthursouto.prumo.application.port.in.result.CommentView;
 import io.github.arthursouto.prumo.application.port.in.result.SubtaskView;
@@ -38,6 +42,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -49,6 +54,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class StoryWriteMcpToolsTest {
 
+    @Mock
+    private CreateStoryUseCase createStory;
+    @Mock
+    private RenameStoryUseCase renameStory;
     @Mock
     private MoveStoryUseCase moveStory;
     @Mock
@@ -67,7 +76,8 @@ class StoryWriteMcpToolsTest {
 
     @BeforeEach
     void setUp() {
-        tools = new StoryWriteMcpTools(moveStory, setChecklistItemDone, changeSubtaskStatus, createSubtask, addComment);
+        tools = new StoryWriteMcpTools(createStory, renameStory, moveStory, setChecklistItemDone, changeSubtaskStatus,
+                createSubtask, addComment);
         SecurityContextHolder.getContext().setAuthentication(
                 new TestingAuthenticationToken(userId.toString(), "n/a", "SCOPE_WRITE"));
         context = McpCaller.extractor().extract(mock(ServerRequest.class));
@@ -87,6 +97,73 @@ class StoryWriteMcpToolsTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    private UserStory storyWithPriority() {
+        UserStory story = mock(UserStory.class);
+        when(story.getPriority()).thenReturn(StoryPriority.MEDIUM);
+
+        return story;
+    }
+
+    @Test
+    void aStoryIsCreatedAsTheAgentWithTrimmedTextAndOpenCriteria() {
+        UserStory created = mock(UserStory.class);
+        when(created.getPriority()).thenReturn(StoryPriority.HIGH);
+        when(createStory.execute(any())).thenReturn(created);
+
+        tools.createStory(context, workspaceId, "  Reset the password  ", "  Why  ", StoryPriority.HIGH, 3,
+                List.of("It sends an email", "The link expires"));
+
+        ArgumentCaptor<CreateStoryCommand> command = ArgumentCaptor.forClass(CreateStoryCommand.class);
+        verify(createStory).execute(command.capture());
+        assertThat(command.getValue().userId()).isEqualTo(userId);
+        assertThat(command.getValue().title()).isEqualTo("Reset the password");
+        assertThat(command.getValue().description()).isEqualTo("Why");
+        assertThat(command.getValue().priority()).isEqualTo(StoryPriority.HIGH);
+        assertThat(command.getValue().storyPoints()).isEqualTo(3);
+        assertThat(command.getValue().columnId()).isNull();
+        assertThat(command.getValue().source()).isEqualTo(ChangeSource.AGENT);
+        assertThat(command.getValue().acceptanceCriteria()).extracting("text", "done")
+                .containsExactly(tuple("It sends an email", false), tuple("The link expires", false));
+    }
+
+    @Test
+    void aStoryNeedsATitleAndRespectsTheLimitsOfTheApi() {
+        List<String> tooMany = java.util.Collections.nCopies(51, "criterion");
+
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, " ", null, null, null, null))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, "x".repeat(201), null, null, null, null))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, "Title", null, null, 1001, null))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, "Title", null, null, -1, null))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, "Title", null, null, null, tooMany))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.createStory(context, workspaceId, "Title", null, null, null, List.of("ok", "  ")))
+                .isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(createStory);
+    }
+
+    @Test
+    void renamingChangesOnlyTheTitleAsTheAgent() {
+        UserStory renamed = storyWithPriority();
+        when(renameStory.execute(any())).thenReturn(renamed);
+
+        tools.renameStory(context, workspaceId, " pru-12 ", "  New title  ");
+
+        verify(renameStory).execute(new RenameStoryCommand(userId, workspaceId, "PRU-12", "New title", ChangeSource.AGENT));
+    }
+
+    @Test
+    void aNewTitleCannotBeBlankOrLongerThanTwoHundredCharacters() {
+        assertThatThrownBy(() -> tools.renameStory(context, workspaceId, "PRU-12", "  "))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> tools.renameStory(context, workspaceId, "PRU-12", "x".repeat(201)))
+                .isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(renameStory);
     }
 
     @Test

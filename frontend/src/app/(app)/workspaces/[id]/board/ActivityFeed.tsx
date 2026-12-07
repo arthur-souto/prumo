@@ -57,6 +57,8 @@ export function ActivityFeed({ workspaceId, scope, version }: ActivityFeedProps)
             .map((field) => t(`activity.field.${field}`))
             .join(", "),
         });
+      case "STORY_RENAMED":
+        return t("activity.STORY_RENAMED", { from: entry.from ?? "", to: entry.to ?? "" });
       case "STORY_POINTS_CHANGED":
         if (!entry.to) return t("activity.POINTS_CLEARED");
         if (!entry.from) return t("activity.POINTS_SET", { to: entry.to });

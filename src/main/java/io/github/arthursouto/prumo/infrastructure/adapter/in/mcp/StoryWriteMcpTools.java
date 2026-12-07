@@ -2,18 +2,25 @@ package io.github.arthursouto.prumo.infrastructure.adapter.in.mcp;
 
 import io.github.arthursouto.prumo.application.port.in.AddCommentUseCase;
 import io.github.arthursouto.prumo.application.port.in.ChangeSubtaskStatusUseCase;
+import io.github.arthursouto.prumo.application.port.in.CreateStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.CreateSubtaskUseCase;
 import io.github.arthursouto.prumo.application.port.in.MoveStoryUseCase;
+import io.github.arthursouto.prumo.application.port.in.RenameStoryUseCase;
 import io.github.arthursouto.prumo.application.port.in.SetChecklistItemDoneUseCase;
 import io.github.arthursouto.prumo.application.port.in.command.AddCommentCommand;
 import io.github.arthursouto.prumo.application.port.in.command.ChangeSubtaskStatusCommand;
+import io.github.arthursouto.prumo.application.port.in.command.ChecklistInput;
+import io.github.arthursouto.prumo.application.port.in.command.CreateStoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.CreateSubtaskCommand;
 import io.github.arthursouto.prumo.application.port.in.command.MoveStoryCommand;
+import io.github.arthursouto.prumo.application.port.in.command.RenameStoryCommand;
 import io.github.arthursouto.prumo.application.port.in.command.SetChecklistItemDoneCommand;
 import io.github.arthursouto.prumo.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
+import io.github.arthursouto.prumo.domain.model.story.StoryPriority;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.mcp.result.McpComment;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.mcp.result.McpCriteria;
+import io.github.arthursouto.prumo.infrastructure.adapter.in.mcp.result.McpStory;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.mcp.result.McpStory.McpSubtask;
 import io.github.arthursouto.prumo.infrastructure.adapter.in.mcp.result.McpStorySummary;
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -21,6 +28,7 @@ import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -33,22 +41,76 @@ import java.util.UUID;
 public class StoryWriteMcpTools {
 
     private static final int TITLE_MAX = 300;
+    private static final int STORY_TITLE_MAX = 200;
     private static final int TEXT_MAX = 20000;
+    private static final int POINTS_MAX = 1000;
+    private static final int CRITERIA_MAX = 50;
+    private static final int CRITERION_MAX = 300;
 
+    private final CreateStoryUseCase createStory;
+    private final RenameStoryUseCase renameStory;
     private final MoveStoryUseCase moveStory;
     private final SetChecklistItemDoneUseCase setChecklistItemDone;
     private final ChangeSubtaskStatusUseCase changeSubtaskStatus;
     private final CreateSubtaskUseCase createSubtask;
     private final AddCommentUseCase addComment;
 
-    public StoryWriteMcpTools(MoveStoryUseCase moveStory, SetChecklistItemDoneUseCase setChecklistItemDone,
-                              ChangeSubtaskStatusUseCase changeSubtaskStatus, CreateSubtaskUseCase createSubtask,
-                              AddCommentUseCase addComment) {
+    public StoryWriteMcpTools(CreateStoryUseCase createStory, RenameStoryUseCase renameStory, MoveStoryUseCase moveStory,
+                              SetChecklistItemDoneUseCase setChecklistItemDone, ChangeSubtaskStatusUseCase changeSubtaskStatus,
+                              CreateSubtaskUseCase createSubtask, AddCommentUseCase addComment) {
+        this.createStory = createStory;
+        this.renameStory = renameStory;
         this.moveStory = moveStory;
         this.setChecklistItemDone = setChecklistItemDone;
         this.changeSubtaskStatus = changeSubtaskStatus;
         this.createSubtask = createSubtask;
         this.addComment = addComment;
+    }
+
+    @McpTool(name = "create_story",
+            description = "Creates a story in the first column of the board (To Do) and returns it with its key and the ids "
+                    + "of its acceptance criteria. Create one only when the user asked for a new story, and call "
+                    + "search_stories first so you do not duplicate an existing one. Write the title as a short phrase "
+                    + "and put the detail in the description (Markdown) and in the acceptance criteria. Use move_story "
+                    + "afterwards if it belongs in another column.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false,
+                    openWorldHint = false))
+    public McpStory createStory(McpTransportContext context,
+                                @McpToolParam(description = "Workspace id, from list_workspaces") UUID workspaceId,
+                                @McpToolParam(description = "Short title, up to 200 characters") String title,
+                                @McpToolParam(description = "What and why, in Markdown", required = false) String description,
+                                @McpToolParam(description = "LOW, MEDIUM (the default), HIGH or URGENT", required = false) StoryPriority priority,
+                                @McpToolParam(description = "Story points, from 0 to 1000", required = false) Integer storyPoints,
+                                @McpToolParam(description = "Acceptance criteria, one short sentence each (up to 50)", required = false) List<String> acceptanceCriteria) {
+        UUID userId = McpCaller.userId(context);
+        String storyTitle = text(title, "title", STORY_TITLE_MAX, true);
+        String storyDescription = text(description, "description", TEXT_MAX, false);
+        List<ChecklistInput> criteria = criteria(acceptanceCriteria);
+
+        if (storyPoints != null && (storyPoints < 0 || storyPoints > POINTS_MAX)) {
+            throw new BusinessRuleException("The storyPoints go from 0 to " + POINTS_MAX);
+        }
+
+        return McpStory.from(McpCaller.call(context, () -> createStory.execute(new CreateStoryCommand(
+                userId, workspaceId, storyTitle, storyDescription, priority, storyPoints, List.of(), criteria, null,
+                ChangeSource.AGENT))), List.of());
+    }
+
+    @McpTool(name = "rename_story",
+            description = "Changes only the title of a story; the description, criteria, points and everything else stay as "
+                    + "they are. The history keeps the old title next to the new one. Use it only when the user asked for "
+                    + "the new title.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true,
+                    openWorldHint = false))
+    public McpStorySummary renameStory(McpTransportContext context,
+                                       @McpToolParam(description = "Workspace id, from list_workspaces") UUID workspaceId,
+                                       @McpToolParam(description = "Story key, such as PRU-12") String key,
+                                       @McpToolParam(description = "The new title, up to 200 characters") String title) {
+        UUID userId = McpCaller.userId(context);
+        String newTitle = text(title, "title", STORY_TITLE_MAX, true);
+
+        return McpStorySummary.from(McpCaller.call(context, () -> renameStory.execute(new RenameStoryCommand(
+                userId, workspaceId, key(key), newTitle, ChangeSource.AGENT))));
     }
 
     @McpTool(name = "move_story",
@@ -144,6 +206,20 @@ public class StoryWriteMcpTools {
 
         return McpComment.from(McpCaller.call(context, () -> addComment.execute(new AddCommentCommand(
                 userId, workspaceId, story, subtask, commentBody, ChangeSource.AGENT))));
+    }
+
+    private static List<ChecklistInput> criteria(List<String> texts) {
+        if (texts == null) {
+            return List.of();
+        }
+
+        if (texts.size() > CRITERIA_MAX) {
+            throw new BusinessRuleException("A story has at most " + CRITERIA_MAX + " acceptance criteria");
+        }
+
+        return texts.stream()
+                .map(text -> new ChecklistInput(null, text(text, "acceptance criterion", CRITERION_MAX, true), false))
+                .toList();
     }
 
     private static String key(String key) {

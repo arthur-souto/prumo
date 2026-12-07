@@ -37,6 +37,24 @@ describe("ActivityFeed", () => {
     expect(screen.getByRole("img", { name: "Bob" })).not.toHaveAttribute("src");
   });
 
+  it("shows the old and the new title of a renamed story, from an agent or a person", async () => {
+    mockFetch([
+      {
+        method: "GET",
+        path: "/api/workspaces/w1/stories/PRU-1/activity",
+        body: [
+          entry({ id: "a1", type: "STORY_RENAMED", source: "AGENT", from: "Login", to: "Login with GitHub" }),
+          entry({ id: "a2", type: "STORY_RENAMED", actorId: "u2", actorName: "Bob", from: "Old", to: "New" }),
+        ],
+      },
+    ]);
+
+    renderWithProviders(<ActivityFeed workspaceId="w1" scope="stories/PRU-1" version="1" />);
+
+    expect(await screen.findByText(/changed the title from “Login” to “Login with GitHub”/)).toBeInTheDocument();
+    expect(screen.getByText(/changed the title from “Old” to “New”/)).toBeInTheDocument();
+  });
+
   it("names the person behind a change made by an agent and marks it, unlike a person's own change", async () => {
     mockFetch([
       {

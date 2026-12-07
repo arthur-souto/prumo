@@ -105,12 +105,13 @@ class McpIT {
 
         assertThat(agent.listTools().tools()).extracting(Tool::name).containsExactlyInAnyOrder(
                 "list_workspaces", "get_board", "search_stories", "get_story", "suggest_branch",
-                "move_story", "set_criterion_done", "change_subtask_status", "create_subtask", "add_comment");
+                "create_story", "rename_story", "move_story", "set_criterion_done", "change_subtask_status",
+                "create_subtask", "add_comment");
         assertThat(agent.listTools().tools()).filteredOn(tool -> READ_TOOLS.contains(tool.name()))
                 .hasSize(5)
                 .allSatisfy(tool -> assertThat(tool.annotations().readOnlyHint()).isTrue());
         assertThat(agent.listTools().tools()).filteredOn(tool -> !READ_TOOLS.contains(tool.name()))
-                .hasSize(5)
+                .hasSize(7)
                 .allSatisfy(tool -> {
                     assertThat(tool.annotations().readOnlyHint()).isFalse();
                     assertThat(tool.annotations().destructiveHint()).isFalse();
@@ -191,6 +192,58 @@ class McpIT {
         assertThat(movedEntry.get("actorId").asString()).isEqualTo(owner.id());
         assertThat(movedEntry.get("actorName").asString()).isEqualTo("U");
         assertThat(historyEntry(owner.session(), work, "SUBTASK_STATUS_CHANGED").get("source").asString()).isEqualTo("AGENT");
+    }
+
+    @Test
+    void anAgentCreatesAStoryAndRenamesItWithoutTouchingTheRestOfTheStory() throws Exception {
+        Account owner = account();
+        Work work = work(owner.session());
+        McpSyncClient agent = client(personalToken(owner.session(), "WRITE"));
+        agent.initialize();
+
+        CallToolResult created = agent.callTool(call("create_story", Map.of(
+                "workspaceId", work.workspaceId(), "title", "  Reset the password  ", "description", "As a user, so I can get back in",
+                "priority", "HIGH", "storyPoints", 3, "acceptanceCriteria", List.of("It sends an email", "The link expires"))));
+
+        assertThat(created.isError()).as(text(created)).isFalse();
+        JsonNode body = json.readTree(text(created));
+        String key = body.get("key").asString();
+        assertThat(key).isNotEqualTo(work.storyKey());
+        assertThat(body.get("title").asString()).isEqualTo("Reset the password");
+        assertThat(body.get("columnId").asString()).isEqualTo(work.todoColumn());
+        assertThat(body.get("acceptanceCriteria")).hasSize(2);
+
+        String criterionId = body.get("acceptanceCriteria").get(0).get("id").asString();
+        agent.callTool(call("set_criterion_done", Map.of(
+                "workspaceId", work.workspaceId(), "key", key, "criterionId", criterionId, "done", true)));
+        CallToolResult renamed = agent.callTool(call("rename_story", Map.of(
+                "workspaceId", work.workspaceId(), "key", key.toLowerCase(), "title", "Reset the password by email")));
+
+        assertThat(renamed.isError()).as(text(renamed)).isFalse();
+        JsonNode story = send("GET", work.base() + "/stories/" + key, owner.session(), "");
+        assertThat(story.get("title").asString()).isEqualTo("Reset the password by email");
+        assertThat(story.get("description").asString()).isEqualTo("As a user, so I can get back in");
+        assertThat(story.get("priority").asString()).isEqualTo("HIGH");
+        assertThat(story.get("storyPoints").asInt()).isEqualTo(3);
+        assertThat(story.get("acceptanceCriteria")).hasSize(2);
+        assertThat(story.get("acceptanceCriteria").get(0).get("id").asString()).isEqualTo(criterionId);
+        assertThat(story.get("acceptanceCriteria").get(0).get("done").asBoolean()).isTrue();
+
+        JsonNode history = send("GET", work.base() + "/stories/" + key + "/activity", owner.session(), "");
+        assertThat(history).extracting(entry -> entry.get("type").asString() + ":" + entry.get("source").asString())
+                .contains("STORY_CREATED:AGENT", "STORY_RENAMED:AGENT")
+                .doesNotContain("STORY_UPDATED:AGENT");
+        JsonNode rename = null;
+        for (JsonNode entry : history) {
+            if ("STORY_RENAMED".equals(entry.get("type").asString())) {
+                rename = entry;
+            }
+        }
+        assertThat(rename).isNotNull();
+        assertThat(rename.get("from").asString()).isEqualTo("Reset the password");
+        assertThat(rename.get("to").asString()).isEqualTo("Reset the password by email");
+        assertThat(send("GET", work.base() + "/stories/" + work.storyKey(), owner.session(), "").get("title").asString())
+                .isEqualTo("Login with GitHub");
     }
 
     @Test
@@ -299,7 +352,7 @@ class McpIT {
         agent.callTool(new CallToolRequest("list_workspaces", Map.of()));
 
         JsonNode overview = overview(session);
-        assertThat(overview.get("tools")).hasSize(10);
+        assertThat(overview.get("tools")).hasSize(12);
         JsonNode board = tool(overview, "get_board");
         assertThat(board.get("readOnly").asBoolean()).isTrue();
         assertThat(board.get("parameters").get(0).get("name").asString()).isEqualTo("workspaceId");
@@ -386,6 +439,8 @@ class McpIT {
     /** Every write tool answers with a short tool error that says why, instead of an exception or a changed board. */
     private void assertEveryWriteToolIsRefused(McpSyncClient agent, Work work, String reason) {
         Map<String, Map<String, Object>> calls = Map.of(
+                "create_story", Map.of("workspaceId", work.workspaceId(), "title", "A new story"),
+                "rename_story", Map.of("workspaceId", work.workspaceId(), "key", work.storyKey(), "title", "Renamed"),
                 "move_story", Map.of("workspaceId", work.workspaceId(), "key", work.storyKey(), "columnId", work.progressColumn()),
                 "set_criterion_done", Map.of("workspaceId", work.workspaceId(), "key", work.storyKey(),
                         "criterionId", work.criterionId(), "done", true),
@@ -403,6 +458,8 @@ class McpIT {
 
     private void assertNothingChanged(String session, Work work) throws Exception {
         JsonNode story = story(session, work);
+        assertThat(story.get("title").asString()).isEqualTo("Login with GitHub");
+        assertThat(send("GET", work.base() + "/stories", session, "").get("totalItems").asLong()).isEqualTo(1);
         assertThat(story.get("columnId").asString()).isEqualTo(work.todoColumn());
         assertThat(story.get("columnSource").asString()).isEqualTo("USER");
         assertThat(story.get("acceptanceCriteria").get(0).get("done").asBoolean()).isFalse();

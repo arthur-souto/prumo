@@ -884,6 +884,7 @@ export const pt: Messages = {
     STORY_CREATED: "criou a história",
     STORY_MOVED: "moveu de {from} para {to}",
     STORY_UPDATED: "editou {fields}",
+    STORY_RENAMED: "mudou o título de “{from}” para “{to}”",
     POINTS_SET: "estimou em {to} pontos",
     POINTS_CHANGED: "mudou os pontos de {from} para {to}",
     POINTS_CLEARED: "removeu a estimativa de pontos",

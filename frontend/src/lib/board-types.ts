@@ -134,6 +134,7 @@ export type ActivityType =
   | "STORY_CREATED"
   | "STORY_MOVED"
   | "STORY_UPDATED"
+  | "STORY_RENAMED"
   | "STORY_POINTS_CHANGED"
   | "STORY_ASSIGNED"
   | "SUBTASK_ADDED"

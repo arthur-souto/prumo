@@ -80,6 +80,7 @@ class AuthorizationMatrixTest {
 
             Map.entry("CreateStoryService", Permission.EDIT_STORIES),
             Map.entry("UpdateStoryService", Permission.EDIT_STORIES),
+            Map.entry("RenameStoryService", Permission.EDIT_STORIES),
             Map.entry("MoveStoryService", Permission.EDIT_STORIES),
             Map.entry("AssignStoryService", Permission.EDIT_STORIES),
             Map.entry("SetChecklistItemDoneService", Permission.EDIT_STORIES),

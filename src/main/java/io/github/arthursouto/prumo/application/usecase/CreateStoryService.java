@@ -64,9 +64,10 @@ public class CreateStoryService implements CreateStoryUseCase {
                 Checklists.items(command.acceptanceCriteria(), List.of())
         ));
 
-        activity.record(workspace.getId(), created.getId(), Actor.user(command.userId()), ActivityType.STORY_CREATED, null, created.getTitle());
+        Actor actor = Actor.of(command.source(), command.userId());
+        activity.record(workspace.getId(), created.getId(), actor, ActivityType.STORY_CREATED, null, created.getTitle());
 
-        events.batch(workspace.getId(), Actor.user(command.userId())).storyCreated(created).publish();
+        events.batch(workspace.getId(), actor).storyCreated(created).publish();
 
         return created;
     }
