@@ -99,11 +99,12 @@ public class CreateSubtaskService implements CreateSubtaskUseCase {
         }
 
         Subtask saved = subtaskRepository.save(subtask);
-        activity.record(saved.getWorkspaceId(), story.getId(), saved.getKey(), Actor.user(command.userId()),
+        Actor actor = Actor.of(command.source(), command.userId());
+        activity.record(saved.getWorkspaceId(), story.getId(), saved.getKey(), actor,
                 ActivityType.SUBTASK_ADDED, null, saved.getTitle());
 
         SubtaskView view = lookup.view(saved, story);
-        events.batch(command.workspaceId(), Actor.user(command.userId())).subtaskCreated(saved).publish();
+        events.batch(command.workspaceId(), actor).subtaskCreated(saved).publish();
 
         return view;
     }

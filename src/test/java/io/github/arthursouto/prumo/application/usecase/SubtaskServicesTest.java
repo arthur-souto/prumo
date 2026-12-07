@@ -318,6 +318,17 @@ class SubtaskServicesTest {
     }
 
     @Test
+    void aStatusChangeByAnAgentIsRecordedAsTheAgent() {
+        Subtask subtask = existing(13, SubtaskStatus.TO_DO);
+
+        statusChanger().execute(new ChangeSubtaskStatusCommand(
+                userId, workspace.getId(), "PRU-13", SubtaskStatus.IN_PROGRESS, ChangeSource.AGENT));
+
+        assertThat(subtask.getStatus()).isEqualTo(SubtaskStatus.IN_PROGRESS);
+        assertThat(subtask.getStatusSource()).isEqualTo(ChangeSource.AGENT);
+    }
+
+    @Test
     void aChangeMadeOnTheBoardTakesTheStatusBackFromGithubToTheUser() {
         Subtask subtask = existing(13, SubtaskStatus.TO_DO);
         subtask.changeStatus(SubtaskStatus.IN_REVIEW, ChangeSource.GITHUB);

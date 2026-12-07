@@ -228,4 +228,19 @@ class SubtaskPersistenceIT {
 
         assertThat(subtasks.findByWorkspaceIdAndKey(workspaceId, subtask.getKey()).orElseThrow().getStatusSource()).isEqualTo(ChangeSource.USER);
     }
+
+    @Test
+    void remembersWhenTheStatusAndTheColumnWereChangedByAnAgent() {
+        givenAStory("AGT");
+        Subtask subtask = newSubtask("AGT", "By agent", 0);
+        subtask.changeStatus(SubtaskStatus.IN_PROGRESS, ChangeSource.AGENT);
+        subtasks.save(subtask);
+        story.moveTo(board.ofKind(ColumnKind.IN_PROGRESS).orElseThrow().getId(), "n", ChangeSource.AGENT);
+        stories.save(story);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(subtasks.findByWorkspaceIdAndKey(workspaceId, subtask.getKey()).orElseThrow().getStatusSource()).isEqualTo(ChangeSource.AGENT);
+        assertThat(stories.findByWorkspaceIdAndKey(workspaceId, story.getKey()).orElseThrow().getColumnSource()).isEqualTo(ChangeSource.AGENT);
+    }
 }

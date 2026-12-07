@@ -30,7 +30,7 @@ public class SetChecklistItemDoneService implements SetChecklistItemDoneUseCase 
         }
 
         UserStory saved = storyRepository.save(story);
-        events.batch(command.workspaceId(), Actor.user(command.userId())).storyUpdated(saved, List.of("criteria")).publish();
+        events.batch(command.workspaceId(), Actor.of(command.source(), command.userId())).storyUpdated(saved, List.of("criteria")).publish();
 
         return saved;
     }

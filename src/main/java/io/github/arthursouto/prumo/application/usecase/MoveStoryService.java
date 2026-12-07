@@ -8,6 +8,7 @@ import io.github.arthursouto.prumo.domain.model.activity.ActivityType;
 import io.github.arthursouto.prumo.domain.model.board.Board;
 import io.github.arthursouto.prumo.domain.model.board.BoardColumn;
 import io.github.arthursouto.prumo.domain.model.board.Rank;
+import io.github.arthursouto.prumo.domain.model.story.ChangeSource;
 import io.github.arthursouto.prumo.domain.model.story.UserStory;
 import io.github.arthursouto.prumo.domain.model.workspace.Permission;
 
@@ -45,15 +46,16 @@ public class MoveStoryService implements MoveStoryUseCase {
         board.require(command.columnId());
         UUID fromColumn = story.getColumnId();
 
+        Actor actor = Actor.of(command.source(), command.userId());
         Placement placement = place(command, story, board);
         UserStory moved = placement.story();
 
         if (!fromColumn.equals(moved.getColumnId())) {
-            activity.record(moved.getWorkspaceId(), moved.getId(), Actor.user(command.userId()), ActivityType.STORY_MOVED,
+            activity.record(moved.getWorkspaceId(), moved.getId(), actor, ActivityType.STORY_MOVED,
                     board.find(fromColumn).map(BoardColumn::getName).orElse(null), board.require(moved.getColumnId()).getName());
         }
 
-        events.batch(command.workspaceId(), Actor.user(command.userId())).storyMoved(moved, fromColumn, placement.afterStoryId()).publish();
+        events.batch(command.workspaceId(), actor).storyMoved(moved, fromColumn, placement.afterStoryId()).publish();
 
         return moved;
     }
@@ -72,16 +74,16 @@ public class MoveStoryService implements MoveStoryUseCase {
         String upper = index == column.size() ? null : column.get(index).getRank();
 
         if (upper != null && lower != null && lower.compareTo(upper) >= 0) {
-            return new Placement(rebalance(story, column, index, command.columnId()), after);
+            return new Placement(rebalance(story, column, index, command), after);
         }
 
         String rank = Rank.between(lower, upper);
 
         if (Rank.isExhausted(rank)) {
-            return new Placement(rebalance(story, column, index, command.columnId()), after);
+            return new Placement(rebalance(story, column, index, command), after);
         }
 
-        story.moveTo(command.columnId(), rank);
+        story.moveTo(command.columnId(), rank, command.source());
 
         return new Placement(storyRepository.save(story), after);
     }
@@ -114,13 +116,17 @@ public class MoveStoryService implements MoveStoryUseCase {
         throw new BusinessRuleException("The reference story is not in the destination column");
     }
 
-    private UserStory rebalance(UserStory story, List<UserStory> column, int index, UUID columnId) {
+    /** Spreads the ranks again; only the moved story takes the source, the others just get a new rank. */
+    private UserStory rebalance(UserStory story, List<UserStory> column, int index, MoveStoryCommand command) {
         List<UserStory> ordered = new ArrayList<>(column);
         ordered.add(index, story);
         List<String> ranks = Rank.spread(ordered.size());
 
         for (int position = 0; position < ordered.size(); position++) {
-            ordered.get(position).moveTo(columnId, ranks.get(position));
+            UserStory item = ordered.get(position);
+            ChangeSource source = item == story ? command.source() : item.getColumnSource();
+
+            item.moveTo(command.columnId(), ranks.get(position), source);
         }
 
         storyRepository.saveAll(ordered);

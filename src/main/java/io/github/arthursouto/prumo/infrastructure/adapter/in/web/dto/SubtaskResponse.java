@@ -18,7 +18,7 @@ public record SubtaskResponse(
         String title,
         String description,
         SubtaskStatus status,
-        @Schema(description = "Who last changed the status: USER on the board, or GITHUB for the pull request sync") ChangeSource statusSource,
+        @Schema(description = "Who last changed the status: USER on the board, GITHUB for the pull request sync, or AGENT for an AI agent through MCP") ChangeSource statusSource,
         int position,
         String branchName,
         List<StoryResponse.PullRequestResponse> pullRequests,
