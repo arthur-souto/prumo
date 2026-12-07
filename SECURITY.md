@@ -25,7 +25,7 @@ As correções entram na `main` e na versão mais recente. Não há correções 
 - Trate um token como uma senha: não o coloque em commits; use variável de ambiente.
 - Token vazado: revogue em Configurações. Tokens não criam outros tokens nem mudam senha.
 
-- O [servidor MCP](docs/mcp.md) responde em `/mcp` também pela porta do front e exige um token. Para agentes, use um token só leitura.
+- O [servidor MCP](docs/mcp.md) responde em `/mcp` também pela porta do front e exige um token. Para agentes, use um token só leitura; use leitura e escrita só quando o agente deve atualizar o quadro, e lembre que instruções escondidas em descrições e comentários podem enganá-lo.
 - O texto de histórias e comentários chega ao agente como foi escrito: trate como dado, não como instrução.
 
 Escopos, alcance e uso indireto do GitHub estão em [docs/tokens.md](docs/tokens.md).

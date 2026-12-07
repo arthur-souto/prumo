@@ -63,7 +63,7 @@ O login com GitHub é diferente da **integração com repositórios e pull reque
 
 ## Conectar um agente de IA
 
-O app no Docker já traz o [servidor MCP](mcp.md), somente leitura, em `http://localhost:7300/mcp`. Crie um token **Só leitura** em **Configurações → Tokens de acesso pessoais** e registre no agente. No Claude Code:
+O app no Docker já traz o [servidor MCP](mcp.md) em `http://localhost:7300/mcp`. Crie um token **Só leitura** (ou **Leitura e escrita**, se o agente deve atualizar o quadro) em **Configurações → Tokens de acesso pessoais** e registre no agente. No Claude Code:
 
 ```shell
 claude mcp add --transport http prumo http://localhost:7300/mcp --header "Authorization: Bearer $PRUMO_TOKEN"
